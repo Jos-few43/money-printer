@@ -1,0 +1,9 @@
+{
+    "_comment": "Copy to config-live.json and fill in exchange keys from secrets inject",
+    "dry_run": false,
+    "exchange": {
+        "name": "binance",
+        "key": "${BINANCE_API_KEY}",
+        "secret": "${BINANCE_API_SECRET}"
+    }
+}
