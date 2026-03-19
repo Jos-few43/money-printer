@@ -3,9 +3,13 @@
 # Usage: run-arb-monitor.sh [exchange] [tier]
 # Example: run-arb-monitor.sh binanceus starter
 #
-# The ArbitrageStrategy fetches prices from ALL 3 exchanges regardless
+# The ArbitrageStrategy fetches prices from ALL configured venues regardless
 # of which exchange Freqtrade runs on. The exchange parameter determines
 # which exchange is used for paper trade entries.
+#
+# CEX venues: binanceus, bybit, kraken (always enabled)
+# DEX venues: jupiter_sol, uniswap_eth, uniswap_base
+#   (enabled when config/dex/rpc-endpoints.json has non-empty RPC URLs)
 set -euo pipefail
 source /opt/finops/venv/bin/activate
 
@@ -27,8 +31,16 @@ done
 
 echo "==> Arbitrage Monitor: ${EXCHANGE} (${TIER} tier)"
 echo "    Strategy: ArbitrageStrategy"
-echo "    Exchanges monitored: binanceus, bybit, kraken"
-echo "    Pairlist: arb-monitor (same as spot-top10)"
+echo "    CEX venues: binanceus, bybit, kraken"
+
+DEX_CFG="$BASE_DIR/config/dex/rpc-endpoints.json"
+if [ -f "$DEX_CFG" ]; then
+    echo "    DEX config: $DEX_CFG"
+    echo "    DEX venues: jupiter_sol + uniswap_eth/base (if RPC configured)"
+else
+    echo "    DEX venues: none (config/dex/rpc-endpoints.json not found)"
+fi
+
 echo "    Mode: DRY RUN (monitoring only)"
 echo ""
 echo "    CSV log: $BASE_DIR/user_data/arb-opportunities.csv"

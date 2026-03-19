@@ -17,7 +17,8 @@ Algorithmic crypto trading system. Multi-exchange spot trading with tiered risk 
 - Exchange configs: `config/exchanges/` (binanceus, bybit, kraken)
 - Tier configs: `config/tiers/` (starter, growth, scale, full)
 - Pairlists: `config/pairlist/` (spot-top10, spot-btc-eth, spot-xmr, arb-monitor)
-- Arbitrage module: `arbitrage/` (PriceFetcher, OpportunityLogger)
+- Arbitrage module: `arbitrage/` (PriceFetcher, DexPriceFetcher, UnifiedPriceFetcher)
+- DEX config: `config/dex/rpc-endpoints.json` (RPC URLs for Uniswap/Jupiter)
 - Backtest configs: `config/backtest/`
 - Scripts: `scripts/`
 - Monitoring: `monitoring/`
@@ -78,7 +79,7 @@ bash scripts/run-arb-monitor.sh [exchange] [tier]
 | BrrStrategy | 5m | RSI scalping |
 | MACDCrossStrategy | 1h | MACD crossover momentum |
 | BollingerBounceStrategy | 15m | Bollinger Bands mean reversion |
-| ArbitrageStrategy | 1m | Cross-exchange + triangular arb monitor |
+| ArbitrageStrategy | 1m | Cross-venue arb monitor (CEX + DEX) |
 
 ## Exchanges
 
