@@ -1,7 +1,6 @@
 {
     "dry_run": true,
     "dry_run_wallet": 1000,
-    "initial_state": "running",
     "trading_mode": "spot",
     "margin_mode": "",
     "max_open_trades": 3,
