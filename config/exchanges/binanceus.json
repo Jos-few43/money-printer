@@ -1,0 +1,9 @@
+{
+    "exchange": {
+        "name": "binanceus",
+        "key": "",
+        "secret": "",
+        "ccxt_sync_config": {},
+        "ccxt_async_config": {}
+    }
+}
