@@ -15,6 +15,7 @@ STRATEGY_PATH="$BASE_DIR/strategies/crypto"
 EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
 PAIRLIST_CFG="$BASE_DIR/config/pairlist/spot-top10.json"
+BACKTEST_CFG="$BASE_DIR/config/backtest/full-6mo.json"
 
 # Train on first 4 months, validate on last 2
 TRAIN_START=$(date -d "6 months ago" +%Y%m%d)
@@ -29,10 +30,10 @@ freqtrade hyperopt \
     --config "$EXCHANGE_CFG" \
     --config "$TIER_CFG" \
     --config "$PAIRLIST_CFG" \
+    --config "$BACKTEST_CFG" \
     --strategy "$STRATEGY" \
     --strategy-path "$STRATEGY_PATH" \
     --hyperopt-loss SharpeHyperOptLoss \
     --spaces buy sell roi stoploss trailing \
     --epochs "$EPOCHS" \
-    --timerange "${TRAIN_START}-${TRAIN_END}" \
-    --datadir "$BASE_DIR/user_data/data"
+    --timerange "${TRAIN_START}-${TRAIN_END}"

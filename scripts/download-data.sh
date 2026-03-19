@@ -14,6 +14,7 @@ DAYS="${3:-180}"
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
 PAIRLIST_CFG="$BASE_DIR/config/pairlist/${PAIRLIST}.json"
+BACKTEST_CFG="$BASE_DIR/config/backtest/full-6mo.json"
 DATA_DIR="$BASE_DIR/user_data/data"
 
 # Validate configs
@@ -33,9 +34,9 @@ echo ""
 freqtrade download-data \
     --config "$EXCHANGE_CFG" \
     --config "$PAIRLIST_CFG" \
+    --config "$BACKTEST_CFG" \
     --days "$DAYS" \
-    --timeframes 5m 15m 1h 4h 1d \
-    --datadir "$DATA_DIR"
+    --timeframes 5m 15m 1h 4h 1d
 
 echo ""
 echo "==> Download complete. Data stored in $DATA_DIR"
