@@ -66,6 +66,7 @@ class TestFetchAllTickers:
         pf = _mock_fetcher()
         now_ms = int(time.time() * 1000)
         pf.exchanges["binanceus"].fetch_tickers.side_effect = Exception("timeout")
+        pf.exchanges["binanceus"].fetch_ticker.side_effect = Exception("timeout")
         pf.exchanges["bybit"].fetch_tickers.return_value = {
             "BTC/USDT": {"bid": 60050, "ask": 60060, "quoteVolume": 2000000, "timestamp": now_ms},
         }

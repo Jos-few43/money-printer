@@ -45,9 +45,18 @@ class PriceFetcher:
         for name, exchange in self.exchanges.items():
             try:
                 raw = exchange.fetch_tickers(pairs)
-            except Exception as e:
-                logger.warning("Failed to fetch tickers from %s: %s", name, e)
-                continue
+            except Exception:
+                # Batch call failed (e.g. exchange doesn't list all pairs).
+                # Fall back to fetching each pair individually.
+                raw = {}
+                for pair in pairs:
+                    try:
+                        raw[pair] = exchange.fetch_ticker(pair)
+                    except Exception:
+                        pass
+                if not raw:
+                    logger.warning("Failed to fetch any tickers from %s", name)
+                    continue
 
             filtered = {}
             for pair, ticker in raw.items():

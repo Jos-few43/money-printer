@@ -31,7 +31,7 @@ done
 
 echo "==> Arbitrage Monitor: ${EXCHANGE} (${TIER} tier)"
 echo "    Strategy: ArbitrageStrategy"
-echo "    CEX venues: binanceus, bybit, kraken"
+echo "    CEX venues: binanceus, kraken"
 
 # Inject RPC URLs from environment into DEX config (secrets stay out of git)
 DEX_CFG="$BASE_DIR/config/dex/rpc-endpoints.json"

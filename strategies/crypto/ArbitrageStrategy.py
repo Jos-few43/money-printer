@@ -39,7 +39,7 @@ class ArbitrageStrategy(IStrategy):
     """
 
     INTERFACE_VERSION = 3
-    timeframe = "1m"
+    timeframe = "5m"
     can_short = False
 
     minimal_roi = {"0": 0.01, "60": 0}
@@ -56,7 +56,7 @@ class ArbitrageStrategy(IStrategy):
     slippage_pct = DecimalParameter(0.01, 0.2, default=0.05, decimals=2, space="buy")
     trade_size_usd = IntParameter(500, 50000, default=1000, space="buy")
 
-    MONITOR_EXCHANGES = ["binanceus", "bybit", "kraken"]
+    MONITOR_EXCHANGES = ["binanceus", "kraken"]
     DEX_CHAINS = ["solana", "ethereum", "base"]
 
     def __init__(self, config: dict) -> None:

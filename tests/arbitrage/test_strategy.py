@@ -10,7 +10,7 @@ class TestArbitrageStrategyUnit:
 
     def test_strategy_imports(self):
         from ArbitrageStrategy import ArbitrageStrategy
-        assert ArbitrageStrategy.timeframe == "1m"
+        assert ArbitrageStrategy.timeframe == "5m"
         assert ArbitrageStrategy.INTERFACE_VERSION == 3
 
     def test_has_hyperopt_params(self):
