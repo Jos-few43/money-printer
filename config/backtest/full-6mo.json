@@ -1,0 +1,5 @@
+{
+    "datadir": "/home/yish/money-printer/user_data/data",
+    "strategy_path": "/home/yish/money-printer/strategies/crypto",
+    "exportfilename": "/home/yish/money-printer/user_data/backtest_results/full-6mo.json"
+}
