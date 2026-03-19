@@ -10,7 +10,7 @@
         "chain_id": 8453
     },
     "solana": {
-        "jupiter_api_url": "https://api.jup.ag/price/v2",
+        "jupiter_api_url": "https://api.jup.ag/price/v3",
         "api_key": ""
     }
 }

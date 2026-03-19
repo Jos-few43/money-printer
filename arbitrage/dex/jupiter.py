@@ -23,7 +23,7 @@ _MINT_TO_PAIR = {
 
 
 class JupiterFetcher:
-    def __init__(self, api_url: str = "https://api.jup.ag/price/v2", api_key: str = "", timeout: float = 10.0):
+    def __init__(self, api_url: str = "https://api.jup.ag/price/v3", api_key: str = "", timeout: float = 10.0):
         self.api_url = api_url
         self.api_key = api_key
         self.timeout = timeout
@@ -66,29 +66,37 @@ class JupiterFetcher:
             return {}
 
     def parse_response(self, raw: dict, pairs: list[str]) -> dict:
-        """Parse Jupiter Price API v2 response into normalized ticker format.
+        """Parse Jupiter Price API response into normalized ticker format.
 
+        Supports both v2 ({data: {mint: {price}}}) and v3 ({mint: {usdPrice}}).
         Jupiter returns a single mid-market price (no bid/ask spread).
         We set bid = ask = price. The actual spread comes from the swap fee.
         """
         result = {}
-        data = raw.get("data", {})
         now_ms = int(time.time() * 1000)
 
+        # v3 format: {mint: {usdPrice: float, ...}} (top-level)
+        # v2 format: {data: {mint: {price: "string", ...}}}
+        data = raw.get("data", raw)
+
         for mint_address, token_data in data.items():
+            if mint_address in ("timeTaken",):
+                continue
+
             cex_pair = _MINT_TO_PAIR.get(mint_address)
             if not cex_pair or cex_pair not in pairs:
                 continue
 
-            price_str = token_data.get("price")
-            if not price_str:
+            # v3 uses "usdPrice" (float), v2 uses "price" (string)
+            price_val = token_data.get("usdPrice") or token_data.get("price")
+            if not price_val:
                 continue
 
-            price = float(price_str)
+            price = float(price_val)
             result[cex_pair] = {
                 "bid": price,
                 "ask": price,
-                "volume": 0,  # Jupiter Price API v2 doesn't return volume
+                "volume": 0,
                 "timestamp": now_ms,
             }
 

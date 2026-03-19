@@ -7,7 +7,7 @@ from arbitrage.dex.jupiter import JupiterFetcher
 class TestJupiterFetcher:
     def test_init(self):
         fetcher = JupiterFetcher()
-        assert fetcher.api_url == "https://api.jup.ag/price/v2"
+        assert fetcher.api_url == "https://api.jup.ag/price/v3"
 
     def test_parse_response_returns_normalized_tickers(self):
         fetcher = JupiterFetcher()

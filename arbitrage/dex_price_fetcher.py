@@ -34,7 +34,7 @@ class DexPriceFetcher:
 
             if chain == "solana":
                 jup = JupiterFetcher(
-                    api_url=cfg.get("jupiter_api_url", "https://api.jup.ag/price/v2"),
+                    api_url=cfg.get("jupiter_api_url", "https://api.jup.ag/price/v3"),
                     api_key=cfg.get("api_key", ""),
                 )
                 self.chain_fetchers["jupiter_sol"] = jup
