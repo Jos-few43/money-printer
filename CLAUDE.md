@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Algorithmic trading repo. Strategies, configs, and analysis notebooks for crypto (Freqtrade), options (py_vollib), and prediction markets (Polymarket).
+Algorithmic crypto trading system. Multi-exchange spot trading with tiered risk management, systematic backtesting, and XMR reserve accumulation. Built on Freqtrade.
 
 ## Environment
 
@@ -13,29 +13,88 @@ Algorithmic trading repo. Strategies, configs, and analysis notebooks for crypto
 
 ## Key Paths
 
-- Strategies: `strategies/<market>/`
-- Configs: `configs/freqtrade/config.json` (dry-run)
-- Data: `data/` (gitignored, downloaded via scripts)
+- Strategies: `strategies/crypto/`
+- Exchange configs: `config/exchanges/` (binanceus, bybit, kraken)
+- Tier configs: `config/tiers/` (starter, growth, scale, full)
+- Pairlists: `config/pairlist/` (spot-top10, spot-btc-eth, spot-xmr)
+- Backtest configs: `config/backtest/`
+- Scripts: `scripts/`
+- Monitoring: `monitoring/`
+- Data: `user_data/data/` (gitignored)
 - Secrets: `~/secrets/manifests/money-printer.yaml`
+
+## Config Composition
+
+Freqtrade configs are composed via `--config` chaining:
+
+```bash
+freqtrade trade \
+    --config config/exchanges/binanceus.json \
+    --config config/tiers/starter.json \
+    --config config/pairlist/spot-top10.json \
+    --strategy MACDCrossStrategy \
+    --strategy-path strategies/crypto
+```
 
 ## Commands
 
 ```bash
 # Download data
-bash scripts/download-data.sh [config] [days]
+bash scripts/download-data.sh [exchange] [pairlist] [days]
 
 # Backtest
-bash scripts/run-backtest.sh [strategy] [config]
+bash scripts/run-backtest.sh <strategy> [exchange] [tier] [months]
 
-# Dry-run
-freqtrade trade --config configs/freqtrade/config.json --strategy BrrStrategy --strategy-path strategies/crypto
+# Compare all strategies
+bash scripts/compare-strategies.sh [exchange] [tier]
 
-# Jupyter
-jupyter lab --ip 0.0.0.0 --port 8888 --no-browser
+# Hyperopt
+bash scripts/run-hyperopt.sh <strategy> [exchange] [tier] [epochs]
+
+# Paper trade
+bash scripts/run-paper.sh <strategy> [exchange] [tier] [pairlist]
+
+# Live trade (requires API keys + confirmation)
+bash scripts/run-live.sh <strategy> <exchange> <tier> [pairlist]
+
+# Emergency stop
+bash scripts/emergency-stop.sh
+
+# Validate data
+bash scripts/data-validate.sh [exchange]
+
+# XMR reserve rebalancing
+bash scripts/reserve-rebalance.sh [--dry-run]
 ```
+
+## Strategies
+
+| Strategy | Timeframe | Type |
+|---|---|---|
+| BrrStrategy | 5m | RSI scalping |
+| MACDCrossStrategy | 1h | MACD crossover momentum |
+| BollingerBounceStrategy | 15m | Bollinger Bands mean reversion |
+
+## Exchanges
+
+| Exchange | Role | XMR |
+|---|---|---|
+| Binance.US | Primary USDT trading | No |
+| Bybit | Secondary trading | Limited |
+| Kraken | XMR reserve + trading | Yes |
+
+## Tier System
+
+| Tier | Capital | Max Trades |
+|---|---|---|
+| Starter | $1,000 | 3 |
+| Growth | $5,000 | 5 |
+| Scale | $10,000 | 8 |
+| Full | $20,000+ | 12 |
 
 ## Rules
 
 - Never commit exchange API keys — use `secrets set` + `secrets inject`
-- Always backtest before going live
-- Keep strategies in the correct market subdirectory
+- Always backtest before paper trading; always paper trade before going live
+- Strategies read their own timeframe — never hardcode in scripts
+- Each strategy+exchange gets its own SQLite DB for trade isolation
