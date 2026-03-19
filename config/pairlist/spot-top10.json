@@ -1,0 +1,21 @@
+{
+    "stake_currency": "USDT",
+    "exchange": {
+        "pair_whitelist": [
+            "BTC/USDT",
+            "ETH/USDT",
+            "SOL/USDT",
+            "AVAX/USDT",
+            "LINK/USDT",
+            "DOT/USDT",
+            "MATIC/USDT",
+            "ADA/USDT",
+            "ATOM/USDT",
+            "NEAR/USDT"
+        ],
+        "pair_blacklist": []
+    },
+    "pairlists": [
+        {"method": "StaticPairList"}
+    ]
+}

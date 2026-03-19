@@ -1,0 +1,13 @@
+{
+    "stake_currency": "XMR",
+    "exchange": {
+        "pair_whitelist": [
+            "BTC/XMR",
+            "ETH/XMR"
+        ],
+        "pair_blacklist": []
+    },
+    "pairlists": [
+        {"method": "StaticPairList"}
+    ]
+}
