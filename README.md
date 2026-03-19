@@ -1,50 +1,66 @@
 # money-printer
 
-brr brr — automated trading strategies, backtesting, and analysis.
-
-## Markets
-
-- **Crypto** — Freqtrade strategies (spot + futures)
-- **Options** — Black-Scholes pricing with py_vollib
-- **Prediction** — Polymarket via py-clob-client
+Algorithmic crypto trading system. Multi-exchange spot trading with tiered risk management, systematic backtesting, and XMR reserve accumulation. Built on Freqtrade 2026.2.
 
 ## Quick Start
 
 ```bash
-# Enter the trading container
-distrobox enter finops-dev -- bash
+# Enter trading container
+distrobox enter finops-dev
 
-# Activate venv
-source /opt/finops/venv/bin/activate
+# Download 6 months of data
+bash scripts/download-data.sh binanceus spot-top10 180
 
-# Download historical data (90 days)
-bash ~/money-printer/scripts/download-data.sh
+# Backtest a strategy
+bash scripts/run-backtest.sh BollingerBounceStrategy binanceus starter 6
 
-# Run backtest
-bash ~/money-printer/scripts/run-backtest.sh BrrStrategy
-
-# Start dry-run bot
-freqtrade trade --config ~/money-printer/configs/freqtrade/config.json \
-  --strategy BrrStrategy \
-  --strategy-path ~/money-printer/strategies/crypto
+# Paper trade
+bash scripts/run-paper.sh BollingerBounceStrategy binanceus starter spot-top10
 ```
 
-## Structure
+## Strategies
 
-```
-strategies/     # Trading strategies by market
-configs/        # Configuration files
-notebooks/      # Jupyter analysis notebooks
-scripts/        # Helper scripts
-data/           # Historical price data (gitignored)
+| Strategy | Timeframe | Type |
+|---|---|---|
+| BrrStrategy | 5m | RSI scalping |
+| MACDCrossStrategy | 1h | MACD crossover momentum |
+| BollingerBounceStrategy | 15m | Bollinger Bands mean reversion |
+
+## Exchanges
+
+| Exchange | Role | XMR |
+|---|---|---|
+| Binance.US | Primary USDT trading | No |
+| Bybit | Secondary trading | Limited |
+| Kraken | XMR reserve + trading | Yes |
+
+## Tier System
+
+| Tier | Capital | Max Trades |
+|---|---|---|
+| Starter | $1,000 | 3 |
+| Growth | $5,000 | 5 |
+| Scale | $10,000 | 8 |
+| Full | $20,000+ | 12 |
+
+## Config Composition
+
+Configs compose via `--config` chaining: exchange + tier + pairlist.
+
+```bash
+freqtrade trade \
+    --config config/exchanges/binanceus.json \
+    --config config/tiers/starter.json \
+    --config config/pairlist/spot-top10.json \
+    --strategy BollingerBounceStrategy \
+    --strategy-path strategies/crypto
 ```
 
 ## Going Live
 
-1. Add exchange API keys: `secrets set money_printer.binance_api_key`
-2. Inject: `secrets inject money-printer`
-3. Copy and fill: `cp configs/freqtrade/config-live.json.example configs/freqtrade/config-live.json`
-4. Run: `freqtrade trade --config configs/freqtrade/config-live.json ...`
+1. Set exchange API keys: `secrets set money_printer.binanceus_api_key`
+2. Inject to .env: `secrets inject money-printer`
+3. Run: `bash scripts/run-live.sh BollingerBounceStrategy binanceus starter`
 
 ## License
 
