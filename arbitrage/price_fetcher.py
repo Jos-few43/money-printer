@@ -126,3 +126,63 @@ class PriceFetcher:
 
         opportunities.sort(key=lambda o: o.net_profit_pct, reverse=True)
         return opportunities
+
+    # Predefined triangular paths: (base_currency, [(pair, side), ...])
+    TRIANGULAR_PATHS = [
+        ("USDT", [("BTC/USDT", "buy"), ("ETH/BTC", "buy"), ("ETH/USDT", "sell")]),
+        ("USDT", [("BTC/USDT", "buy"), ("SOL/BTC", "buy"), ("SOL/USDT", "sell")]),
+        ("USDT", [("ETH/USDT", "buy"), ("LINK/ETH", "buy"), ("LINK/USDT", "sell")]),
+        ("USDT", [("BTC/USDT", "buy"), ("LINK/BTC", "buy"), ("LINK/USDT", "sell")]),
+    ]
+
+    def get_triangular_opportunities(
+        self,
+        tickers: dict,
+        exchange: str,
+        min_volume_usd: float = 10000,
+    ) -> list[ArbOpportunity]:
+        """Scan predefined triangular paths on a single exchange's tickers."""
+        opportunities = []
+        fee_per_trade = self.fees[exchange]["taker"]
+        slip_per_trade = self.slippage_pct
+
+        for base, legs in self.TRIANGULAR_PATHS:
+            if not all(pair in tickers for pair, _ in legs):
+                continue
+
+            product = 1.0
+            min_vol = float("inf")
+            route_parts = [base]
+
+            for pair, side in legs:
+                t = tickers[pair]
+                if side == "buy":
+                    product /= t["ask"]
+                    route_parts.append(pair.split("/")[0])
+                else:
+                    product *= t["bid"]
+                    route_parts.append(base)
+                min_vol = min(min_vol, t["volume"])
+
+            if min_vol < min_volume_usd:
+                continue
+
+            total_fees = (fee_per_trade + slip_per_trade) * len(legs)
+            gross_pct = (product - 1.0)
+            net_pct = gross_pct - total_fees
+
+            if net_pct > 0:
+                route_str = "->".join(route_parts) + f"@{exchange}"
+                opportunities.append(ArbOpportunity(
+                    timestamp=time.time(),
+                    type="triangular",
+                    route=route_str,
+                    spread_pct=round(gross_pct * 100, 4),
+                    net_profit_pct=round(net_pct * 100, 4),
+                    volume_usd=min_vol,
+                    exchange_a=exchange,
+                    exchange_b=exchange,
+                ))
+
+        opportunities.sort(key=lambda o: o.net_profit_pct, reverse=True)
+        return opportunities

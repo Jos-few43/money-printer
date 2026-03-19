@@ -116,3 +116,38 @@ class TestCrossExchangeSpreads:
         }
         opps = pf.get_cross_exchange_spreads(tickers, min_volume_usd=10000)
         assert len(opps) == 0
+
+
+class TestTriangularArbitrage:
+    def test_finds_triangular_opportunity(self):
+        pf = _mock_fetcher()
+        pf.fees = {"binanceus": {"maker": 0.001, "taker": 0.001}}
+        pf.slippage_pct = 0.0005
+
+        # USDT -> BTC -> ETH -> USDT
+        # Buy BTC/USDT at ask=60000, buy ETH/BTC at ask=0.05, sell ETH/USDT at bid=3100
+        # Product = (1/60000) * (1/0.05) * 3100 = 1.0333
+        tickers = {
+            "BTC/USDT": {"bid": 59990, "ask": 60000, "volume": 5000000, "timestamp": 1},
+            "ETH/BTC": {"bid": 0.0499, "ask": 0.05, "volume": 100000, "timestamp": 1},
+            "ETH/USDT": {"bid": 3100, "ask": 3105, "volume": 2000000, "timestamp": 1},
+        }
+        opps = pf.get_triangular_opportunities(tickers, "binanceus", min_volume_usd=0)
+        assert len(opps) >= 1
+        opp = opps[0]
+        assert opp.type == "triangular"
+        assert opp.net_profit_pct > 0
+        assert "USDT" in opp.route
+
+    def test_no_opportunity_when_unprofitable(self):
+        pf = _mock_fetcher()
+        pf.fees = {"binanceus": {"maker": 0.001, "taker": 0.001}}
+        pf.slippage_pct = 0.0005
+
+        tickers = {
+            "BTC/USDT": {"bid": 60000, "ask": 60000, "volume": 5000000, "timestamp": 1},
+            "ETH/BTC": {"bid": 0.05, "ask": 0.05, "volume": 100000, "timestamp": 1},
+            "ETH/USDT": {"bid": 3000, "ask": 3000, "volume": 2000000, "timestamp": 1},
+        }
+        opps = pf.get_triangular_opportunities(tickers, "binanceus", min_volume_usd=0)
+        assert len(opps) == 0
