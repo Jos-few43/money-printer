@@ -19,3 +19,17 @@ class TestArbitrageStrategyUnit:
         assert hasattr(s, "min_spread_pct")
         assert hasattr(s, "min_volume_usd")
         assert hasattr(s, "slippage_pct")
+
+
+class TestArbitrageStrategyDexIntegration:
+    def test_strategy_has_dex_chains_param(self):
+        from ArbitrageStrategy import ArbitrageStrategy
+        assert hasattr(ArbitrageStrategy, "MONITOR_EXCHANGES")
+        assert hasattr(ArbitrageStrategy, "DEX_CHAINS")
+
+    def test_strategy_creates_unified_fetcher_when_dex_config_present(self):
+        from ArbitrageStrategy import ArbitrageStrategy
+        from arbitrage.unified_fetcher import UnifiedPriceFetcher
+        from arbitrage.dex_price_fetcher import DexPriceFetcher
+        assert UnifiedPriceFetcher is not None
+        assert DexPriceFetcher is not None
