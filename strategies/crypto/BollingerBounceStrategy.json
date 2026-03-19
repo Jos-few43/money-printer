@@ -5,7 +5,7 @@
       "max_open_trades": 3
     },
     "buy": {
-      "buy_bb_width_min": 0.03
+      "buy_bb_width_min": 0.05
     },
     "sell": {
       "sell_rsi": 63
