@@ -3,8 +3,8 @@
 # Usage: reserve-rebalance.sh [--dry-run]
 #
 # This script is meant to be run weekly via cron or manually.
-# It checks trading P&L, calculates 20% of profits, and logs the
-# conversion target. Actual execution requires Kraken API keys.
+# It checks trading P&L, calculates 20%% of profits, and places a
+# spot market buy for XMR/USDT on Kraken via ccxt.
 set -euo pipefail
 
 DRY_RUN=false
@@ -16,23 +16,33 @@ BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 LOG_FILE="$BASE_DIR/user_data/logs/reserve-rebalance.log"
 mkdir -p "$(dirname "$LOG_FILE")"
 
-RESERVE_PCT=20  # 20% of profits → XMR
+SCRIPT_DIR="$BASE_DIR/monitoring"
+PYTHON_BIN="${PYTHON_BIN:-/opt/finops/venv/bin/python}"
+PYTHON_SCRIPT="$SCRIPT_DIR/reserve_rebalance.py"
+
+# Activate venv and source .env if present
+if [ -f /opt/finops/venv/bin/activate ]; then
+    source /opt/finops/venv/bin/activate
+fi
+
+if [ -f "$BASE_DIR/.env" ]; then
+    set -a
+    source "$BASE_DIR/.env"
+    set +a
+fi
+
+if [ ! -f "$PYTHON_SCRIPT" ]; then
+    echo "ERROR: $PYTHON_SCRIPT not found" >&2
+    exit 1
+fi
 
 echo "==> XMR Reserve Rebalancing"
-echo "    Reserve allocation: ${RESERVE_PCT}%"
-echo "    Dry run: $DRY_RUN"
+echo "    Base dir: $BASE_DIR"
 echo ""
 
-# TODO: Query Freqtrade API or SQLite for weekly profit
-# TODO: Calculate ${RESERVE_PCT}% of profits
-# TODO: Place XMR buy order on Kraken via CCXT
-
-TIMESTAMP=$(date -Iseconds)
-echo "[$TIMESTAMP] Reserve rebalance check. Dry run: $DRY_RUN" >> "$LOG_FILE"
-
-if [ "$DRY_RUN" = true ]; then
-    echo "    [DRY RUN] Would convert ${RESERVE_PCT}% of weekly profits to XMR"
-else
-    echo "    [NOT IMPLEMENTED] Kraken API integration pending"
-    echo "    Set up API keys first: secrets set money_printer.kraken_api_key"
+if [ ! -x "$PYTHON_BIN" ]; then
+    echo "ERROR: Python not found at $PYTHON_BIN (run inside finops-dev container)" >&2
+    exit 1
 fi
+
+"$PYTHON_BIN" "$PYTHON_SCRIPT" $([ "$DRY_RUN" = true ] && echo "--dry-run")
