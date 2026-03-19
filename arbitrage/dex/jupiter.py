@@ -2,10 +2,9 @@
 Jupiter Price API fetcher for Solana DEX prices.
 
 Jupiter aggregates across all Solana DEXs (Raydium, Orca, etc.) and returns
-the best-route price. The Price API v2 is free, requires no auth, and no
-RPC endpoint.
+the best-route price. Free tier requires an API key (get one at portal.jup.ag).
 
-API docs: https://station.jup.ag/docs/apis/price-api-v2
+API docs: https://dev.jup.ag/docs/api-setup
 """
 
 import time
@@ -24,8 +23,9 @@ _MINT_TO_PAIR = {
 
 
 class JupiterFetcher:
-    def __init__(self, api_url: str = "https://api.jup.ag/price/v2", timeout: float = 10.0):
+    def __init__(self, api_url: str = "https://api.jup.ag/price/v2", api_key: str = "", timeout: float = 10.0):
         self.api_url = api_url
+        self.api_key = api_key
         self.timeout = timeout
         self.swap_fee_pct = 0.0025  # ~0.25% typical Jupiter route fee
         self.gas_cost_usd = 0.001   # Solana tx fee, negligible
@@ -50,9 +50,13 @@ class JupiterFetcher:
             return {}
 
         try:
+            headers = {}
+            if self.api_key:
+                headers["x-api-key"] = self.api_key
             resp = httpx.get(
                 self.api_url,
                 params={"ids": ",".join(mints)},
+                headers=headers,
                 timeout=self.timeout,
             )
             resp.raise_for_status()

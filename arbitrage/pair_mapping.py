@@ -11,6 +11,7 @@ Stablecoin equivalence: USDT ≈ USDC for monitoring (peg <0.01%).
 # Token name normalization: DEX token → CEX equivalent
 TOKEN_ALIASES = {
     "WBTC": "BTC",
+    "cbBTC": "BTC",
     "WETH": "ETH",
     "USDC": "USDT",
     "USDC.e": "USDT",
@@ -66,10 +67,10 @@ DEX_PAIR_MAP = {
     "uniswap_base": {
         # CEX pair → (token_in, token_out, pool_fee) on Base L2
         "BTC/USDT": {
-            "token_in": "0x0555E30da8f98308EdB960aa94C0Db47230d2B9c",   # WBTC (Base)  # gitleaks:allow
+            "token_in": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",   # cbBTC (Base - Coinbase wrapped BTC)  # gitleaks:allow
             "token_out": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",  # USDC (Base)  # gitleaks:allow
-            "pool_fee": 3000,
-            "dex_pair": "WBTC/USDC",
+            "pool_fee": 500,  # 0.05% pool (most liquid for cbBTC)
+            "dex_pair": "cbBTC/USDC",
         },
         "ETH/USDT": {
             "token_in": "0x4200000000000000000000000000000000000006",     # WETH (Base)  # gitleaks:allow

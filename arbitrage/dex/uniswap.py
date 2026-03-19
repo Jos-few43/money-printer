@@ -54,7 +54,7 @@ TOKEN_DECIMALS = {
     "0x514910771AF9Ca656af840dff83E8264EcF986CA": 18,  # LINK  # gitleaks:allow
     # Base
     "0x4200000000000000000000000000000000000006": 18,  # WETH  # gitleaks:allow
-    "0x0555E30da8f98308EdB960aa94C0Db47230d2B9c": 8,   # WBTC  # gitleaks:allow
+    "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf": 8,   # cbBTC  # gitleaks:allow
     "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913": 6,   # USDC  # gitleaks:allow
     "0x88Fb150BDc53A65fe94Dea0c9BA0a6dAf8C6e196": 18,  # LINK  # gitleaks:allow
 }

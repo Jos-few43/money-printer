@@ -33,9 +33,28 @@ echo "==> Arbitrage Monitor: ${EXCHANGE} (${TIER} tier)"
 echo "    Strategy: ArbitrageStrategy"
 echo "    CEX venues: binanceus, bybit, kraken"
 
+# Inject RPC URLs from environment into DEX config (secrets stay out of git)
 DEX_CFG="$BASE_DIR/config/dex/rpc-endpoints.json"
 if [ -f "$DEX_CFG" ]; then
-    echo "    DEX config: $DEX_CFG"
+    if [ -n "${ALCHEMY_API_KEY:-}" ]; then
+        python3 -c "
+import json
+with open('$DEX_CFG') as f: cfg = json.load(f)
+cfg['ethereum']['rpc_url'] = 'https://eth-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY}'
+cfg['base']['rpc_url'] = 'https://base-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY}'
+with open('$DEX_CFG', 'w') as f: json.dump(cfg, f, indent=4)
+"
+        echo "    DEX config: injected Alchemy RPC URLs"
+    fi
+    if [ -n "${JUPITER_API_KEY:-}" ]; then
+        python3 -c "
+import json
+with open('$DEX_CFG') as f: cfg = json.load(f)
+cfg['solana']['api_key'] = '${JUPITER_API_KEY}'
+with open('$DEX_CFG', 'w') as f: json.dump(cfg, f, indent=4)
+"
+        echo "    DEX config: injected Jupiter API key"
+    fi
     echo "    DEX venues: jupiter_sol + uniswap_eth/base (if RPC configured)"
 else
     echo "    DEX venues: none (config/dex/rpc-endpoints.json not found)"
