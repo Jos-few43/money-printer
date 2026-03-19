@@ -1,0 +1,38 @@
+#!/bin/bash
+# Run hyperparameter optimization on a strategy.
+# Usage: run-hyperopt.sh <strategy> [exchange] [tier] [epochs]
+# Example: run-hyperopt.sh MACDCrossStrategy binanceus starter 500
+set -euo pipefail
+source /opt/finops/venv/bin/activate
+
+STRATEGY="${1:?Usage: run-hyperopt.sh <strategy> [exchange] [tier] [epochs]}"
+EXCHANGE="${2:-binanceus}"
+TIER="${3:-starter}"
+EPOCHS="${4:-500}"
+
+BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+STRATEGY_PATH="$BASE_DIR/strategies/crypto"
+EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
+TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
+PAIRLIST_CFG="$BASE_DIR/config/pairlist/spot-top10.json"
+
+# Train on first 4 months, validate on last 2
+TRAIN_START=$(date -d "6 months ago" +%Y%m%d)
+TRAIN_END=$(date -d "2 months ago" +%Y%m%d)
+
+echo "==> Hyperopt: $STRATEGY on $EXCHANGE ($TIER tier)"
+echo "    Epochs: $EPOCHS"
+echo "    Train range: ${TRAIN_START}-${TRAIN_END}"
+echo ""
+
+freqtrade hyperopt \
+    --config "$EXCHANGE_CFG" \
+    --config "$TIER_CFG" \
+    --config "$PAIRLIST_CFG" \
+    --strategy "$STRATEGY" \
+    --strategy-path "$STRATEGY_PATH" \
+    --hyperopt-loss SharpeHyperOptLoss \
+    --spaces buy sell roi stoploss trailing \
+    --epochs "$EPOCHS" \
+    --timerange "${TRAIN_START}-${TRAIN_END}" \
+    --datadir "$BASE_DIR/user_data/data"
