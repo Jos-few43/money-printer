@@ -1,9 +1,9 @@
 {
-    "stake_currency": "XMR",
+    "stake_currency": "USDT",
     "exchange": {
         "pair_whitelist": [
-            "BTC/XMR",
-            "ETH/XMR"
+            "XMR/USDT",
+            "XMR/BTC"
         ],
         "pair_blacklist": []
     },
