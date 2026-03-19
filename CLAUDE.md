@@ -16,7 +16,8 @@ Algorithmic crypto trading system. Multi-exchange spot trading with tiered risk 
 - Strategies: `strategies/crypto/`
 - Exchange configs: `config/exchanges/` (binanceus, bybit, kraken)
 - Tier configs: `config/tiers/` (starter, growth, scale, full)
-- Pairlists: `config/pairlist/` (spot-top10, spot-btc-eth, spot-xmr)
+- Pairlists: `config/pairlist/` (spot-top10, spot-btc-eth, spot-xmr, arb-monitor)
+- Arbitrage module: `arbitrage/` (PriceFetcher, OpportunityLogger)
 - Backtest configs: `config/backtest/`
 - Scripts: `scripts/`
 - Monitoring: `monitoring/`
@@ -65,6 +66,9 @@ bash scripts/data-validate.sh [exchange]
 
 # XMR reserve rebalancing
 bash scripts/reserve-rebalance.sh [--dry-run]
+
+# Arb monitor (cross-exchange + triangular)
+bash scripts/run-arb-monitor.sh [exchange] [tier]
 ```
 
 ## Strategies
@@ -74,6 +78,7 @@ bash scripts/reserve-rebalance.sh [--dry-run]
 | BrrStrategy | 5m | RSI scalping |
 | MACDCrossStrategy | 1h | MACD crossover momentum |
 | BollingerBounceStrategy | 15m | Bollinger Bands mean reversion |
+| ArbitrageStrategy | 1m | Cross-exchange + triangular arb monitor |
 
 ## Exchanges
 
