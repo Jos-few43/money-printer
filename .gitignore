@@ -17,10 +17,15 @@ __pycache__/
 # Jupyter
 .ipynb_checkpoints/
 
-# Freqtrade
-user_data/backtest_results/
-user_data/logs/
+# Freqtrade runtime
+user_data/
+*.sqlite
+hyperopt_results/
+plot/
 tradesv3.sqlite
+
+# Claude
+.claude/
 
 # OS
 .DS_Store
