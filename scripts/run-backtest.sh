@@ -1,16 +1,52 @@
 #!/bin/bash
-# Run backtest against downloaded data
-# Run inside finops-dev container
-set -e
+# Run backtest against downloaded data.
+# Usage: run-backtest.sh <strategy> [exchange] [tier] [months]
+# Example: run-backtest.sh MACDCrossStrategy binanceus starter 6
+#
+# Composes config from: exchange + tier + pairlist + backtest config.
+# Reads timeframe from the strategy class (no more hardcoding).
+set -euo pipefail
 source /opt/finops/venv/bin/activate
 
-STRATEGY="${1:-BrrStrategy}"
-CONFIG="${2:-/home/yish/money-printer/configs/freqtrade/config.json}"
+STRATEGY="${1:?Usage: run-backtest.sh <strategy> [exchange] [tier] [months]}"
+EXCHANGE="${2:-binanceus}"
+TIER="${3:-starter}"
+MONTHS="${4:-6}"
+
+BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+STRATEGY_PATH="$BASE_DIR/strategies/crypto"
+EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
+TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
+PAIRLIST_CFG="$BASE_DIR/config/pairlist/spot-top10.json"
+BACKTEST_CFG="$BASE_DIR/config/backtest/full-6mo.json"
+
+# Validate configs exist
+for cfg in "$EXCHANGE_CFG" "$TIER_CFG" "$PAIRLIST_CFG" "$BACKTEST_CFG"; do
+    if [ ! -f "$cfg" ]; then
+        echo "ERROR: Config not found: $cfg" >&2
+        exit 1
+    fi
+done
+
+# Validate strategy file exists
+if [ ! -f "$STRATEGY_PATH/${STRATEGY}.py" ]; then
+    echo "ERROR: Strategy not found: $STRATEGY_PATH/${STRATEGY}.py" >&2
+    exit 1
+fi
+
+# Calculate timerange
+START_DATE=$(date -d "${MONTHS} months ago" +%Y%m%d)
+END_DATE=$(date +%Y%m%d)
+
+echo "==> Backtesting $STRATEGY on $EXCHANGE ($TIER tier)"
+echo "    Timerange: ${START_DATE}-${END_DATE}"
+echo ""
 
 freqtrade backtesting \
-  --config "$CONFIG" \
-  --strategy "$STRATEGY" \
-  --strategy-path /home/yish/money-printer/strategies/crypto \
-  --datadir /home/yish/money-printer/data \
-  --timeframe 1h \
-  --timerange "$(date -d '30 days ago' +%Y%m%d)-"
+    --config "$EXCHANGE_CFG" \
+    --config "$TIER_CFG" \
+    --config "$PAIRLIST_CFG" \
+    --config "$BACKTEST_CFG" \
+    --strategy "$STRATEGY" \
+    --strategy-path "$STRATEGY_PATH" \
+    --timerange "${START_DATE}-${END_DATE}"
