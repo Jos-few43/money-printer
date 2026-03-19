@@ -1,0 +1,91 @@
+"""
+Jupiter Price API fetcher for Solana DEX prices.
+
+Jupiter aggregates across all Solana DEXs (Raydium, Orca, etc.) and returns
+the best-route price. The Price API v2 is free, requires no auth, and no
+RPC endpoint.
+
+API docs: https://station.jup.ag/docs/apis/price-api-v2
+"""
+
+import time
+import logging
+import httpx
+
+from arbitrage.pair_mapping import DEX_PAIR_MAP
+
+logger = logging.getLogger(__name__)
+
+# Reverse map: mint → CEX pair name (for response parsing)
+_MINT_TO_PAIR = {
+    v["input_mint"]: cex_pair
+    for cex_pair, v in DEX_PAIR_MAP.get("jupiter_sol", {}).items()
+}
+
+
+class JupiterFetcher:
+    def __init__(self, api_url: str = "https://api.jup.ag/price/v2", timeout: float = 10.0):
+        self.api_url = api_url
+        self.timeout = timeout
+        self.swap_fee_pct = 0.0025  # ~0.25% typical Jupiter route fee
+        self.gas_cost_usd = 0.001   # Solana tx fee, negligible
+
+    def get_mint_for_pair(self, cex_pair: str) -> str | None:
+        """Get the Solana mint address for a CEX pair name."""
+        entry = DEX_PAIR_MAP.get("jupiter_sol", {}).get(cex_pair)
+        return entry["input_mint"] if entry else None
+
+    def fetch_tickers(self, pairs: list[str]) -> dict:
+        """Fetch prices from Jupiter Price API for the given CEX pair names.
+
+        Returns: {cex_pair: {bid, ask, volume, timestamp}}
+        """
+        mints = []
+        for pair in pairs:
+            mint = self.get_mint_for_pair(pair)
+            if mint:
+                mints.append(mint)
+
+        if not mints:
+            return {}
+
+        try:
+            resp = httpx.get(
+                self.api_url,
+                params={"ids": ",".join(mints)},
+                timeout=self.timeout,
+            )
+            resp.raise_for_status()
+            return self.parse_response(resp.json(), pairs)
+        except Exception as e:
+            logger.warning("Jupiter API error: %s", e)
+            return {}
+
+    def parse_response(self, raw: dict, pairs: list[str]) -> dict:
+        """Parse Jupiter Price API v2 response into normalized ticker format.
+
+        Jupiter returns a single mid-market price (no bid/ask spread).
+        We set bid = ask = price. The actual spread comes from the swap fee.
+        """
+        result = {}
+        data = raw.get("data", {})
+        now_ms = int(time.time() * 1000)
+
+        for mint_address, token_data in data.items():
+            cex_pair = _MINT_TO_PAIR.get(mint_address)
+            if not cex_pair or cex_pair not in pairs:
+                continue
+
+            price_str = token_data.get("price")
+            if not price_str:
+                continue
+
+            price = float(price_str)
+            result[cex_pair] = {
+                "bid": price,
+                "ask": price,
+                "volume": 0,  # Jupiter Price API v2 doesn't return volume
+                "timestamp": now_ms,
+            }
+
+        return result
