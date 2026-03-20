@@ -606,3 +606,87 @@ def cmd_yield(
         _audit_log(audit_path, audit_entry)
 
     return 0
+
+
+# ---------------------------------------------------------------------------
+# CLI main
+# ---------------------------------------------------------------------------
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Kraken Earn staking manager — 3-layer automated staking.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Commands:\n"
+            "  status    Show current balances, staked positions, and APRs\n"
+            "  stake     Layer 1 — flex-stake all idle balances above threshold\n"
+            "  optimize  Layer 2 — move inactive flex positions to bonded\n"
+            "  yield     Layer 3 — buy and stake top high-yield assets\n\n"
+            "Environment variables:\n"
+            "  KRAKEN_API_KEY     Kraken API key\n"
+            "  KRAKEN_API_SECRET  Kraken API secret\n"
+        ),
+    )
+    parser.add_argument(
+        "command",
+        choices=["status", "stake", "optimize", "yield"],
+        help="Command to run",
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Execute real trades/stakes (default: dry-run)",
+    )
+    parser.add_argument(
+        "-v", "--verbose",
+        action="store_true",
+        help="Enable debug logging",
+    )
+    args = parser.parse_args()
+
+    log = _setup_logging(args.verbose)
+    base_dir = Path(__file__).resolve().parent.parent
+
+    # Check required env vars
+    api_key = os.environ.get("KRAKEN_API_KEY", "")
+    api_secret = os.environ.get("KRAKEN_API_SECRET", "")
+    if not api_key or not api_secret:
+        log.error("KRAKEN_API_KEY and KRAKEN_API_SECRET must be set in environment")
+        return 1
+
+    client = _kraken_client()
+    config = _load_config(base_dir)
+
+    try:
+        if args.command == "status":
+            return cmd_status(client, log)
+
+        elif args.command == "stake":
+            return cmd_stake(client, config, base_dir, args.live, log)
+
+        elif args.command == "optimize":
+            return cmd_optimize(client, config, base_dir, args.live, log)
+
+        elif args.command == "yield":
+            # Load markets before yield command needs them
+            log.debug("Loading Kraken markets for yield command...")
+            client.load_markets()
+            return cmd_yield(client, config, base_dir, args.live, log)
+
+        else:
+            log.error("Unknown command: %s", args.command)
+            return 1
+
+    except Exception as exc:
+        log.error("Unexpected error: %s", exc)
+        audit_path = base_dir / "user_data" / "logs" / "staking-audit.log"
+        _audit_log(audit_path, {
+            "timestamp": datetime.now(UTC).isoformat(),
+            "command": args.command,
+            "error": str(exc),
+        })
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
