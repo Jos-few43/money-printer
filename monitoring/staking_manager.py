@@ -474,3 +474,135 @@ def cmd_optimize(
             actions_taken,
         )
     return 0
+
+
+# ---------------------------------------------------------------------------
+# Yield command (Layer 3)
+# ---------------------------------------------------------------------------
+
+def cmd_yield(
+    client: ccxt.kraken,
+    config: dict,
+    base_dir: Path,
+    live: bool,
+    log: logging.Logger,
+) -> int:
+    """Rank strategies by APR, buy top N assets, and stake them."""
+    audit_path = base_dir / "user_data" / "logs" / "staking-audit.log"
+    yield_pct = float(config.get("yield_allocation_pct", 10)) / 100.0
+    top_n = int(config.get("yield_top_n", 5))
+    excluded = set(config.get("excluded_assets", []))
+
+    # Known stablecoins to skip
+    stablecoins = {"USDT", "USDC", "DAI", "BUSD", "TUSD", "USDP", "GUSD", "LUSD", "FRAX"}
+
+    strategies = query_strategies(client, log)
+    balances = query_balances(client, log)
+
+    # Ensure markets are loaded so we can check tradeable pairs
+    if not client.markets:
+        log.debug("Loading Kraken markets...")
+        client.load_markets()
+
+    # Rank strategies by APR (descending), deduplicate by asset
+    ranked: list[dict] = sorted(
+        strategies,
+        key=lambda s: float(s.get("apr_estimate", {}).get("high", "0") or "0"),
+        reverse=True,
+    )
+
+    seen_assets: set[str] = set()
+    top_strategies: list[dict] = []
+    for strat in ranked:
+        asset = strat.get("asset", "")
+        if asset in seen_assets:
+            continue
+        if asset in stablecoins:
+            continue
+        if asset in excluded:
+            continue
+        # Must have a tradeable USDT pair on Kraken
+        pair = f"{asset}/USDT"
+        if pair not in client.markets:
+            log.debug("SKIP %s: no %s pair on Kraken", asset, pair)
+            continue
+        seen_assets.add(asset)
+        top_strategies.append(strat)
+        if len(top_strategies) >= top_n:
+            break
+
+    if not top_strategies:
+        log.info("No eligible high-yield strategies found.")
+        return 0
+
+    free_usdt = balances.get("USDT", 0.0)
+    budget = free_usdt * yield_pct
+    per_asset_budget = budget / len(top_strategies) if top_strategies else 0.0
+
+    log.info(
+        "Yield budget: %.4f USDT (%.1f%% of %.4f free) / %d assets = %.4f USDT each",
+        budget, yield_pct * 100, free_usdt, len(top_strategies), per_asset_budget,
+    )
+
+    for strat in top_strategies:
+        asset = strat.get("asset", "")
+        strategy_id = strat.get("id", "")
+        apr = float(strat.get("apr_estimate", {}).get("high", "0") or "0")
+        pair = f"{asset}/USDT"
+
+        audit_entry = {
+            "timestamp": datetime.now(UTC).isoformat(),
+            "command": "yield",
+            "dry_run": not live,
+            "asset": asset,
+            "pair": pair,
+            "strategy_id": strategy_id,
+            "apr_high": apr,
+            "usdt_budget": round(per_asset_budget, 4),
+        }
+
+        if per_asset_budget <= 0:
+            log.warning("SKIP %s: per-asset budget is 0", asset)
+            continue
+
+        if live:
+            try:
+                # Buy the asset with market order using quote quantity
+                order = client.create_market_buy_order(
+                    pair, None, params={"quoteOrderQty": per_asset_budget}
+                )
+                bought_amount = float(order.get("filled") or order.get("amount") or 0)
+                order_id = order.get("id", "")
+                log.info(
+                    "BOUGHT %s: %.6f via %s (order %s)",
+                    asset, bought_amount, pair, order_id,
+                )
+                audit_entry["order_id"] = order_id
+                audit_entry["bought_amount"] = bought_amount
+
+                # Stake the bought amount
+                if bought_amount > 0:
+                    client.privatePostEarnAllocate({
+                        "strategy_id": strategy_id,
+                        "amount": str(bought_amount),
+                    })
+                    log.info(
+                        "STAKED %s: %.6f (%.2f%% APR, strategy %s)",
+                        asset, bought_amount, apr * 100, strategy_id,
+                    )
+                    audit_entry["staked_amount"] = bought_amount
+                audit_entry["status"] = "executed"
+            except Exception as exc:
+                log.error("ERROR in yield for %s: %s", asset, exc)
+                audit_entry["status"] = "error"
+                audit_entry["error"] = str(exc)
+        else:
+            log.info(
+                "[DRY RUN] Would buy %.4f USDT of %s and stake at %.2f%% APR",
+                per_asset_budget, asset, apr * 100,
+            )
+            audit_entry["status"] = "dry_run"
+
+        _audit_log(audit_path, audit_entry)
+
+    return 0
