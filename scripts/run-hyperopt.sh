@@ -35,5 +35,6 @@ freqtrade hyperopt \
     --strategy-path "$STRATEGY_PATH" \
     --hyperopt-loss SharpeHyperOptLoss \
     --spaces buy sell roi stoploss trailing \
+    --ignore-missing-spaces \
     --epochs "$EPOCHS" \
     --timerange "${TRAIN_START}-${TRAIN_END}"
