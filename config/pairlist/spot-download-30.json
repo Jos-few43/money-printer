@@ -1,0 +1,43 @@
+{
+    "stake_currency": "USDT",
+    "exchange": {
+        "pair_whitelist": [
+            "BTC/USDT",
+            "ETH/USDT",
+            "XRP/USDT",
+            "HYPE/USDT",
+            "SOL/USDT",
+            "ZEC/USDT",
+            "BNB/USDT",
+            "PEPE/USDT",
+            "UNI/USDT",
+            "DOGE/USDT",
+            "ADA/USDT",
+            "AVAX/USDT",
+            "HBAR/USDT",
+            "PENGU/USDT",
+            "SHIB/USDT",
+            "VTHO/USDT",
+            "BCH/USDT",
+            "LINK/USDT",
+            "OP/USDT",
+            "ASTER/USDT",
+            "FET/USDT",
+            "POL/USDT",
+            "ETC/USDT",
+            "ARB/USDT",
+            "LTC/USDT",
+            "NPC/USDT",
+            "WLFI/USDT",
+            "LPT/USDT",
+            "ATOM/USDT",
+            "PUMP/USDT"
+        ],
+        "pair_blacklist": []
+    },
+    "pairlists": [
+        {
+            "method": "StaticPairList"
+        }
+    ]
+}
