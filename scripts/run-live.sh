@@ -51,12 +51,23 @@ if [ "$CONFIRM" != "LIVE" ]; then
     exit 0
 fi
 
-# Create a live config overlay that disables dry_run
+# Validate API keys were set
+if [ -z "${BINANCEUS_API_KEY:-}" ] || [ -z "${BINANCEUS_API_SECRET:-}" ]; then
+    echo "ERROR: BINANCEUS_API_KEY or BINANCEUS_API_SECRET not set in .env" >&2
+    echo "Run: secrets inject money-printer" >&2
+    exit 1
+fi
+
+# Create a live config overlay that disables dry_run and injects API keys
 LIVE_OVERLAY=$(mktemp)
 cat > "$LIVE_OVERLAY" <<EOF
 {
     "dry_run": false,
-    "initial_state": "running"
+    "initial_state": "running",
+    "exchange": {
+        "key": "${BINANCEUS_API_KEY}",
+        "secret": "${BINANCEUS_API_SECRET}"
+    }
 }
 EOF
 trap "rm -f $LIVE_OVERLAY" EXIT

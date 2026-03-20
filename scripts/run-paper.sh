@@ -1,38 +1,112 @@
 #!/bin/bash
-# Launch paper trading (dry-run mode).
-# Usage: run-paper.sh <strategy> [exchange] [tier] [pairlist]
-# Example: run-paper.sh MACDCrossStrategy binanceus starter spot-top10
+# Paper trading controller.
+# Usage: run-paper.sh {start|stop|status|logs} <strategy> [exchange] [tier] [pairlist]
+#
+# start   — launch paper trader in background, save PID
+# stop    — stop running paper trader
+# status  — show if running + P&L summary
+# logs    — tail the log file
+#
+# Nothing auto-starts. Run 'start' explicitly when you want paper trading.
 set -euo pipefail
-source /opt/finops/venv/bin/activate
 
-STRATEGY="${1:?Usage: run-paper.sh <strategy> [exchange] [tier] [pairlist]}"
-EXCHANGE="${2:-binanceus}"
-TIER="${3:-starter}"
-PAIRLIST="${4:-spot-top10}"
+ACTION="${1:-status}"
+STRATEGY="${2:-BollingerBounceStrategy}"
+EXCHANGE="${3:-binanceus}"
+TIER="${4:-starter}"
+PAIRLIST="${5:-spot-top10}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+PID_FILE="$BASE_DIR/user_data/.paper-trader.pid"
+LOG_FILE="$BASE_DIR/user_data/paper-trader.log"
+DB_FILE="$BASE_DIR/user_data/paper-${STRATEGY}-${EXCHANGE}.sqlite"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
 EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
 PAIRLIST_CFG="$BASE_DIR/config/pairlist/${PAIRLIST}.json"
 
-# Validate configs
-for cfg in "$EXCHANGE_CFG" "$TIER_CFG" "$PAIRLIST_CFG"; do
-    if [ ! -f "$cfg" ]; then
-        echo "ERROR: Config not found: $cfg" >&2
+_is_running() {
+    [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null
+}
+
+case "$ACTION" in
+    start)
+        if _is_running; then
+            echo "Already running (PID $(cat "$PID_FILE"))"
+            exit 0
+        fi
+
+        for cfg in "$EXCHANGE_CFG" "$TIER_CFG" "$PAIRLIST_CFG"; do
+            if [ ! -f "$cfg" ]; then
+                echo "ERROR: Config not found: $cfg" >&2
+                exit 1
+            fi
+        done
+
+        source /opt/finops/venv/bin/activate
+
+        echo "==> Starting Paper Trader"
+        echo "    Strategy: $STRATEGY"
+        echo "    Exchange: $EXCHANGE ($TIER tier)"
+        echo "    Pairlist: $PAIRLIST"
+        echo "    Mode: DRY RUN (no real money)"
+        echo "    Log: $LOG_FILE"
+        echo "    DB: $DB_FILE"
+
+        nohup freqtrade trade \
+            --config "$EXCHANGE_CFG" \
+            --config "$TIER_CFG" \
+            --config "$PAIRLIST_CFG" \
+            --config <(echo '{"initial_state": "running"}') \
+            --strategy "$STRATEGY" \
+            --strategy-path "$STRATEGY_PATH" \
+            --db-url "sqlite:///$DB_FILE" \
+            > "$LOG_FILE" 2>&1 &
+
+        echo $! > "$PID_FILE"
+        echo "==> Started (PID $(cat "$PID_FILE"))"
+        ;;
+
+    stop)
+        if ! _is_running; then
+            echo "Not running"
+            rm -f "$PID_FILE"
+            exit 0
+        fi
+        PID=$(cat "$PID_FILE")
+        kill "$PID"
+        rm -f "$PID_FILE"
+        echo "==> Stopped (PID $PID)"
+        ;;
+
+    status)
+        if _is_running; then
+            PID=$(cat "$PID_FILE")
+            UPTIME=$(ps -o etime= -p "$PID" 2>/dev/null | xargs)
+            echo "==> RUNNING (PID $PID, uptime $UPTIME)"
+        else
+            echo "==> STOPPED"
+            rm -f "$PID_FILE" 2>/dev/null
+        fi
+
+        if [ -f "$BASE_DIR/scripts/paper-status.sh" ] && [ -f "$DB_FILE" ]; then
+            echo ""
+            bash "$BASE_DIR/scripts/paper-status.sh" "$DB_FILE"
+        elif [ ! -f "$DB_FILE" ]; then
+            echo "    No trades yet (DB not created)"
+        fi
+        ;;
+
+    logs)
+        if [ -f "$LOG_FILE" ]; then
+            tail -f "$LOG_FILE"
+        else
+            echo "No log file found"
+        fi
+        ;;
+
+    *)
+        echo "Usage: $0 {start|stop|status|logs} <strategy> [exchange] [tier] [pairlist]"
         exit 1
-    fi
-done
-
-echo "==> Paper Trading: $STRATEGY on $EXCHANGE ($TIER tier)"
-echo "    Pairlist: $PAIRLIST"
-echo "    Mode: DRY RUN (no real money)"
-echo ""
-
-freqtrade trade \
-    --config "$EXCHANGE_CFG" \
-    --config "$TIER_CFG" \
-    --config "$PAIRLIST_CFG" \
-    --strategy "$STRATEGY" \
-    --strategy-path "$STRATEGY_PATH" \
-    --db-url "sqlite:///$BASE_DIR/user_data/paper-${STRATEGY}-${EXCHANGE}.sqlite"
+        ;;
+esac

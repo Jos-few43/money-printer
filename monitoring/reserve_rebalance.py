@@ -121,7 +121,7 @@ def _build_audit_entry(
 def run(dry_run: bool, base_dir: Path, log: logging.Logger) -> int:
     log_file = base_dir / "user_data" / "logs" / "reserve-rebalance.log"
     api_key = os.environ.get("KRAKEN_API_KEY", "")
-    secret = os.environ.get("KRAKEN_SECRET", "")
+    secret = os.environ.get("KRAKEN_API_SECRET", "")
 
     weekly_profit = total_weekly_profit(base_dir, log)
 
@@ -229,7 +229,7 @@ def main() -> int:
         epilog=(
             "Environment variables:\n"
             "  KRAKEN_API_KEY    Kraken API key\n"
-            "  KRAKEN_SECRET     Kraken API secret\n\n"
+            "  KRAKEN_API_SECRET Kraken API secret\n\n"
             "Guardrails:\n"
             f"  MIN_WEEKLY_PROFIT = {MIN_WEEKLY_PROFIT} USD\n"
             f"  MIN_BALANCE_USDT  = {MIN_BALANCE_USDT} USD\n"
