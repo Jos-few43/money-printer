@@ -169,3 +169,127 @@ def cmd_status(client: ccxt.kraken, log: logging.Logger) -> int:
     print()
     print("* = stakeable idle balance (flex strategy available)")
     return 0
+
+
+# ---------------------------------------------------------------------------
+# Stake command (Layer 1)
+# ---------------------------------------------------------------------------
+
+def _get_usdt_prices(
+    client: ccxt.kraken,
+    assets: list[str],
+    log: logging.Logger,
+) -> dict[str, float]:
+    """Get USDT price per asset for threshold filtering."""
+    prices: dict[str, float] = {}
+    for asset in assets:
+        if asset == "USDT":
+            prices[asset] = 1.0
+            continue
+        pair = f"{asset}/USDT"
+        try:
+            ticker = client.fetch_ticker(pair)
+            prices[asset] = float(ticker.get("last") or 0)
+            log.debug("%s price: %.6f USDT", asset, prices[asset])
+        except Exception as exc:
+            log.debug("Could not fetch price for %s: %s", pair, exc)
+            prices[asset] = 0.0
+    return prices
+
+
+def cmd_stake(
+    client: ccxt.kraken,
+    config: dict,
+    base_dir: Path,
+    live: bool,
+    log: logging.Logger,
+) -> int:
+    """Flex-stake all idle balances above min threshold, keeping liquid_buffer_pct."""
+    audit_path = base_dir / "user_data" / "logs" / "staking-audit.log"
+    min_usdt = float(config.get("min_stake_usdt_value", 1.0))
+    buffer_pct = float(config.get("liquid_buffer_pct", 5)) / 100.0
+    excluded = set(config.get("excluded_assets", []))
+
+    strategies = query_strategies(client, log)
+    balances = query_balances(client, log)
+
+    # Filter out excluded assets and USDT (don't stake USDT by default)
+    stakeable_assets = [
+        a for a in balances
+        if a not in excluded and a != "USDT"
+    ]
+
+    prices = _get_usdt_prices(client, stakeable_assets, log)
+
+    actions_taken = 0
+    for asset in stakeable_assets:
+        free_bal = balances[asset]
+        price = prices.get(asset, 0.0)
+        usdt_value = free_bal * price
+
+        if usdt_value < min_usdt:
+            log.debug(
+                "SKIP %s: USDT value %.4f < min %.4f", asset, usdt_value, min_usdt
+            )
+            continue
+
+        flex_strat = _best_strategy(strategies, asset, "flex")
+        if not flex_strat:
+            log.debug("SKIP %s: no flex strategy available", asset)
+            continue
+
+        # Keep liquid_buffer_pct in free balance
+        stake_amount = free_bal * (1.0 - buffer_pct)
+        if stake_amount <= 0:
+            continue
+
+        strategy_id = flex_strat.get("id", "")
+        apr = float(flex_strat.get("apr_estimate", {}).get("high", "0") or "0")
+
+        audit_entry = {
+            "timestamp": datetime.now(UTC).isoformat(),
+            "command": "stake",
+            "dry_run": not live,
+            "asset": asset,
+            "free_balance": free_bal,
+            "usdt_value": round(usdt_value, 4),
+            "stake_amount": round(stake_amount, 8),
+            "strategy_id": strategy_id,
+            "lock_type": "flex",
+            "apr_high": apr,
+        }
+
+        if live:
+            try:
+                client.privatePostEarnAllocate({
+                    "strategy_id": strategy_id,
+                    "amount": str(stake_amount),
+                })
+                log.info(
+                    "STAKED %s: %.6f (%.2f%% APR flex, strategy %s)",
+                    asset, stake_amount, apr * 100, strategy_id,
+                )
+                audit_entry["status"] = "executed"
+            except Exception as exc:
+                log.error("ERROR staking %s: %s", asset, exc)
+                audit_entry["status"] = "error"
+                audit_entry["error"] = str(exc)
+        else:
+            log.info(
+                "[DRY RUN] Would stake %s: %.6f (~%.4f USDT) at %.2f%% APR flex",
+                asset, stake_amount, usdt_value, apr * 100,
+            )
+            audit_entry["status"] = "dry_run"
+
+        _audit_log(audit_path, audit_entry)
+        actions_taken += 1
+
+    if actions_taken == 0:
+        log.info("No stakeable idle balances found above threshold.")
+    else:
+        log.info(
+            "%s %d asset(s).",
+            "Staked" if live else "[DRY RUN] Would stake",
+            actions_taken,
+        )
+    return 0
