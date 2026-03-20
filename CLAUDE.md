@@ -21,7 +21,8 @@ Algorithmic crypto trading system. Multi-exchange spot trading with tiered risk 
 - DEX config: `config/dex/rpc-endpoints.json` (RPC URLs for Uniswap/Jupiter)
 - Backtest configs: `config/backtest/`
 - Scripts: `scripts/`
-- Monitoring: `monitoring/`
+- Monitoring: `monitoring/` (reserve_rebalance, staking_manager)
+- Staking config: `config/staking/staking.json`
 - Data: `user_data/data/` (gitignored)
 - Secrets: `~/secrets/manifests/money-printer.yaml`
 
@@ -70,6 +71,12 @@ bash scripts/reserve-rebalance.sh [--dry-run]
 
 # Arb monitor (cross-exchange + triangular)
 bash scripts/run-arb-monitor.sh [exchange] [tier]
+
+# Staking manager (Kraken Earn)
+bash scripts/run-staking.sh status              # show staking positions
+bash scripts/run-staking.sh stake [--live]       # stake idle balances (flex)
+bash scripts/run-staking.sh optimize [--live]    # flex→bonded for inactive assets
+bash scripts/run-staking.sh yield [--live]       # buy + stake high-yield assets
 ```
 
 ## Strategies
