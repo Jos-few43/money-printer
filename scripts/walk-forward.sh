@@ -25,8 +25,13 @@ WF_DIR="$BASE_DIR/user_data/walk-forward"
 
 mkdir -p "$WF_DIR"
 
-# Strategies to test (ArbitrageStrategy excluded — no backtest data)
-STRATEGIES=("BollingerBounceStrategy" "MACDCrossStrategy" "BrrStrategy")
+# Auto-discover strategies (exclude ArbitrageStrategy — no backtest data)
+STRATEGIES=()
+for pyfile in "$STRATEGY_PATH"/*.py; do
+    name="$(basename "$pyfile" .py)"
+    [[ "$name" == "ArbitrageStrategy" ]] && continue
+    STRATEGIES+=("$name")
+done
 
 # Walk-forward windows (3mo train, 1mo test, 1mo slide)
 # Data range: 2025-09-19 to 2026-03-19
@@ -77,6 +82,7 @@ for STRATEGY in "${STRATEGIES[@]}"; do
             --timerange "$TRAIN_RANGE" \
             --epochs "$EPOCHS" \
             --spaces buy sell roi stoploss trailing \
+            --ignore-missing-spaces \
             --min-trades 5 \
             --no-color \
             2>&1) || true
