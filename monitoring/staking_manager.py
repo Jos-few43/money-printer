@@ -90,3 +90,82 @@ def query_allocations(client: ccxt.kraken, log: logging.Logger) -> list[dict]:
     items = resp.get("result", {}).get("items", [])
     log.debug("Fetched %d earn allocations", len(items))
     return items
+
+
+# ---------------------------------------------------------------------------
+# Status command helpers
+# ---------------------------------------------------------------------------
+
+def _best_strategy(
+    strategies: list[dict],
+    asset: str,
+    lock_type: str,
+) -> Optional[dict]:
+    """Find the strategy with the highest APR for a given asset and lock_type."""
+    candidates = [
+        s for s in strategies
+        if s.get("asset") == asset
+        and s.get("lock_type", {}).get("type") == lock_type
+    ]
+    if not candidates:
+        return None
+    return max(
+        candidates,
+        key=lambda s: float(s.get("apr_estimate", {}).get("high", "0") or "0"),
+    )
+
+
+def cmd_status(client: ccxt.kraken, log: logging.Logger) -> int:
+    """Show table of all assets with FREE, STAKED, FLEX APR, BONDED APR columns."""
+    strategies = query_strategies(client, log)
+    balances = query_balances(client, log)
+    allocations = query_allocations(client, log)
+
+    # Build staked amounts per asset (sum across all strategies of same asset)
+    staked: dict[str, float] = {}
+    for alloc in allocations:
+        asset = alloc.get("native_asset", "")
+        amt_obj = alloc.get("amount_allocated", {})
+        total_obj = amt_obj.get("total", {})
+        native = total_obj.get("native", "0") if isinstance(total_obj, dict) else "0"
+        staked[asset] = staked.get(asset, 0.0) + float(native or "0")
+
+    # Collect all relevant assets (union of free balances and staked assets)
+    all_assets: set[str] = set(balances.keys()) | set(staked.keys())
+
+    header = f"{'ASSET':<10} {'FREE':>14} {'STAKED':>14} {'FLEX APR':>10} {'BONDED APR':>12}  NOTE"
+    print(header)
+    print("-" * len(header))
+
+    for asset in sorted(all_assets):
+        free_bal = balances.get(asset, 0.0)
+        staked_bal = staked.get(asset, 0.0)
+
+        flex_strat = _best_strategy(strategies, asset, "flex")
+        bonded_strat = _best_strategy(strategies, asset, "bonded")
+
+        flex_apr = (
+            float(flex_strat.get("apr_estimate", {}).get("high", "0") or "0")
+            if flex_strat else 0.0
+        )
+        bonded_apr = (
+            float(bonded_strat.get("apr_estimate", {}).get("high", "0") or "0")
+            if bonded_strat else 0.0
+        )
+
+        # Mark stakeable idle assets with "*"
+        note = ""
+        if free_bal > 0 and flex_strat:
+            note = "*"
+
+        flex_str = f"{flex_apr:.2%}" if flex_apr else "—"
+        bonded_str = f"{bonded_apr:.2%}" if bonded_apr else "—"
+
+        print(
+            f"{asset:<10} {free_bal:>14.6f} {staked_bal:>14.6f}"
+            f" {flex_str:>10} {bonded_str:>12}  {note}"
+        )
+
+    print()
+    print("* = stakeable idle balance (flex strategy available)")
+    return 0
