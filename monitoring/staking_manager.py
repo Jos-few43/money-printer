@@ -293,3 +293,184 @@ def cmd_stake(
             actions_taken,
         )
     return 0
+
+
+# ---------------------------------------------------------------------------
+# Optimize command (Layer 2)
+# ---------------------------------------------------------------------------
+
+def _last_trade_dates(
+    base_dir: Path,
+    log: logging.Logger,
+) -> dict[str, datetime]:
+    """Scan SQLite trade DBs for most recent trade per asset."""
+    last_trades: dict[str, datetime] = {}
+    db_paths = sorted((base_dir / "user_data").glob("*.sqlite"))
+    log.debug("Scanning %d SQLite trade DBs", len(db_paths))
+
+    for db_path in db_paths:
+        try:
+            conn = sqlite3.connect(db_path)
+            cursor = conn.cursor()
+            try:
+                cursor.execute(
+                    "SELECT pair, MAX(close_date) FROM trades "
+                    "WHERE close_date IS NOT NULL GROUP BY pair"
+                )
+            except sqlite3.OperationalError:
+                conn.close()
+                continue
+            rows = cursor.fetchall()
+            conn.close()
+
+            for pair, close_date_str in rows:
+                if not close_date_str:
+                    continue
+                # Extract base asset from pair (e.g. "BTC/USDT" -> "BTC")
+                base_asset = pair.split("/")[0]
+                try:
+                    close_dt = datetime.fromisoformat(close_date_str.replace("Z", "+00:00"))
+                    if close_dt.tzinfo is None:
+                        close_dt = close_dt.replace(tzinfo=UTC)
+                except ValueError:
+                    continue
+                existing = last_trades.get(base_asset)
+                if existing is None or close_dt > existing:
+                    last_trades[base_asset] = close_dt
+        except Exception as exc:
+            log.debug("Error reading %s: %s", db_path, exc)
+
+    log.debug("Last trade dates found for: %s", list(last_trades.keys()))
+    return last_trades
+
+
+def cmd_optimize(
+    client: ccxt.kraken,
+    config: dict,
+    base_dir: Path,
+    live: bool,
+    log: logging.Logger,
+) -> int:
+    """Find flex-staked assets not traded in N days, recommend/execute flex->bonded move."""
+    audit_path = base_dir / "user_data" / "logs" / "staking-audit.log"
+    inactive_days = int(config.get("inactive_days_for_bonded", 30))
+    excluded = set(config.get("excluded_assets", []))
+
+    strategies = query_strategies(client, log)
+    allocations = query_allocations(client, log)
+    last_trades = _last_trade_dates(base_dir, log)
+
+    now = datetime.now(UTC)
+
+    # Build a map of flex allocations: asset -> list of {strategy_id, amount}
+    flex_allocs: dict[str, list[dict]] = {}
+    for alloc in allocations:
+        asset = alloc.get("native_asset", "")
+        if asset in excluded:
+            continue
+        # Determine lock type from the strategy
+        strat_id = alloc.get("strategy_id", "")
+        strat = next((s for s in strategies if s.get("id") == strat_id), None)
+        if not strat:
+            continue
+        lock_type = strat.get("lock_type", {}).get("type", "")
+        if lock_type != "flex":
+            continue
+
+        amt_obj = alloc.get("amount_allocated", {})
+        total_obj = amt_obj.get("total", {})
+        native = total_obj.get("native", "0") if isinstance(total_obj, dict) else "0"
+        amount = float(native or "0")
+
+        if amount <= 0:
+            continue
+
+        if asset not in flex_allocs:
+            flex_allocs[asset] = []
+        flex_allocs[asset].append({"strategy_id": strat_id, "amount": amount})
+
+    actions_taken = 0
+    for asset, flex_list in flex_allocs.items():
+        last_trade = last_trades.get(asset)
+        if last_trade:
+            days_inactive = (now - last_trade).days
+        else:
+            # Never traded = treat as fully inactive
+            days_inactive = inactive_days + 1
+
+        if days_inactive < inactive_days:
+            log.debug(
+                "SKIP %s: last traded %d days ago (threshold %d)",
+                asset, days_inactive, inactive_days,
+            )
+            continue
+
+        bonded_strat = _best_strategy(strategies, asset, "bonded")
+        if not bonded_strat:
+            log.debug("SKIP %s: no bonded strategy available", asset)
+            continue
+
+        bonded_id = bonded_strat.get("id", "")
+        bonded_apr = float(bonded_strat.get("apr_estimate", {}).get("high", "0") or "0")
+
+        total_flex = sum(f["amount"] for f in flex_list)
+
+        audit_entry = {
+            "timestamp": datetime.now(UTC).isoformat(),
+            "command": "optimize",
+            "dry_run": not live,
+            "asset": asset,
+            "days_inactive": days_inactive,
+            "total_flex_amount": round(total_flex, 8),
+            "flex_strategy_ids": [f["strategy_id"] for f in flex_list],
+            "bonded_strategy_id": bonded_id,
+            "bonded_apr_high": bonded_apr,
+        }
+
+        if live:
+            try:
+                # Deallocate all flex positions for this asset
+                for flex in flex_list:
+                    client.privatePostEarnDeallocate({
+                        "strategy_id": flex["strategy_id"],
+                        "amount": str(flex["amount"]),
+                    })
+                    log.info(
+                        "DEALLOCATED flex %s: %.6f (strategy %s)",
+                        asset, flex["amount"], flex["strategy_id"],
+                    )
+
+                # Allocate to best bonded strategy
+                client.privatePostEarnAllocate({
+                    "strategy_id": bonded_id,
+                    "amount": str(total_flex),
+                })
+                log.info(
+                    "BONDED %s: %.6f (%.2f%% APR bonded, strategy %s)",
+                    asset, total_flex, bonded_apr * 100, bonded_id,
+                )
+                audit_entry["status"] = "executed"
+            except Exception as exc:
+                log.error("ERROR optimizing %s: %s", asset, exc)
+                audit_entry["status"] = "error"
+                audit_entry["error"] = str(exc)
+        else:
+            log.info(
+                "[DRY RUN] Would move %s: %.6f from flex -> bonded (%.2f%% APR, "
+                "inactive %d days)",
+                asset, total_flex, bonded_apr * 100, days_inactive,
+            )
+            audit_entry["status"] = "dry_run"
+
+        _audit_log(audit_path, audit_entry)
+        actions_taken += 1
+
+    if actions_taken == 0:
+        log.info("No flex positions eligible for bonded optimization.")
+    else:
+        log.info(
+            "%s %d asset(s) from flex to bonded.",
+            "Moved" if live else "[DRY RUN] Would move",
+            actions_taken,
+        )
+    return 0
