@@ -1,0 +1,31 @@
+{
+  "strategy_name": "EMATrendStrategy",
+  "params": {
+    "max_open_trades": {
+      "max_open_trades": 3
+    },
+    "buy": {
+      "buy_adx_threshold": 34,
+      "buy_fast_ema": 12,
+      "buy_slow_ema": 42
+    },
+    "sell": {},
+    "roi": {
+      "0": 0.636,
+      "300": 0.191,
+      "595": 0.036,
+      "1442": 0
+    },
+    "stoploss": {
+      "stoploss": -0.031
+    },
+    "trailing": {
+      "trailing_stop": true,
+      "trailing_stop_positive": 0.328,
+      "trailing_stop_positive_offset": 0.331,
+      "trailing_only_offset_is_reached": true
+    }
+  },
+  "ft_stratparam_v": 1,
+  "export_time": "2026-03-20 05:54:11.685604+00:00"
+}

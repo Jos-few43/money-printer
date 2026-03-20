@@ -1,0 +1,33 @@
+{
+  "strategy_name": "DonchianBreakoutStrategy",
+  "params": {
+    "max_open_trades": {
+      "max_open_trades": 3
+    },
+    "buy": {
+      "buy_adx_threshold": 23,
+      "buy_channel_length": 19,
+      "buy_volume_factor": 3.0
+    },
+    "sell": {
+      "sell_channel_length": 5
+    },
+    "roi": {
+      "0": 0.369,
+      "1793": 0.27,
+      "4526": 0.086,
+      "9173": 0
+    },
+    "stoploss": {
+      "stoploss": -0.218
+    },
+    "trailing": {
+      "trailing_stop": true,
+      "trailing_stop_positive": 0.192,
+      "trailing_stop_positive_offset": 0.281,
+      "trailing_only_offset_is_reached": true
+    }
+  },
+  "ft_stratparam_v": 1,
+  "export_time": "2026-03-20 05:54:54.039784+00:00"
+}
