@@ -158,8 +158,8 @@ def cmd_status(client: ccxt.kraken, log: logging.Logger) -> int:
         if free_bal > 0 and flex_strat:
             note = "*"
 
-        flex_str = f"{flex_apr:.2%}" if flex_apr else "—"
-        bonded_str = f"{bonded_apr:.2%}" if bonded_apr else "—"
+        flex_str = f"{flex_apr:.2f}%" if flex_apr else "—"
+        bonded_str = f"{bonded_apr:.2f}%" if bonded_apr else "—"
 
         print(
             f"{asset:<10} {free_bal:>14.6f} {staked_bal:>14.6f}"
@@ -205,7 +205,7 @@ def cmd_stake(
     log: logging.Logger,
 ) -> int:
     """Flex-stake all idle balances above min threshold, keeping liquid_buffer_pct."""
-    audit_path = base_dir / "user_data" / "logs" / "staking-audit.log"
+    audit_path = base_dir / "user_data" / "logs" / "staking.log"
     min_usdt = float(config.get("min_stake_usdt_value", 1.0))
     buffer_pct = float(config.get("liquid_buffer_pct", 5)) / 100.0
     excluded = set(config.get("excluded_assets", []))
@@ -267,7 +267,7 @@ def cmd_stake(
                 })
                 log.info(
                     "STAKED %s: %.6f (%.2f%% APR flex, strategy %s)",
-                    asset, stake_amount, apr * 100, strategy_id,
+                    asset, stake_amount, apr, strategy_id,
                 )
                 audit_entry["status"] = "executed"
             except Exception as exc:
@@ -277,7 +277,7 @@ def cmd_stake(
         else:
             log.info(
                 "[DRY RUN] Would stake %s: %.6f (~%.4f USDT) at %.2f%% APR flex",
-                asset, stake_amount, usdt_value, apr * 100,
+                asset, stake_amount, usdt_value, apr,
             )
             audit_entry["status"] = "dry_run"
 
@@ -352,7 +352,7 @@ def cmd_optimize(
     log: logging.Logger,
 ) -> int:
     """Find flex-staked assets not traded in N days, recommend/execute flex->bonded move."""
-    audit_path = base_dir / "user_data" / "logs" / "staking-audit.log"
+    audit_path = base_dir / "user_data" / "logs" / "staking.log"
     inactive_days = int(config.get("inactive_days_for_bonded", 30))
     excluded = set(config.get("excluded_assets", []))
 
@@ -447,7 +447,7 @@ def cmd_optimize(
                 })
                 log.info(
                     "BONDED %s: %.6f (%.2f%% APR bonded, strategy %s)",
-                    asset, total_flex, bonded_apr * 100, bonded_id,
+                    asset, total_flex, bonded_apr, bonded_id,
                 )
                 audit_entry["status"] = "executed"
             except Exception as exc:
@@ -458,7 +458,7 @@ def cmd_optimize(
             log.info(
                 "[DRY RUN] Would move %s: %.6f from flex -> bonded (%.2f%% APR, "
                 "inactive %d days)",
-                asset, total_flex, bonded_apr * 100, days_inactive,
+                asset, total_flex, bonded_apr, days_inactive,
             )
             audit_entry["status"] = "dry_run"
 
@@ -488,7 +488,7 @@ def cmd_yield(
     log: logging.Logger,
 ) -> int:
     """Rank strategies by APR, buy top N assets, and stake them."""
-    audit_path = base_dir / "user_data" / "logs" / "staking-audit.log"
+    audit_path = base_dir / "user_data" / "logs" / "staking.log"
     yield_pct = float(config.get("yield_allocation_pct", 10)) / 100.0
     top_n = int(config.get("yield_top_n", 5))
     excluded = set(config.get("excluded_assets", []))
@@ -588,7 +588,7 @@ def cmd_yield(
                     })
                     log.info(
                         "STAKED %s: %.6f (%.2f%% APR, strategy %s)",
-                        asset, bought_amount, apr * 100, strategy_id,
+                        asset, bought_amount, apr, strategy_id,
                     )
                     audit_entry["staked_amount"] = bought_amount
                 audit_entry["status"] = "executed"
@@ -599,7 +599,7 @@ def cmd_yield(
         else:
             log.info(
                 "[DRY RUN] Would buy %.4f USDT of %s and stake at %.2f%% APR",
-                per_asset_budget, asset, apr * 100,
+                per_asset_budget, asset, apr,
             )
             audit_entry["status"] = "dry_run"
 
@@ -679,7 +679,7 @@ def main() -> int:
 
     except Exception as exc:
         log.error("Unexpected error: %s", exc)
-        audit_path = base_dir / "user_data" / "logs" / "staking-audit.log"
+        audit_path = base_dir / "user_data" / "logs" / "staking.log"
         _audit_log(audit_path, {
             "timestamp": datetime.now(UTC).isoformat(),
             "command": args.command,
