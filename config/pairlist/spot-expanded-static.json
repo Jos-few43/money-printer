@@ -1,0 +1,31 @@
+{
+    "stake_currency": "USDT",
+    "exchange": {
+        "pair_whitelist": [
+            "WLFI/USDT",
+            "LPT/USDT",
+            "VTHO/USDT",
+            "ATOM/USDT",
+            "ETC/USDT",
+            "BCH/USDT",
+            "PENGU/USDT",
+            "ASTER/USDT",
+            "ARB/USDT",
+            "UNI/USDT",
+            "POL/USDT",
+            "FET/USDT",
+            "OP/USDT",
+            "SHIB/USDT",
+            "LTC/USDT",
+            "ETH/USDT",
+            "HBAR/USDT",
+            "ADA/USDT"
+        ],
+        "pair_blacklist": []
+    },
+    "pairlists": [
+        {
+            "method": "StaticPairList"
+        }
+    ]
+}
