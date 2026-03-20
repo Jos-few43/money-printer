@@ -1,6 +1,6 @@
 #!/bin/bash
 # Walk-Forward Validation for all tradeable strategies.
-# Usage: walk-forward.sh [exchange] [tier] [hyperopt_epochs]
+# Usage: walk-forward.sh [exchange] [tier] [hyperopt_epochs] [pairlist]
 #
 # Splits 6 months of data into rolling windows:
 #   - 3-month training (hyperopt)
@@ -14,12 +14,13 @@ source /opt/finops/venv/bin/activate
 EXCHANGE="${1:-binanceus}"
 TIER="${2:-starter}"
 EPOCHS="${3:-100}"
+PAIRLIST="${4:-spot-top10}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
 EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
-PAIRLIST_CFG="$BASE_DIR/config/pairlist/spot-top10.json"
+PAIRLIST_CFG="$BASE_DIR/config/pairlist/${PAIRLIST}.json"
 BACKTEST_CFG="$BASE_DIR/config/backtest/full-6mo.json"
 WF_DIR="$BASE_DIR/user_data/walk-forward"
 

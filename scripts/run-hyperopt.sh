@@ -1,20 +1,21 @@
 #!/bin/bash
 # Run hyperparameter optimization on a strategy.
-# Usage: run-hyperopt.sh <strategy> [exchange] [tier] [epochs]
-# Example: run-hyperopt.sh MACDCrossStrategy binanceus starter 500
+# Usage: run-hyperopt.sh <strategy> [exchange] [tier] [epochs] [pairlist]
+# Example: run-hyperopt.sh MACDCrossStrategy binanceus starter 500 spot-top25-volume
 set -euo pipefail
 source /opt/finops/venv/bin/activate
 
-STRATEGY="${1:?Usage: run-hyperopt.sh <strategy> [exchange] [tier] [epochs]}"
+STRATEGY="${1:?Usage: run-hyperopt.sh <strategy> [exchange] [tier] [epochs] [pairlist]}"
 EXCHANGE="${2:-binanceus}"
 TIER="${3:-starter}"
 EPOCHS="${4:-500}"
+PAIRLIST="${5:-spot-top10}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
 EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
-PAIRLIST_CFG="$BASE_DIR/config/pairlist/spot-top10.json"
+PAIRLIST_CFG="$BASE_DIR/config/pairlist/${PAIRLIST}.json"
 BACKTEST_CFG="$BASE_DIR/config/backtest/full-6mo.json"
 
 # Train on first 4 months, validate on last 2

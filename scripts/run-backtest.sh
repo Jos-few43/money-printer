@@ -1,23 +1,24 @@
 #!/bin/bash
 # Run backtest against downloaded data.
-# Usage: run-backtest.sh <strategy> [exchange] [tier] [months]
-# Example: run-backtest.sh MACDCrossStrategy binanceus starter 6
+# Usage: run-backtest.sh <strategy> [exchange] [tier] [months] [pairlist]
+# Example: run-backtest.sh BollingerBounceStrategy binanceus starter 6 spot-top25-volume
 #
 # Composes config from: exchange + tier + pairlist + backtest config.
 # Reads timeframe from the strategy class (no more hardcoding).
 set -euo pipefail
 source /opt/finops/venv/bin/activate
 
-STRATEGY="${1:?Usage: run-backtest.sh <strategy> [exchange] [tier] [months]}"
+STRATEGY="${1:?Usage: run-backtest.sh <strategy> [exchange] [tier] [months] [pairlist]}"
 EXCHANGE="${2:-binanceus}"
 TIER="${3:-starter}"
 MONTHS="${4:-6}"
+PAIRLIST="${5:-spot-top10}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
 EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
-PAIRLIST_CFG="$BASE_DIR/config/pairlist/spot-top10.json"
+PAIRLIST_CFG="$BASE_DIR/config/pairlist/${PAIRLIST}.json"
 BACKTEST_CFG="$BASE_DIR/config/backtest/full-6mo.json"
 
 # Validate configs exist
