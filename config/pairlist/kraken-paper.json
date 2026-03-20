@@ -1,0 +1,30 @@
+{
+    "stake_currency": "USDT",
+    "exchange": {
+        "pair_whitelist": [
+            "XMR/USDT",
+            "ETH/USDT",
+            "ADA/USDT",
+            "LTC/USDT",
+            "BCH/USDT",
+            "LINK/USDT",
+            "PENGU/USDT",
+            "DOT/USDT",
+            "ALGO/USDT",
+            "XTZ/USDT",
+            "DOGE/USDT",
+            "SOL/USDT",
+            "XRP/USDT",
+            "BTC/USDT",
+            "KAS/USDT",
+            "TRUMP/USDT",
+            "FARTCOIN/USDT"
+        ],
+        "pair_blacklist": []
+    },
+    "pairlists": [
+        {
+            "method": "StaticPairList"
+        }
+    ]
+}
