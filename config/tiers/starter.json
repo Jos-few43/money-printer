@@ -4,7 +4,7 @@
     "trading_mode": "spot",
     "margin_mode": "",
     "max_open_trades": 3,
-    "stake_amount": "unlimited",
+    "stake_amount": 316,
     "tradable_balance_ratio": 0.95,
     "unfilledtimeout": {
         "entry": 10,

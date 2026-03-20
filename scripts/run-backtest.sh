@@ -35,7 +35,14 @@ if [ ! -f "$STRATEGY_PATH/${STRATEGY}.py" ]; then
 fi
 
 # Calculate timerange
-START_DATE=$(date -d "${MONTHS} months ago" +%Y%m%d)
+# Default starts from MONTHS ago; use OOS_ONLY=1 to test only out-of-sample
+# data (last 2 months) that hyperopt never trained on.
+if [ "${OOS_ONLY:-0}" = "1" ]; then
+    START_DATE=$(date -d "2 months ago" +%Y%m%d)
+    echo "    NOTE: OOS_ONLY=1 — testing only out-of-sample period (last 2 months)"
+else
+    START_DATE=$(date -d "${MONTHS} months ago" +%Y%m%d)
+fi
 END_DATE=$(date +%Y%m%d)
 
 echo "==> Backtesting $STRATEGY on $EXCHANGE ($TIER tier)"
