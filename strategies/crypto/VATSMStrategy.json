@@ -1,0 +1,31 @@
+{
+  "strategy_name": "VATSMStrategy",
+  "params": {
+    "max_open_trades": {
+      "max_open_trades": 3
+    },
+    "buy": {
+      "buy_lookback": 20,
+      "buy_mom_threshold": 1.6,
+      "buy_vol_window": 15
+    },
+    "sell": {},
+    "roi": {
+      "0": 0.651,
+      "536": 0.275,
+      "3377": 0.061,
+      "8119": 0
+    },
+    "stoploss": {
+      "stoploss": -0.128
+    },
+    "trailing": {
+      "trailing_stop": true,
+      "trailing_stop_positive": 0.019,
+      "trailing_stop_positive_offset": 0.108,
+      "trailing_only_offset_is_reached": true
+    }
+  },
+  "ft_stratparam_v": 1,
+  "export_time": "2026-03-20 08:34:08.204062+00:00"
+}
