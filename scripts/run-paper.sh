@@ -113,4 +113,4 @@ case "$ACTION" in
         echo "Usage: $0 {start|stop|status|logs} <strategy> [exchange] [tier] [pairlist]"
         exit 1
         ;;
-esac
+    esac

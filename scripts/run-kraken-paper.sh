@@ -32,10 +32,19 @@ echo "    Venue routing: enabled (prefers Binance.US when cheaper)"
 echo "    Mode: DRY RUN"
 echo ""
 
+PAPER_OVERLAY=$(mktemp)
+cat > "$PAPER_OVERLAY" <<EOF
+{
+    "initial_state": "running"
+}
+EOF
+trap "rm -f $PAPER_OVERLAY" EXIT
+
 freqtrade trade \
     --config "$EXCHANGE_CFG" \
     --config "$TIER_CFG" \
     --config "$PAIRLIST_CFG" \
+    --config "$PAPER_OVERLAY" \
     --strategy "$STRATEGY" \
     --strategy-path "$STRATEGY_PATH" \
     --db-url "sqlite:///$BASE_DIR/user_data/paper-${STRATEGY}-${EXCHANGE}.sqlite"
