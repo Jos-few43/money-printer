@@ -1,12 +1,5 @@
 #!/bin/bash
-# Run backtest against downloaded data.
-# Usage: run-backtest.sh <strategy> [exchange] [tier] [months]
-# Example: run-backtest.sh MACDCrossStrategy binanceus starter 6
-#
-# Composes config from: exchange + tier + pairlist + backtest config.
-# Reads timeframe from the strategy class (no more hardcoding).
 set -euo pipefail
-source /opt/finops/venv/bin/activate
 
 STRATEGY="${1:?Usage: run-backtest.sh <strategy> [exchange] [tier] [months]}"
 EXCHANGE="${2:-binanceus}"
@@ -14,6 +7,8 @@ TIER="${3:-starter}"
 MONTHS="${4:-6}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+source /opt/finops/venv/bin/activate
+export PYTHONPATH="$BASE_DIR:$PYTHONPATH"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
 EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
@@ -50,6 +45,7 @@ echo "    Timerange: ${START_DATE}-${END_DATE}"
 echo ""
 
 freqtrade backtesting \
+    --config "$BASE_DIR/configs/freqtrade/config.json" \
     --config "$EXCHANGE_CFG" \
     --config "$TIER_CFG" \
     --config "$PAIRLIST_CFG" \

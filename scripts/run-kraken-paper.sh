@@ -6,6 +6,7 @@
 # Example: run-kraken-paper.sh starter
 set -euo pipefail
 source /opt/finops/venv/bin/activate
+export PYTHONPATH="$BASE_DIR:$PYTHONPATH"
 
 STRATEGY="BollingerBounceStrategy"
 EXCHANGE="kraken"
@@ -32,6 +33,7 @@ echo "    Mode: DRY RUN"
 echo ""
 
 freqtrade trade \
+    --config "$BASE_DIR/configs/freqtrade/config.json" \
     --config "$EXCHANGE_CFG" \
     --config "$TIER_CFG" \
     --config "$PAIRLIST_CFG" \

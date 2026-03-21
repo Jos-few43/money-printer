@@ -5,5 +5,15 @@
         "secret": "",
         "ccxt_sync_config": {},
         "ccxt_async_config": {}
+    },
+    "entry_pricing": {
+        "price_side": "same",
+        "use_order_book": true,
+        "order_book_top": 1
+    },
+    "exit_pricing": {
+        "price_side": "same",
+        "use_order_book": true,
+        "order_book_top": 1
     }
 }

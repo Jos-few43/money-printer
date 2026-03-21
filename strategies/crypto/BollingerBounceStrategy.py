@@ -10,7 +10,6 @@ from typing import Dict, Optional, Union, Tuple
 
 from freqtrade.strategy import (
     IStrategy,
-    Trade,
     Order,
     PairLocks,
     informative,  # @informative decorator
@@ -183,13 +182,7 @@ class BollingerBounceStrategy(IStrategy):
     def confirm_trade_entry(
         self,
         pair: str,
-        trade: Trade,
         order_type: str,
-        amount: float,
-        rate: float,
-        time_in_force: str,
-        current_time,
-        entry_tag: Optional[str],
         side: str,
         **kwargs,
     ) -> bool:

@@ -65,5 +65,5 @@
     "internals": {
         "process_throttle_secs": 5
     },
-    "strategy_path": "/home/yish/money-printer/strategies/crypto"
+    "strategy_path": "/home/yish/PROJECTz/money-printer/strategies/crypto"
 }
