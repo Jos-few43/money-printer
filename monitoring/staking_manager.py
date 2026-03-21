@@ -155,7 +155,7 @@ def cmd_status(client: ccxt.kraken, log: logging.Logger) -> int:
 
         # Mark stakeable idle assets with "*"
         note = ""
-        if free_bal > 0 and flex_strat:
+        if free_bal > 0.000001 and flex_strat:
             note = "*"
 
         flex_str = f"{flex_apr:.2f}%" if flex_apr else "—"
@@ -414,6 +414,9 @@ def cmd_optimize(
         bonded_apr = float(bonded_strat.get("apr_estimate", {}).get("high", "0") or "0")
 
         total_flex = sum(f["amount"] for f in flex_list)
+        if total_flex < 0.000001:
+            log.debug("SKIP %s: dust amount %.8f", asset, total_flex)
+            continue
 
         audit_entry = {
             "timestamp": datetime.now(UTC).isoformat(),
@@ -521,12 +524,12 @@ def cmd_yield(
             continue
         if asset in excluded:
             continue
+        seen_assets.add(asset)
         # Must have a tradeable USDT pair on Kraken
         pair = f"{asset}/USDT"
         if pair not in client.markets:
             log.debug("SKIP %s: no %s pair on Kraken", asset, pair)
             continue
-        seen_assets.add(asset)
         top_strategies.append(strat)
         if len(top_strategies) >= top_n:
             break
