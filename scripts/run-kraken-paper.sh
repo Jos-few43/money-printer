@@ -5,8 +5,6 @@
 # Usage: run-kraken-paper.sh [tier]
 # Example: run-kraken-paper.sh starter
 set -euo pipefail
-source /opt/finops/venv/bin/activate
-export PYTHONPATH="$BASE_DIR:$PYTHONPATH"
 
 STRATEGY="BollingerBounceStrategy"
 EXCHANGE="kraken"
@@ -14,6 +12,8 @@ TIER="${1:-starter}"
 PAIRLIST="spot-kraken"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+source /opt/finops/venv/bin/activate
+export PYTHONPATH="$BASE_DIR:${PYTHONPATH:-}"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
 EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
@@ -33,7 +33,6 @@ echo "    Mode: DRY RUN"
 echo ""
 
 freqtrade trade \
-    --config "$BASE_DIR/configs/freqtrade/config.json" \
     --config "$EXCHANGE_CFG" \
     --config "$TIER_CFG" \
     --config "$PAIRLIST_CFG" \

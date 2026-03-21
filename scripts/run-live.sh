@@ -8,7 +8,7 @@ PAIRLIST="${4:-spot-btc-eth}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source /opt/finops/venv/bin/activate
-export PYTHONPATH="$BASE_DIR:$PYTHONPATH"
+export PYTHONPATH="$BASE_DIR:${PYTHONPATH:-}"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
 EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
@@ -71,7 +71,6 @@ EOF
 trap "rm -f $LIVE_OVERLAY" EXIT
 
 freqtrade trade \
-    --config "$BASE_DIR/configs/freqtrade/config.json" \
     --config "$EXCHANGE_CFG" \
     --config "$TIER_CFG" \
     --config "$PAIRLIST_CFG" \

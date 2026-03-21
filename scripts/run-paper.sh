@@ -43,7 +43,11 @@ case "$ACTION" in
             fi
         done
 
-        source /opt/finops/venv/bin/activate
+        # Activate venv with self-contained PYTHONPATH
+        if [ -f /opt/finops/venv/bin/activate ]; then
+            source /opt/finops/venv/bin/activate
+            export PYTHONPATH="$BASE_DIR:${PYTHONPATH:-}"
+        fi
 
         echo "==> Starting Paper Trader"
         echo "    Strategy: $STRATEGY"
