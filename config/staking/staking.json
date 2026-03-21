@@ -1,0 +1,11 @@
+{
+    "exchange": "kraken",
+    "liquid_buffer_pct": 5,
+    "inactive_days_for_bonded": 30,
+    "yield_allocation_pct": 10,
+    "yield_top_n": 5,
+    "yield_rebalance_days": 30,
+    "min_stake_usdt_value": 1.0,
+    "excluded_assets": [],
+    "prefer_bonded": false
+}
