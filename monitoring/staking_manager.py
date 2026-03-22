@@ -28,6 +28,11 @@ STAKE_AMOUNTS = {
 
 STAKABLE_ASSETS = ["ETH", "SOL"]
 
+# Live price cache — keyed by asset symbol, value is (price, timestamp)
+# Refreshes every 60 seconds per asset per run
+_PRICE_CACHE: dict[str, tuple[float, float]] = {}
+_PRICE_CACHE_TTL_SECS = 60.0
+
 
 def _configure_logging(verbose: bool = False) -> None:
     level = logging.DEBUG if verbose else logging.INFO
@@ -235,7 +240,8 @@ def run(tier: str, dry_run: bool, verbose: bool = False) -> StakingResult:
             continue
 
         # Calculate stake amount: use free balance or configured amount, whichever is smaller
-        amount = min(free, stake_usd / _approx_price(asset, balance))
+        asset_price = _get_live_price(asset, log)
+        amount = min(free, stake_usd / asset_price)
         if amount < MIN_STAKE_AMOUNT:
             log.info(
                 "%s: calculated stake amount %.4f < minimum — skipping",
@@ -315,6 +321,67 @@ def _approx_price(asset: str, balance: dict[str, Any]) -> float:
     if asset in prices:
         return prices[asset]
     return 1.0
+
+
+def _get_live_price(asset: str, log: logging.Logger) -> float:
+    """
+    Fetch live price for an asset from Kraken public ticker API.
+
+    Uses an in-run cache with TTL to avoid redundant API calls.
+    Falls back to hardcoded estimate on failure, with a logged warning.
+    """
+    global _PRICE_CACHE
+
+    now = time.time()
+    cached_price, cached_ts = _PRICE_CACHE.get(asset, (0.0, 0.0))
+    if now - cached_ts < _PRICE_CACHE_TTL_SECS:
+        log.debug(
+            "%s: using cached price %.4f (age=%.0fs)",
+            asset,
+            cached_price,
+            now - cached_ts,
+        )
+        return cached_price
+
+    # Kraken uses XBT for BTC, and various quote currencies
+    # Map asset → Kraken pair
+    KRAKEN_PAIRS = {
+        "BTC": "XXBTZUSD",
+        "ETH": "XETHZUSD",
+        "SOL": "SOLUSD",
+        "USDT": "USDTUSD",
+    }
+    pair = KRAKEN_PAIRS.get(asset)
+    if not pair:
+        log.warning("%s: no Kraken pair mapping — using 1.0", asset)
+        return 1.0
+
+    try:
+        url = f"https://api.kraken.com/0/public/Ticker?pair={pair}"
+        resp = requests.get(url, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        if data.get("error"):
+            raise Exception(f"Kraken API error: {data['error']}")
+        result = data.get("result", {})
+        if not result:
+            raise Exception("empty result")
+        # First result value has ['c'] = [close price, volume]
+        ticker_data = list(result.values())[0]
+        price = float(ticker_data["c"][0])
+        _PRICE_CACHE[asset] = (price, now)
+        log.info("%s: live price %.4f (from Kraken)", asset, price)
+        return price
+    except Exception as e:
+        # Fallback to hardcoded estimate
+        fallback = {"ETH": 3500.0, "SOL": 150.0}.get(asset, 1.0)
+        log.warning(
+            "%s: live price fetch failed (%s) — using fallback %.4f",
+            asset,
+            e,
+            fallback,
+        )
+        return fallback
 
 
 def _log_to_file(base_dir: Path, result: StakingResult) -> None:

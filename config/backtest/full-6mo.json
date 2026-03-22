@@ -1,8 +1,9 @@
 {
-    "extra_python_path": "/home/yish/PROJECTz/money-printer/",
+    "extra_python_path": "/var/home/yish/PROJECTz/money-printer/",
     "stake_amount": "unlimited",
+    "max_open_trades": 3,
     "tradable_balance_ratio": 0.99,
-    "datadir": "/home/yish/PROJECTz/money-printer/user_data/data",
-    "strategy_path": "/home/yish/PROJECTz/money-printer/strategies/crypto",
-    "exportfilename": "/home/yish/PROJECTz/money-printer/user_data/backtest_results/full-6mo.json"
+    "datadir": "/var/home/yish/PROJECTz/money-printer/user_data/data",
+    "strategy_path": "/var/home/yish/PROJECTz/money-printer/strategies/crypto",
+    "exportfilename": "/var/home/yish/PROJECTz/money-printer/user_data/backtest_results/full-6mo.json"
 }

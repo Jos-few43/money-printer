@@ -1,0 +1,51 @@
+{
+    "exchange": {
+        "name": "binanceus",
+        "key": "",
+        "secret": "",
+        "ccxt_sync_config": {},
+        "ccxt_async_config": {}
+    },
+    "entry_pricing": {
+        "price_side": "same",
+        "use_order_book": true,
+        "order_book_top": 1
+    },
+    "exit_pricing": {
+        "price_side": "same",
+        "use_order_book": true,
+        "order_book_top": 1
+    },
+    "notification_settings": {
+        "notification_status": true,
+        "notification_config": {
+            "status": {
+                "alert:status": true
+            },
+            "strategy_msg": {
+                "alert:strategy_msg": true
+            },
+            "buy": {
+                "alert:buy": false
+            },
+            "sell": {
+                "alert:sell": true,
+                "alert_sell_reason": true,
+                "alert_sell_signal": true
+            },
+            "protection": {
+                "alert:protection_triggered": true
+            },
+            "profit": {
+                "alert:profit": true,
+                "alert_recurring_allow": true
+            }
+        }
+    },
+    "telegram": {
+        "enabled": false,
+        "token": "YOUR_TELEGRAM_BOT_TOKEN",
+        "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+        "allow_custom_messages": true
+    }
+}

@@ -6,7 +6,7 @@
 # Example: run-kraken-paper.sh starter
 set -euo pipefail
 
-STRATEGY="BollingerBounceStrategy"
+STRATEGY="EMATrendStrategy"
 EXCHANGE="kraken"
 TIER="${1:-starter}"
 PAIRLIST="spot-kraken"
@@ -15,7 +15,7 @@ BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source /opt/finops/venv/bin/activate
 export PYTHONPATH="$BASE_DIR:${PYTHONPATH:-}"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
-EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
+EXCHANGE_CFG="$BASE_DIR/config/exchange/${EXCHANGE}-paper.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
 PAIRLIST_CFG="$BASE_DIR/config/pairlist/${PAIRLIST}.json"
 

@@ -36,6 +36,8 @@ from freqtrade.strategy import (
 import talib.abstract as ta
 from technical import qtpylib
 
+from strategies.mixins.telegram_alerts import TelegramAlertsMixin
+
 
 def supertrend(dataframe: DataFrame, period: int, multiplier: float) -> DataFrame:
     """Calculate Supertrend indicator."""
@@ -51,16 +53,26 @@ def supertrend(dataframe: DataFrame, period: int, multiplier: float) -> DataFram
 
     for i in range(1, len(dataframe)):
         if dataframe["close"].iloc[i] > st.iloc[i - 1]:
-            st.iloc[i] = max(lower_band.iloc[i], st.iloc[i - 1]) if direction.iloc[i - 1] == -1 else lower_band.iloc[i]
+            st.iloc[i] = (
+                max(lower_band.iloc[i], st.iloc[i - 1])
+                if direction.iloc[i - 1] == -1
+                else lower_band.iloc[i]
+            )
             direction.iloc[i] = -1
         else:
-            st.iloc[i] = min(upper_band.iloc[i], st.iloc[i - 1]) if direction.iloc[i - 1] == 1 else upper_band.iloc[i]
+            st.iloc[i] = (
+                min(upper_band.iloc[i], st.iloc[i - 1])
+                if direction.iloc[i - 1] == 1
+                else upper_band.iloc[i]
+            )
             direction.iloc[i] = 1
 
-    return pd.DataFrame({"supertrend": st, "direction": direction}, index=dataframe.index)
+    return pd.DataFrame(
+        {"supertrend": st, "direction": direction}, index=dataframe.index
+    )
 
 
-class SupertrendMomentumStrategy(IStrategy):
+class SupertrendMomentumStrategy(TelegramAlertsMixin, IStrategy):
     """
     Supertrend Momentum Strategy.
 
@@ -69,6 +81,7 @@ class SupertrendMomentumStrategy(IStrategy):
 
     Timeframe: 1h
     """
+
     INTERFACE_VERSION = 3
 
     # Optimal timeframe for the strategy.
@@ -110,9 +123,53 @@ class SupertrendMomentumStrategy(IStrategy):
 
     # Strategy parameters
     buy_supertrend_period = IntParameter(7, 20, default=10, space="buy")
-    buy_supertrend_multiplier = DecimalParameter(1.5, 4.0, default=3.0, decimals=1, space="buy")
+    buy_supertrend_multiplier = DecimalParameter(
+        1.5, 4.0, default=3.0, decimals=1, space="buy"
+    )
     buy_rsi_threshold = IntParameter(45, 60, default=50, space="buy")
     sell_rsi_threshold = IntParameter(30, 45, default=40, space="sell")
+
+    protections = [
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+    ]
+
+    def notify(
+        self,
+        pair: str,
+        current_price: float,
+        supertrend_value: float,
+        st_direction: int,
+        rsi_value: float,
+        direction: str,
+    ) -> None:
+        strategy_msg_enabled = (
+            self.config.get("notification_settings", {})
+            .get("notification_config", {})
+            .get("strategy_msg", {})
+            .get("alert:strategy_msg")
+        )
+
+        if not strategy_msg_enabled or not getattr(self, "dp", None):
+            return
+
+        message = (
+            f"📊 Supertrend Entry Signal | {pair}\n"
+            f"Direction: {direction}\n"
+            f"Price: {current_price:.8f}\n"
+            f"Supertrend: {supertrend_value:.8f} | ST Dir: {st_direction} | RSI: {rsi_value:.2f}"
+        )
+        self.dp.send_msg(message)
+        self.on_telegram_alert(message, context={"pair": pair, "direction": direction})
 
     def informative_pairs(self):
         """
@@ -162,15 +219,28 @@ class SupertrendMomentumStrategy(IStrategy):
         dataframe.loc[
             (
                 # Supertrend flips bullish: direction changes from 1 (bearish) to -1 (bullish)
-                (dataframe["st_direction"] == -1) &
-                (dataframe["st_direction"].shift(1) == 1) &
+                (dataframe["st_direction"] == -1)
+                & (dataframe["st_direction"].shift(1) == 1)
+                &
                 # RSI momentum confirmation — avoid entering weak moves
-                (dataframe["rsi"] > self.buy_rsi_threshold.value) &
+                (dataframe["rsi"] > self.buy_rsi_threshold.value)
+                &
                 # Make sure Volume is not 0
                 (dataframe["volume"] > 0)
             ),
             "enter_long",
         ] = 1
+
+        if not dataframe.empty and dataframe["enter_long"].iloc[-1] == 1:
+            latest = dataframe.iloc[-1]
+            self.notify(
+                pair=metadata.get("pair", "UNKNOWN"),
+                current_price=float(latest["close"]),
+                supertrend_value=float(latest["supertrend"]),
+                st_direction=int(latest["st_direction"]),
+                rsi_value=float(latest["rsi"]),
+                direction="long",
+            )
 
         return dataframe
 
@@ -185,12 +255,14 @@ class SupertrendMomentumStrategy(IStrategy):
             (
                 (
                     # Supertrend flips bearish: direction changes from -1 (bullish) to 1 (bearish)
-                    (dataframe["st_direction"] == 1) &
-                    (dataframe["st_direction"].shift(1) == -1)
-                ) |
+                    (dataframe["st_direction"] == 1)
+                    & (dataframe["st_direction"].shift(1) == -1)
+                )
+                |
                 # RSI drops below sell threshold — momentum exhausted
                 (dataframe["rsi"] < self.sell_rsi_threshold.value)
-            ) &
+            )
+            &
             # Make sure Volume is not 0
             (dataframe["volume"] > 0),
             "exit_long",

@@ -1,18 +1,19 @@
 #!/bin/bash
 set -euo pipefail
 
-STRATEGY="${1:?Usage: run-backtest.sh <strategy> [exchange] [tier] [months]}"
+STRATEGY="${1:?Usage: run-backtest.sh <strategy> [exchange] [tier] [months] [pairlist]}"
 EXCHANGE="${2:-binanceus}"
 TIER="${3:-starter}"
 MONTHS="${4:-6}"
+PAIRLIST="${5:-spot-top10}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source /opt/finops/venv/bin/activate
 export PYTHONPATH="$BASE_DIR:${PYTHONPATH:-}"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
-EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
+EXCHANGE_CFG="$BASE_DIR/config/exchange/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
-PAIRLIST_CFG="$BASE_DIR/config/pairlist/spot-top10.json"
+PAIRLIST_CFG="$BASE_DIR/config/pairlist/${PAIRLIST}.json"
 BACKTEST_CFG="$BASE_DIR/config/backtest/full-6mo.json"
 
 # Validate configs exist

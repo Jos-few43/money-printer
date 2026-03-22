@@ -12,7 +12,7 @@ EPOCHS="${4:-500}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
-EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
+EXCHANGE_CFG="$BASE_DIR/config/exchange/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
 PAIRLIST_CFG="$BASE_DIR/config/pairlist/spot-top10.json"
 BACKTEST_CFG="$BASE_DIR/config/backtest/full-6mo.json"

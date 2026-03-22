@@ -54,6 +54,7 @@ class BrrStrategy(IStrategy):
     You should keep:
     - timeframe, minimal_roi, stoploss, trailing_*
     """
+
     # Strategy interface version - allow new iterations of the strategy interface.
     # Check the documentation or the Sample strategy to get the latest version.
     INTERFACE_VERSION = 3
@@ -66,11 +67,7 @@ class BrrStrategy(IStrategy):
 
     # Minimal ROI designed for the strategy.
     # This attribute will be overridden if the config file contains "minimal_roi".
-    minimal_roi = {
-        "60": 0.01,
-        "30": 0.02,
-        "0": 0.04
-    }
+    minimal_roi = {"60": 0.01, "30": 0.02, "0": 0.04}
 
     # Optimal stoploss designed for the strategy.
     # This attribute will be overridden if the config file contains "stoploss".
@@ -127,17 +124,6 @@ class BrrStrategy(IStrategy):
         # RSI
         dataframe["rsi"] = ta.RSI(dataframe)
 
-        # Retrieve best bid and best ask from the orderbook
-        # ------------------------------------
-        """
-        # first check if dataprovider is available
-        if self.dp:
-            if self.dp.runmode.value in ("live", "dry_run"):
-                ob = self.dp.orderbook(metadata["pair"], 1)
-                dataframe["best_bid"] = ob["bids"][0][0]
-                dataframe["best_ask"] = ob["asks"][0][0]
-        """
-
         return dataframe
 
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
@@ -149,19 +135,13 @@ class BrrStrategy(IStrategy):
         """
         dataframe.loc[
             (
-                (qtpylib.crossed_above(dataframe["rsi"], self.buy_rsi.value)) &  # Signal: RSI crosses above buy_rsi
-                (dataframe["volume"] > 0)  # Make sure Volume is not 0
+                (
+                    qtpylib.crossed_above(dataframe["rsi"], self.buy_rsi.value)
+                )  # Signal: RSI crosses above buy_rsi
+                & (dataframe["volume"] > 0)  # Make sure Volume is not 0
             ),
-            "enter_long"] = 1
-        # Uncomment to use shorts (Only used in futures/margin mode. Check the documentation for more info)
-        """
-        dataframe.loc[
-            (
-                (qtpylib.crossed_above(dataframe["rsi"], self.sell_rsi.value)) &  # Signal: RSI crosses above sell_rsi
-                (dataframe['volume'] > 0)  # Make sure Volume is not 0
-            ),
-            'enter_short'] = 1
-        """
+            "enter_long",
+        ] = 1
 
         return dataframe
 
@@ -174,17 +154,12 @@ class BrrStrategy(IStrategy):
         """
         dataframe.loc[
             (
-                (qtpylib.crossed_above(dataframe["rsi"], self.sell_rsi.value)) &  # Signal: RSI crosses above sell_rsi
-                (dataframe["volume"] > 0)  # Make sure Volume is not 0
+                (
+                    qtpylib.crossed_above(dataframe["rsi"], self.sell_rsi.value)
+                )  # Signal: RSI crosses above sell_rsi
+                & (dataframe["volume"] > 0)  # Make sure Volume is not 0
             ),
-            "exit_long"] = 1
-        # Uncomment to use shorts (Only used in futures/margin mode. Check the documentation for more info)
-        """
-        dataframe.loc[
-            (
-                (qtpylib.crossed_above(dataframe["rsi"], self.buy_rsi.value)) &  # Signal: RSI crosses above buy_rsi
-                (dataframe['volume'] > 0)  # Make sure Volume is not 0
-            ),
-            'exit_short'] = 1
-        """
+            "exit_long",
+        ] = 1
+
         return dataframe
