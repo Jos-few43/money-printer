@@ -57,18 +57,16 @@ class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
     # Can this strategy go short?
     can_short: bool = False
 
-    # Minimal ROI designed for the strategy.
-    # This attribute will be overridden if the config file contains "minimal_roi".
+    # Hyperopted (2026-03-21, epoch 298/300, OnlyProfitHyperOptLoss)
+    # Backtest: 30 trades, +3.57% profit, 50% win, avg 8:58h duration
     minimal_roi = {
-        "360": 0.005,
-        "120": 0.02,
-        "60": 0.03,
-        "0": 0.05,
+        "1972": 0,
+        "855": 0.037,
+        "331": 0.17,
+        "0": 0.379,
     }
 
-    # Optimal stoploss designed for the strategy.
-    # This attribute will be overridden if the config file contains "stoploss".
-    stoploss = -0.08
+    stoploss = -0.14
 
     # Trailing stoploss — locks in gains as trend extends.
     trailing_stop = True
@@ -88,10 +86,11 @@ class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
     # Slow EMA max period=50; add a small buffer.
     startup_candle_count: int = 40
 
-    # Strategy parameters
-    buy_fast_ema = IntParameter(5, 15, default=8, space="buy")
-    buy_slow_ema = IntParameter(15, 50, default=21, space="buy")
-    buy_adx_threshold = IntParameter(20, 35, default=25, space="buy")
+    # Strategy parameters — hyperopted 2026-03-21
+    buy_fast_ema = IntParameter(5, 15, default=10, space="buy")  # was 8
+    buy_slow_ema = IntParameter(15, 50, default=15, space="buy")  # was 21
+    buy_adx_threshold = IntParameter(20, 35, default=34, space="buy")  # was 25
+    sell_adx_threshold = IntParameter(15, 30, default=26, space="sell")  # was 20
 
     protections = [
         {
@@ -218,8 +217,8 @@ class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
                     dataframe[f"ema_{self.buy_slow_ema.value}"],
                 )
                 |
-                # … or ADX drops below 20 (trend losing momentum)
-                (dataframe["adx"] < 20)
+                # … or ADX drops below threshold (trend losing momentum)
+                (dataframe["adx"] < self.sell_adx_threshold.value)
             )
             &
             # Make sure Volume is not 0
