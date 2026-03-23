@@ -1,0 +1,9 @@
+{
+    "hyperopt_loss": "ShortTradeDurHyperOptLoss",
+    "spaces": ["buy", "sell"],
+    "epochs": 100,
+    "min_trades": 10,
+    "jobs": -1,
+    "enable_protections": true,
+    "print_all": false
+}
