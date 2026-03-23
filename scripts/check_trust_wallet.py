@@ -29,6 +29,13 @@ def check_positions(args):
         for chain_addr in args.addresses:
             chain, address = chain_addr.split(":")
             connector.add_address(chain, address)
+    else:
+        addresses_file = Path("config/trust_wallet_addresses.json")
+        if addresses_file.exists():
+            with open(addresses_file) as f:
+                addr_config = json.load(f)
+                for chain, address in addr_config.get("addresses", {}).items():
+                    connector.add_address(chain, address)
 
     # Fetch positions
     positions = connector.get_all_positions()
