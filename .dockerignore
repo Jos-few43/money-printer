@@ -1,0 +1,97 @@
+# Version control
+.git
+.gitignore
+.gitattributes
+
+# Python
+__pycache__
+**/__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info
+.eggs
+*.egg
+.pytest_cache
+.coverage
+htmlcov
+.tox
+.nox
+
+# Virtual environments
+.venv
+venv
+ENV
+env
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+*~
+
+# Node (if any frontend)
+node_modules
+
+# Build artifacts
+dist
+build
+*.manifest
+*.spec
+
+# Logs and databases
+*.log
+*.sqlite
+*.db
+
+# User data (runtime)
+user_data/logs
+user_data/backtest_results
+user_data/hyperopt_results
+user_data/data
+user_data/*.sqlite
+user_data/*.log
+user_data/notebooks
+user_data/hyperopts
+user_data/backtest_cache
+user_data/automated_backtest_reports
+user_data/freqaimodels
+user_data/plot
+
+# Documentation
+docs
+*.md
+!README.md
+
+# Tests
+tests
+test
+*_test.py
+*_tests.py
+
+# CI/CD
+.github
+.gitlab-ci.yml
+.travis.yml
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Secrets (never include)
+.env
+.env.*
+secrets
+*.pem
+*.key
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db

@@ -1,0 +1,80 @@
+# Development Docker Compose for Money-Printer Trading System
+# Usage: docker compose up -d
+
+services:
+  trading-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: money-printer-trading-bot
+    command:
+      - sh
+      - -lc
+      - >-
+        freqtrade trade
+        --config ${FREQTRADE_EXCHANGE_CONFIG:-config/exchange/binance-us-paper.json}
+        --config ${FREQTRADE_TIER_CONFIG:-config/tiers/starter.json}
+        --config ${FREQTRADE_PAIRLIST_CONFIG:-config/pairlist/spot-btc-eth.json}
+        --strategy ${FREQTRADE_STRATEGY:-BollingerBounceStrategy}
+        --strategy-path strategies/crypto
+        --db-url sqlite:///user_data/${FREQTRADE_DB_NAME:-paper-BollingerBounceStrategy-binance-us.sqlite}
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./user_data:/app/user_data
+    networks:
+      - money-printer-net
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: money-printer-dashboard
+    command:
+      - streamlit
+      - run
+      - dashboard/monitoring.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+      HEALTH_ENDPOINT_URL: http://health-monitor:8765/health
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./user_data:/app/user_data
+    depends_on:
+      - health-monitor
+    networks:
+      - money-printer-net
+
+  health-monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: money-printer-health-monitor
+    command:
+      - python
+      - monitoring/health_checker.py
+      - --interval
+      - "60"
+      - --endpoint-host
+      - 0.0.0.0
+      - --endpoint-port
+      - "8765"
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./user_data:/app/user_data
+    networks:
+      - money-printer-net
+
+networks:
+  money-printer-net:
+    driver: bridge

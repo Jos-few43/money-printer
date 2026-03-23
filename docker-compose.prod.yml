@@ -1,0 +1,151 @@
+# Production Docker Compose for Money-Printer Trading System
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+services:
+  trading-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      - sh
+      - -lc
+      - >-
+        freqtrade trade
+        --config ${FREQTRADE_EXCHANGE_CONFIG:-config/exchange/binance-us-paper.json}
+        --config ${FREQTRADE_TIER_CONFIG:-config/tiers/starter.json}
+        --config ${FREQTRADE_PAIRLIST_CONFIG:-config/pairlist/spot-btc-eth.json}
+        --strategy ${FREQTRADE_STRATEGY:-BollingerBounceStrategy}
+        --strategy-path strategies/crypto
+        --db-url sqlite:///user_data/${FREQTRADE_DB_NAME:-paper-BollingerBounceStrategy-binance-us.sqlite}
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 1.50
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 2G
+        reservations:
+          cpus: "0.50"
+          memory: 512M
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'freqtrade trade' >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    volumes:
+      - ./user_data:/app/user_data
+    networks:
+      - money-printer-net
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      - streamlit
+      - run
+      - dashboard/monitoring.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+      HEALTH_ENDPOINT_URL: http://health-monitor:8765/health
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.00
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501', timeout=5)\"",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./user_data:/app/user_data
+    depends_on:
+      - health-monitor
+    networks:
+      - money-printer-net
+
+  health-monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      - python
+      - monitoring/health_checker.py
+      - --interval
+      - "60"
+      - --endpoint-host
+      - 0.0.0.0
+      - --endpoint-port
+      - "8765"
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.00
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=5)\"",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    volumes:
+      - ./user_data:/app/user_data
+    networks:
+      - money-printer-net
+
+networks:
+  money-printer-net:
+    driver: bridge
