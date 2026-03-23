@@ -60,23 +60,23 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
     # Can this strategy go short?
     can_short: bool = False
 
-    # Minimal ROI — short windows for fast 5m swings.
-    # Overridden by tier config at runtime.
+    # Hyperopted (2026-03-21, epoch 98/200, OnlyProfitHyperOptLoss)
+    # Backtest: 29 trades, +1.12% profit, 55% win, avg 2:01h duration
     minimal_roi = {
-        "15": 0.005,  # 0.5% in ~15m
-        "30": 0.01,  # 1% in ~30m
-        "60": 0.02,  # 2% in ~1h
-        "0": 0.03,  # 3% if held longer
+        "178": 0,
+        "96": 0.026,
+        "38": 0.086,
+        "0": 0.121,
     }
 
-    # Tight stoploss for 5m volatility.
-    stoploss = -0.03
+    # Optimized stoploss for 5m volatility.
+    stoploss = -0.133
 
-    # Trailing stop — locks in gains as momentum extends.
+    # Trailing stop — hyperopted parameters.
     trailing_stop = True
-    trailing_stop_positive = 0.01
-    trailing_stop_positive_offset = 0.02
-    trailing_only_offset_is_reached = True
+    trailing_stop_positive = 0.036
+    trailing_stop_positive_offset = 0.123
+    trailing_only_offset_is_reached = False
 
     # Run "populate_indicators()" only for new candle.
     process_only_new_candles = True
@@ -90,11 +90,11 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
     # MACD (26) + buffer.
     startup_candle_count: int = 40
 
-    # Strategy parameters
-    buy_rsi_lower = IntParameter(20, 40, default=35, space="buy")
-    buy_rsi_upper = IntParameter(30, 50, default=45, space="buy")
-    buy_adx_threshold = IntParameter(15, 30, default=20, space="buy")
-    sell_rsi_threshold = IntParameter(55, 75, default=65, space="sell")
+    # Strategy parameters — hyperopted 2026-03-21
+    buy_rsi_lower = IntParameter(20, 40, default=35, space="buy")  # was 35
+    buy_rsi_upper = IntParameter(30, 50, default=37, space="buy")  # was 45
+    buy_adx_threshold = IntParameter(15, 30, default=29, space="buy")  # was 20
+    sell_rsi_threshold = IntParameter(55, 75, default=75, space="sell")  # was 65
 
     protections = [
         {
@@ -220,9 +220,8 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
                 # MACD bearish crossover (momentum shifting down)
                 qtpylib.crossed_below(dataframe["macd"], dataframe["macd_signal"])
             )
-            | # ADX drops — trend losing strength
-            (dataframe["adx"] < 15)
-            & (dataframe["volume"] > 0),
+            |  # ADX drops — trend losing strength
+            (dataframe["adx"] < 15) & (dataframe["volume"] > 0),
             "exit_long",
         ] = 1
 
