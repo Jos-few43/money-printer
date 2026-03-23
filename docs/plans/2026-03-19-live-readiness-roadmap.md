@@ -24,8 +24,11 @@ These are the benchmarks paper trading must meet. All use fixed $316 stakes, 0.1
 | BollingerBounce | 0 trades (data gap) | +26.29%, 69.3% win, 205 trades | +9.55%, 54.8% win, 168 trades | **PASS** — profitable in 2/2 valid windows |
 | MACDCross | +13.34%, 56.1% win, 41 trades | -31.05%, 33.3% win, 15 trades | +16.07%, 47.7% win, 44 trades | FAIL — inconsistent, W2 catastrophic |
 | BrrStrategy | +3.58%, 61.3% win, 194 trades | -1.49%, 58.1% win, 124 trades | -8.58%, 58.4% win, 113 trades | FAIL — declining returns, net negative |
+| TTMSqueeze | -0.95%, 40.0% win, 25 trades | -0.78%, 27.3% win, 11 trades | +0.79%, 39.3% win, 28 trades | FAIL — unprofitable 2/3 windows |
+| VATSMStrategy | -2.17%, 36.1% win, 36 trades | -3.68%, 25.0% win, 12 trades | -5.02%, 29.4% win, 17 trades | FAIL — negative all 3 windows |
+| CTIScalp | -3.02%, 23.9% win, 67 trades | -5.46%, 28.2% win, 124 trades | -4.43%, 24.2% win, 99 trades | FAIL — negative all 3 windows |
 
-**Conclusion:** BollingerBounce is the only strategy with consistent OOS edge. MACDCross and BrrStrategy confirmed unprofitable.
+**Conclusion:** BollingerBounce is the only strategy with consistent OOS edge. All 8 other strategies failed walk-forward validation.
 
 ## Phases
 
@@ -91,3 +94,8 @@ Build before going live. Only start after Phase 2 gate passes.
 | 2026-03-19 | CSV/log monitoring first | Telegram alerts deferred; manual checking sufficient for validation |
 | 2026-03-19 | Walk-forward confirms BollingerBounce | 2/2 valid windows profitable (+26.29%, +9.55%); MACD/Brr inconsistent |
 | 2026-03-19 | Paper trading started | PID 373412, $316 stakes, binanceus, spot-top10, 15m timeframe |
+| 2026-03-22 | Added crash resilience to paper traders | Retry loop with exponential backoff (10s→300s cap) in run-paper.sh |
+| 2026-03-22 | Stopped 5 failed paper traders | SupertrendMomentum, DonchianBreakout, EMATrend, TTMSqueeze, CTIScalp all failed walk-forward |
+| 2026-03-22 | Walk-forward validates only BollingerBounce | TTMSqueeze (2/3 fail), VATSM (3/3 fail), CTIScalp (3/3 fail) all confirmed unprofitable |
+| 2026-03-22 | Removed param files for failed strategies | Prevent accidental paper trading with overfitted params |
+| 2026-03-22 | Paper trading lineup: BB only (binanceus + kraken) | All other strategies shelved until fundamental redesign |

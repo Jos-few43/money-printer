@@ -15,6 +15,7 @@ EXCHANGE="${1:-binanceus}"
 TIER="${2:-starter}"
 EPOCHS="${3:-100}"
 PAIRLIST="${4:-spot-top10}"
+STRATEGY_FILTER="${5:-}"  # optional: run only this strategy
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
@@ -28,11 +29,15 @@ mkdir -p "$WF_DIR"
 
 # Auto-discover strategies (exclude ArbitrageStrategy — no backtest data)
 STRATEGIES=()
-for pyfile in "$STRATEGY_PATH"/*.py; do
-    name="$(basename "$pyfile" .py)"
-    [[ "$name" == "ArbitrageStrategy" ]] && continue
-    STRATEGIES+=("$name")
-done
+if [ -n "$STRATEGY_FILTER" ]; then
+    STRATEGIES=("$STRATEGY_FILTER")
+else
+    for pyfile in "$STRATEGY_PATH"/*.py; do
+        name="$(basename "$pyfile" .py)"
+        [[ "$name" == "ArbitrageStrategy" ]] && continue
+        STRATEGIES+=("$name")
+    done
+fi
 
 # Walk-forward windows (3mo train, 1mo test, 1mo slide)
 # Data range: 2025-09-19 to 2026-03-19
