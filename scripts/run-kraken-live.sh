@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-BASE_DIR="/var/home/yish/money-printer"
+BASE_DIR="/var/home/yish/PROJECTz/money-printer"
 cd "$BASE_DIR"
 
 set -a

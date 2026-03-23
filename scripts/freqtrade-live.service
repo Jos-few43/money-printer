@@ -1,0 +1,18 @@
+[Unit]
+Description=Money-Printer Live Trading Bot (BollingerBounceStrategy on Kraken)
+After=network.target
+
+[Service]
+Type=simple
+User=yish
+WorkingDirectory=/var/home/yish/PROJECTz/money-printer
+Environment="PATH=/opt/finops/venv/bin:/usr/local/bin:/usr/bin"
+Environment="VIRTUAL_ENV=/opt/finops/venv"
+ExecStart=/bin/bash /var/home/yish/PROJECTz/money-printer/scripts/run-kraken-live.sh
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
