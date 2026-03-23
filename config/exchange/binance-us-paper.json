@@ -6,15 +6,18 @@
         "ccxt_sync_config": {},
         "ccxt_async_config": {}
     },
+    "fee": 0.001,
     "entry_pricing": {
-        "price_side": "same",
+        "price_side": "other",
         "use_order_book": true,
-        "order_book_top": 1
+        "order_book_top": 1,
+        "price_offset": 0.001
     },
     "exit_pricing": {
-        "price_side": "same",
+        "price_side": "other",
         "use_order_book": true,
-        "order_book_top": 1
+        "order_book_top": 1,
+        "price_offset": 0.001
     },
     "notification_settings": {
         "notification_status": true,
