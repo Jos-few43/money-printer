@@ -81,12 +81,15 @@ bash scripts/run-staking.sh yield [--live]       # buy + stake high-yield assets
 
 ## Strategies
 
-| Strategy | Timeframe | Type |
-|---|---|---|
-| BrrStrategy | 5m | RSI scalping |
-| MACDCrossStrategy | 1h | MACD crossover momentum |
-| BollingerBounceStrategy | 15m | Bollinger Bands mean reversion |
-| ArbitrageStrategy | 1m | Cross-venue arb monitor (CEX + DEX) |
+| Strategy | Timeframe | Type | Status |
+|---|---|---|---|
+| BollingerBounceStrategy | 15m | Bollinger Bands mean reversion | **LIVE** (paper) |
+| RSIBBStrategy | 15m | RSI + BB mean reversion | Validating |
+| MTFStrategy | 15m+4h | Multi-timeframe regime + MR | Validating |
+| SqueezeRevStrategy | 1h | Volatility squeeze MR | Validating |
+| ArbitrageStrategy | 1m | Cross-venue arb monitor (CEX + DEX) | Active |
+| BrrStrategy | 5m | RSI scalping | Shelved |
+| MACDCrossStrategy | 1h | MACD crossover momentum | Shelved |
 
 ## Exchanges
 
