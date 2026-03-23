@@ -1,6 +1,5 @@
 """Trust Wallet integration module for multi-chain staking."""
 
-from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Dict, List, Optional, Any
@@ -9,25 +8,12 @@ import logging
 import sqlite3
 from pathlib import Path
 
+from wallet_integration.models import StakingPosition
 from wallet_integration.chains.cosmos import CosmosStaking
 from wallet_integration.chains.polygon import PolygonStaking
 from wallet_integration.chains.tron import TronStaking
 from wallet_integration.chains.cardano import CardanoStaking
 from wallet_integration.chains.solana import SolanaStaking
-
-
-@dataclass
-class StakingPosition:
-    """Represents a staking position across any chain."""
-
-    asset: str
-    chain: str
-    validator: str
-    amount: Decimal
-    rewards_apy: float
-    rewards_accrued: Decimal
-    usd_value: float
-    last_updated: datetime
 
 
 class TrustWalletConnector:

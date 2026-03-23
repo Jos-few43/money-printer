@@ -6,7 +6,7 @@ from typing import List, Dict
 from datetime import datetime
 import logging
 
-from wallet_integration.trust_wallet import StakingPosition
+from wallet_integration.models import StakingPosition
 
 
 class PolygonStaking:
