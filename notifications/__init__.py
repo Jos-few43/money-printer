@@ -12,8 +12,12 @@ Usage:
 """
 
 from notifications.telegram_alerts import TelegramAlerter, TradeNotification
+from notifications.webhook import WebhookNotifier, DiscordWebhook, SlackWebhook
 
 __all__ = [
     "TelegramAlerter",
     "TradeNotification",
+    "WebhookNotifier",
+    "DiscordWebhook",
+    "SlackWebhook",
 ]
