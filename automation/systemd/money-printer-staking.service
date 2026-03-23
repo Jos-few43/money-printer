@@ -1,0 +1,17 @@
+[Unit]
+Description=Money-printer Kraken Earn staking (monthly)
+After=network-online.target
+
+[Service]
+Type=simple
+ExecCondition=/usr/bin/podman exec finops-dev test -f /opt/finops/venv/bin/python3
+ExecStart=/usr/bin/distrobox enter finops-dev -- /opt/finops/venv/bin/bash /home/yish/PROJECTz/money-printer/scripts/stake-assets.sh --tier starter
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=60
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

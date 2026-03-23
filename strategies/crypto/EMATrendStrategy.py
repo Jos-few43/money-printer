@@ -36,8 +36,10 @@ from freqtrade.strategy import (
 import talib.abstract as ta
 from technical import qtpylib
 
+from strategies.mixins.telegram_alerts import TelegramAlertsMixin
 
-class EMATrendStrategy(IStrategy):
+
+class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
     """
     EMA Crossover Trend-Following Strategy.
 
@@ -46,6 +48,7 @@ class EMATrendStrategy(IStrategy):
 
     Timeframe: 1h
     """
+
     INTERFACE_VERSION = 3
 
     # Optimal timeframe for the strategy.
@@ -89,6 +92,47 @@ class EMATrendStrategy(IStrategy):
     buy_fast_ema = IntParameter(5, 15, default=8, space="buy")
     buy_slow_ema = IntParameter(15, 50, default=21, space="buy")
     buy_adx_threshold = IntParameter(20, 35, default=25, space="buy")
+
+    protections = [
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+    ]
+
+    def notify(
+        self,
+        pair: str,
+        current_price: float,
+        fast_ema: float,
+        slow_ema: float,
+        direction: str,
+    ) -> None:
+        strategy_msg_enabled = (
+            self.config.get("notification_settings", {})
+            .get("notification_config", {})
+            .get("strategy_msg", {})
+            .get("alert:strategy_msg")
+        )
+
+        if not strategy_msg_enabled or not getattr(self, "dp", None):
+            return
+
+        message = (
+            f"📊 EMA Entry Signal | {pair}\n"
+            f"Direction: {direction}\n"
+            f"Price: {current_price:.8f}\n"
+            f"EMA Fast: {fast_ema:.8f} | EMA Slow: {slow_ema:.8f}"
+        )
+        self.dp.send_msg(message)
+        self.on_telegram_alert(message, context={"pair": pair, "direction": direction})
 
     def informative_pairs(self):
         """
@@ -136,14 +180,26 @@ class EMATrendStrategy(IStrategy):
                 qtpylib.crossed_above(
                     dataframe[f"ema_{self.buy_fast_ema.value}"],
                     dataframe[f"ema_{self.buy_slow_ema.value}"],
-                ) &
+                )
+                &
                 # ADX confirms trend is strong enough to trade
-                (dataframe["adx"] > self.buy_adx_threshold.value) &
+                (dataframe["adx"] > self.buy_adx_threshold.value)
+                &
                 # Make sure Volume is not 0
                 (dataframe["volume"] > 0)
             ),
             "enter_long",
         ] = 1
+
+        if not dataframe.empty and dataframe["enter_long"].iloc[-1] == 1:
+            latest = dataframe.iloc[-1]
+            self.notify(
+                pair=metadata.get("pair", "UNKNOWN"),
+                current_price=float(latest["close"]),
+                fast_ema=float(latest[f"ema_{self.buy_fast_ema.value}"]),
+                slow_ema=float(latest[f"ema_{self.buy_slow_ema.value}"]),
+                direction="long",
+            )
 
         return dataframe
 
@@ -160,10 +216,12 @@ class EMATrendStrategy(IStrategy):
                 qtpylib.crossed_below(
                     dataframe[f"ema_{self.buy_fast_ema.value}"],
                     dataframe[f"ema_{self.buy_slow_ema.value}"],
-                ) |
+                )
+                |
                 # … or ADX drops below 20 (trend losing momentum)
                 (dataframe["adx"] < 20)
-            ) &
+            )
+            &
             # Make sure Volume is not 0
             (dataframe["volume"] > 0),
             "exit_long",

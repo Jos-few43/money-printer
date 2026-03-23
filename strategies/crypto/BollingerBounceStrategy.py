@@ -10,7 +10,6 @@ from typing import Dict, Optional, Union, Tuple
 
 from freqtrade.strategy import (
     IStrategy,
-    Trade,
     Order,
     PairLocks,
     informative,  # @informative decorator
@@ -36,6 +35,44 @@ from freqtrade.strategy import (
 import talib.abstract as ta
 from technical import qtpylib
 
+# Cross-exchange venue routing
+from automation.venue_optimizer import sync_get_best_venue, PAIR_MAP
+
+# Minimum savings (in bps) required to reject entry on a more expensive venue.
+# Set to 1 bps — avoids rejection thrashing on negligible differences.
+VENUE_MIN_SAVINGS_BPS = 1.0
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _logVenueRouting(
+    pair: str,
+    current: str,
+    best: str,
+    best_symbol: str,
+    best_cost: float,
+    this_cost: float,
+    savings: float,
+) -> None:
+    """Log venue routing decision for debugging/auditing."""
+    import logging
+
+    logger = logging.getLogger("freqtrade.strategy.BollingerBounceStrategy")
+    logger.info(
+        "[venue] %s: rejecting %s on %s (cost %.1f bps) "
+        "-- routing to %s/%s (cost %.1f bps, savings %.1f bps)",
+        pair,
+        pair,
+        current,
+        this_cost,
+        best,
+        best_symbol,
+        best_cost,
+        savings,
+    )
+
 
 class BollingerBounceStrategy(IStrategy):
     """
@@ -46,6 +83,7 @@ class BollingerBounceStrategy(IStrategy):
 
     Timeframe: 15m
     """
+
     INTERFACE_VERSION = 3
 
     # Optimal timeframe for the strategy.
@@ -80,12 +118,12 @@ class BollingerBounceStrategy(IStrategy):
     exit_profit_only = False
     ignore_roi_if_entry_signal = False
 
-    # Number of candles the strategy requires before producing valid signals.
-    # BB period=20; add a small buffer.
     startup_candle_count: int = 30
 
     # Strategy parameters
-    buy_bb_width_min = DecimalParameter(0.01, 0.10, default=0.02, decimals=2, space="buy")
+    buy_bb_width_min = DecimalParameter(
+        0.01, 0.10, default=0.05, decimals=2, space="buy"
+    )
     sell_rsi = IntParameter(60, 90, default=70, space="sell")
 
     def informative_pairs(self):
@@ -102,48 +140,27 @@ class BollingerBounceStrategy(IStrategy):
         return []
 
     def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        """
-        Adds several different TA indicators to the given DataFrame
-
-        Performance Note: For the best performance be frugal on the number of indicators
-        you are using. Let uncomment only the indicator you are using in your strategies
-        or your hyperopt configuration, otherwise you will waste your memory and CPU usage.
-        :param dataframe: Dataframe with data from the exchange
-        :param metadata: Additional information, like the currently traded pair
-        :return: a Dataframe with all mandatory indicators for the strategies
-        """
-        # Bollinger Bands (period=20, std=2)
-        bollinger = qtpylib.bollinger_bands(qtpylib.typical_price(dataframe), window=20, stds=2)
+        bollinger = qtpylib.bollinger_bands(
+            qtpylib.typical_price(dataframe), window=20, stds=2
+        )
         dataframe["bb_lowerband"] = bollinger["lower"]
         dataframe["bb_middleband"] = bollinger["mid"]
         dataframe["bb_upperband"] = bollinger["upper"]
-        # Band width as a fraction of middle band — used by buy_bb_width_min hyperopt param
         dataframe["bb_width"] = (
-            (dataframe["bb_upperband"] - dataframe["bb_lowerband"]) / dataframe["bb_middleband"]
-        )
+            dataframe["bb_upperband"] - dataframe["bb_lowerband"]
+        ) / dataframe["bb_middleband"]
 
-        # RSI (period=14)
         dataframe["rsi"] = ta.RSI(dataframe, timeperiod=14)
 
         return dataframe
 
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        """
-        Based on TA indicators, populates the entry signal for the given dataframe
-        :param dataframe: DataFrame
-        :param metadata: Additional information, like the currently traded pair
-        :return: DataFrame with entry columns populated
-        """
         dataframe.loc[
             (
-                # Close crosses below lower Bollinger Band (mean-reversion entry)
-                qtpylib.crossed_below(dataframe["close"], dataframe["bb_lowerband"]) &
-                # RSI oversold confirmation
-                (dataframe["rsi"] < 35) &
-                # Minimum band width filter — avoids entering during low-volatility squeezes
-                (dataframe["bb_width"] >= self.buy_bb_width_min.value) &
-                # Make sure Volume is not 0
-                (dataframe["volume"] > 0)
+                qtpylib.crossed_below(dataframe["close"], dataframe["bb_lowerband"])
+                & (dataframe["rsi"] < 35)
+                & (dataframe["bb_width"] >= self.buy_bb_width_min.value)
+                & (dataframe["volume"] > 0)
             ),
             "enter_long",
         ] = 1
@@ -151,22 +168,74 @@ class BollingerBounceStrategy(IStrategy):
         return dataframe
 
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        """
-        Based on TA indicators, populates the exit signal for the given dataframe
-        :param dataframe: DataFrame
-        :param metadata: Additional information, like the currently traded pair
-        :return: DataFrame with exit columns populated
-        """
         dataframe.loc[
             (
-                # Exit when price recovers to middle band (SMA-20) …
-                qtpylib.crossed_above(dataframe["close"], dataframe["bb_middleband"]) |
-                # … or RSI reaches overbought threshold
-                (dataframe["rsi"] > self.sell_rsi.value)
-            ) &
-            # Make sure Volume is not 0
-            (dataframe["volume"] > 0),
+                qtpylib.crossed_above(dataframe["close"], dataframe["bb_middleband"])
+                | (dataframe["rsi"] > self.sell_rsi.value)
+            )
+            & (dataframe["volume"] > 0),
             "exit_long",
         ] = 1
 
         return dataframe
+
+    def confirm_trade_entry(
+        self,
+        pair: str,
+        order_type: str,
+        side: str,
+        **kwargs,
+    ) -> bool:
+        """
+        Cross-exchange venue routing hook.
+
+        When a pair exists on both Binance.US and Kraken, query both exchanges
+        and reject entry on the more expensive venue if the savings exceed
+        VENUE_MIN_SAVINGS_BPS.  This lets the Kraken bot instance pick up
+        the signal when Kraken is cheaper (or vice versa).
+
+        Both bot instances run the same strategy with the same pairlist.
+        Only the instance on the cheapest venue will complete the entry.
+        """
+        if side != "long":
+            return True
+
+        # Only route pairs that exist in the venue optimizer map
+        if pair not in PAIR_MAP:
+            return True
+
+        try:
+            decision = sync_get_best_venue(pair)
+        except Exception:
+            # On any error (network, API), allow entry on current exchange
+            return True
+
+        current_exchange = self.config.get("exchange", {}).get("name", "")
+
+        # If this venue is the cheapest, allow entry
+        if decision.best_venue == current_exchange:
+            return True
+
+        # If the pair is not on the other exchange, allow entry
+        if decision.second_quote is None:
+            return True
+
+        # Reject if savings on best venue exceed the minimum threshold
+        if decision.savings_bps >= VENUE_MIN_SAVINGS_BPS:
+            # Log the routing decision for transparency
+            _logVenueRouting(
+                pair=pair,
+                current=current_exchange,
+                best=decision.best_venue,
+                best_symbol=decision.best_symbol,
+                best_cost=decision.best_quote.all_in_cost_bps,
+                this_cost=(
+                    decision.second_quote.all_in_cost_bps
+                    if decision.second_quote
+                    else 0.0
+                ),
+                savings=decision.savings_bps,
+            )
+            return False
+
+        return True

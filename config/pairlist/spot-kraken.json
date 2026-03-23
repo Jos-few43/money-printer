@@ -2,16 +2,16 @@
     "stake_currency": "USDT",
     "exchange": {
         "pair_whitelist": [
-            "BTC/USDT",
+            "XMR/USDT",
             "ETH/USDT",
             "SOL/USDT",
             "AVAX/USDT",
             "LINK/USDT",
             "DOT/USDT",
-            "MATIC/USDT",
             "ADA/USDT",
             "ATOM/USDT",
-            "NEAR/USDT"
+            "ALGO/USDT",
+            "XTZ/USDT"
         ],
         "pair_blacklist": []
     },

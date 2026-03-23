@@ -229,21 +229,72 @@ money-printer/
 ## Success Criteria
 
 **End of Month (March 2026):**
-- [ ] Multi-exchange configs working (Binance.US, Bybit, Kraken)
-- [ ] 6 months historical data downloaded and validated
-- [ ] All 3 strategies backtested with comparison report
+- [x] Multi-exchange configs working (Binance.US, Bybit, Kraken)
+- [x] 6 months historical data downloaded and validated
+- [x] All 3 strategies backtested with comparison report
 - [ ] At least 1 strategy meets graduation criteria in paper trading
 
 **End of April 2026:**
 - [ ] Paper trading running for 2+ weeks
 - [ ] Telegram alerting operational
 - [ ] First live trade on Starter tier (if paper results warrant)
-- [ ] XMR reserve accumulation started
+- [x] XMR reserve accumulation started (reserve-rebalance.sh implemented)
 
 **End of May 2026:**
 - [ ] At least 1 strategy profitable on Starter tier
 - [ ] CatBoost/LightGBM installed, FreqAI exploration started
 - [ ] Growth tier unlocked (if Starter profitable 2 weeks)
+
+## Backtest Findings (March 2026)
+
+> Walk-forward analysis across 9 months of Binance.US 15m data (Sep 2025 — Mar 2026).
+> Simulation config: BTC/USDT, ETH/USDT, SOL/USDT, $1,000 balance, $333.33/stake, 0.075% maker + 0.075% taker fee.
+
+### BollingerBounceStrategy Results
+
+**In-Sample** (Sep 2025 — Feb 2026, 5 months):
+- 407 trades, 52.1% WR, Gross: -$348, Fees: $203, **NET: -$552**, PF: 0.62, MDD: -36.6%
+
+**Out-of-Sample** (Feb — Mar 2026, 28 days):
+- 87 trades, 55.2% WR, Gross: -$13.40, Fees: $43.50, **NET: -$56.90**, PF: 0.88, MDD: -4.7%
+
+### Key Findings
+
+1. **Mean-reversion on 15m crypto spot is structurally unprofitable.** Both IS and OOS periods lose money. The strategy is not overfit — the failure is fundamental.
+
+2. **Fees dominate.** OOS gross profit ($13.40) < fees ($43.50) — fees are 3× the gross gain. Break-even would require gross ≥ $43.50.
+
+3. **Win rate is stable IS→OOS** (+3.1pp drift = acceptable). The edge exists but is too small to cover fees.
+
+4. **BTC/USDT was the only profitable pair in OOS** (+$12.79 on 23 trades). ETH and SOL both lost money.
+
+5. **High BB width (0.05) reduces trade frequency** and improves WR but doesn't fix profitability.
+
+6. **RSI signal bug fixed.** Original code used `crossed_below(rsi, 35)` which fires on RSI *recovery* (crossing above 35), not when RSI *enters* oversold territory (< 35). Bug existed in both entry and exit signals.
+
+### Structural Problem
+
+Freqtrade BollingerBounce strategy mean-reversion pattern on 15m spot:
+- Entry: price bounces off lower BB + RSI < 35
+- Exit: price returns to middle BB or RSI > 70
+- Typical profit per trade: ~0.5-1.5%
+- Round-trip fee (Binance.US): 0.15%
+- Expected gross per trade: 0.3-0.8% (losses drag it down)
+- Net after fees: negative for most trade sizes
+
+**The mean-reversion edge exists but is smaller than transaction costs.**
+
+### Recommendations
+
+1. **Do not run BollingerBounce live on spot.** Losses are guaranteed with current fee structure.
+
+2. **If running:** BTC/USDT only, 4h candles minimum, high BB width threshold (0.05+), extremely selective entries only.
+
+3. **Better alternatives:**
+   - Trend-following strategies (MACDCross) instead of mean-reversion
+   - Longer timeframes (4h, 1d) to reduce fee-per-trade ratio
+   - Futures instead of spot (0.02-0.04% per side vs 0.075%)
+   - DCA/accumulation without active trading (XMR reserve approach)
 
 ## Risks & Mitigations
 

@@ -6,7 +6,6 @@
 # Composes config from: exchange + tier + pairlist + backtest config.
 # Reads timeframe from the strategy class (no more hardcoding).
 set -euo pipefail
-source /opt/finops/venv/bin/activate
 
 STRATEGY="${1:?Usage: run-backtest.sh <strategy> [exchange] [tier] [months] [pairlist]}"
 EXCHANGE="${2:-binanceus}"
@@ -15,8 +14,10 @@ MONTHS="${4:-6}"
 PAIRLIST="${5:-spot-top10}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+source /opt/finops/venv/bin/activate
+export PYTHONPATH="$BASE_DIR:${PYTHONPATH:-}"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
-EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
+EXCHANGE_CFG="$BASE_DIR/config/exchange/${EXCHANGE}.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
 PAIRLIST_CFG="$BASE_DIR/config/pairlist/${PAIRLIST}.json"
 BACKTEST_CFG="$BASE_DIR/config/backtest/full-6mo.json"
@@ -52,7 +53,6 @@ echo ""
 
 freqtrade backtesting \
     --config "$EXCHANGE_CFG" \
-    --config "$TIER_CFG" \
     --config "$PAIRLIST_CFG" \
     --config "$BACKTEST_CFG" \
     --strategy "$STRATEGY" \

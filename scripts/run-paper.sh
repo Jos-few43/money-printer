@@ -11,17 +11,17 @@
 set -euo pipefail
 
 ACTION="${1:-status}"
-STRATEGY="${2:-BollingerBounceStrategy}"
-EXCHANGE="${3:-binanceus}"
+STRATEGY="${2:-EMATrendStrategy}"
+EXCHANGE="${3:-binance-us}"
 TIER="${4:-starter}"
-PAIRLIST="${5:-spot-top10}"
+PAIRLIST="${5:-spot-btc-eth}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PID_FILE="$BASE_DIR/user_data/.paper-${STRATEGY}-${EXCHANGE}.pid"
 LOG_FILE="$BASE_DIR/user_data/paper-${STRATEGY}-${EXCHANGE}.log"
 DB_FILE="$BASE_DIR/user_data/paper-${STRATEGY}-${EXCHANGE}.sqlite"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
-EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
+EXCHANGE_CFG="$BASE_DIR/config/exchange/${EXCHANGE}-paper.json"
 TIER_CFG="$BASE_DIR/config/tiers/${TIER}.json"
 PAIRLIST_CFG="$BASE_DIR/config/pairlist/${PAIRLIST}.json"
 
@@ -43,7 +43,11 @@ case "$ACTION" in
             fi
         done
 
-        source /opt/finops/venv/bin/activate
+        # Activate venv with self-contained PYTHONPATH
+        if [ -f /opt/finops/venv/bin/activate ]; then
+            source /opt/finops/venv/bin/activate
+            export PYTHONPATH="$BASE_DIR:${PYTHONPATH:-}"
+        fi
 
         echo "==> Starting Paper Trader"
         echo "    Strategy: $STRATEGY"
@@ -157,4 +161,4 @@ case "$ACTION" in
         echo "Usage: $0 {start|stop|status|logs} <strategy> [exchange] [tier] [pairlist]"
         exit 1
         ;;
-esac
+    esac

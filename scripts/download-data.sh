@@ -12,7 +12,7 @@ PAIRLIST="${2:-spot-top10}"
 DAYS="${3:-180}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-EXCHANGE_CFG="$BASE_DIR/config/exchanges/${EXCHANGE}.json"
+EXCHANGE_CFG="$BASE_DIR/config/exchange/${EXCHANGE}.json"
 PAIRLIST_CFG="$BASE_DIR/config/pairlist/${PAIRLIST}.json"
 BACKTEST_CFG="$BASE_DIR/config/backtest/full-6mo.json"
 DATA_DIR="$BASE_DIR/user_data/data"
