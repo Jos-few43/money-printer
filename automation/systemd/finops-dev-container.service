@@ -1,0 +1,16 @@
+[Unit]
+Description=finops-dev distrobox container
+After=network-online.target
+RequiresMountsFor=/var/home/yish
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/distrobox create finops-dev --name finops-dev --image registry.fedoraproject.org/fedora:41 --nvidia --init-hooks /home/yish/distrobox-configs/config/finops-dev-setup.sh
+ExecStop=/usr/bin/distrobox stop finops-dev
+ExecReload=/usr/bin/distrobox stop finops-dev && /usr/bin/distrobox start finops-dev
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
