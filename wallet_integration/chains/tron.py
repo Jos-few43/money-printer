@@ -17,7 +17,7 @@ class TronStaking:
         self.base_url = "https://api.trongrid.io"
 
     def get_staking_positions(self, address: str) -> List[StakingPosition]:
-        """Get TRX staking (bandwidth/energy) positions."""
+        """Get TRX staking (bandwidth/energy) positions and spot balance."""
         positions = []
 
         try:
@@ -25,6 +25,24 @@ class TronStaking:
             account = self._get_account(address)
 
             if account:
+                balance = account.get("balance", 0)
+                trx_price = self._get_trx_price()
+
+                if balance > 0:
+                    spot_amount = Decimal(str(balance)) / Decimal(10**6)
+                    positions.append(
+                        StakingPosition(
+                            asset="TRX",
+                            chain="tron",
+                            validator="spot_wallet",
+                            amount=spot_amount,
+                            rewards_apy=0.0,
+                            rewards_accrued=Decimal("0"),
+                            usd_value=float(spot_amount) * trx_price,
+                            last_updated=datetime.utcnow(),
+                        )
+                    )
+
                 # Check frozen balance (staking)
                 frozen_balance = account.get("frozen", [])
 

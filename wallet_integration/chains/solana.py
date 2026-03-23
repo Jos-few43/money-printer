@@ -18,10 +18,28 @@ class SolanaStaking:
         self.logger = logging.getLogger(__name__)
 
     def get_staking_positions(self, address: str) -> List[StakingPosition]:
-        """Get SOL stake accounts."""
+        """Get SOL stake accounts and spot balance."""
         positions = []
 
         try:
+            # Get spot balance first
+            spot_balance = self._get_spot_balance(address)
+            sol_price = self._get_sol_price()
+
+            if spot_balance > 0:
+                positions.append(
+                    StakingPosition(
+                        asset="SOL",
+                        chain="solana",
+                        validator="spot_wallet",
+                        amount=spot_balance,
+                        rewards_apy=0.0,
+                        rewards_accrued=Decimal("0"),
+                        usd_value=float(spot_balance) * sol_price,
+                        last_updated=datetime.utcnow(),
+                    )
+                )
+
             # Get stake accounts for wallet
             stake_accounts = self._get_stake_accounts(address)
 
@@ -67,6 +85,23 @@ class SolanaStaking:
             self.logger.error(f"Error fetching Solana positions: {e}")
 
         return positions
+
+    def _get_spot_balance(self, wallet_address: str) -> Decimal:
+        payload = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "getBalance",
+            "params": [wallet_address],
+        }
+        try:
+            response = requests.post(self.RPC_URL, json=payload, timeout=30)
+            response.raise_for_status()
+            data = response.json()
+            balance_lamports = data.get("result", {}).get("value", 0)
+            return Decimal(str(balance_lamports)) / Decimal(10**9)
+        except requests.exceptions.RequestException as e:
+            self.logger.error(f"Failed to get SOL spot balance: {e}")
+            return Decimal("0")
 
     def _get_stake_accounts(self, wallet_address: str) -> List[Dict]:
         """Get stake accounts for a wallet."""
