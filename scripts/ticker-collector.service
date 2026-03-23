@@ -1,0 +1,19 @@
+[Unit]
+Description=money-printer ticker collector
+After=network.target
+
+[Service]
+Type=simple
+User=yish
+WorkingDirectory=/var/home/yish/money-printer
+Environment="PATH=/opt/finops/venv/bin:/usr/bin"
+ExecStart=/opt/finops/venv/bin/python scripts/collect-tickers.py \
+    --exchanges coinbase binanceus bybit kraken \
+    --db /var/home/yish/money-printer/arbitrage/ticker_data.db \
+    --interval 60 \
+    --batch 100
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
