@@ -1,0 +1,11 @@
+{
+  "wallet_type": "trust_wallet",
+  "connection_method": "manual",
+  "addresses": {
+    "polygon": "cosmos1vkh705p5z6x7qz5ss0n2v25r2p2q0q0q0q0q0q",
+    "tron": "0x742d35Cc6634C0532925a3b8D4C9db96590f6C7E",
+    "cardano": "TKrBzD8R1hD1P3r7oMq7t3T5sQ2nN4bJ7vK8wX9",
+    "solana": "addr1q90f0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q"
+  },
+  "updated_at": "2026-03-23T16:04:15Z"
+}

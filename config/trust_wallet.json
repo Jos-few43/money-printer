@@ -9,7 +9,12 @@
         "https://api.cosmostation.io/v1",
         "https://rest.cosmos.directory/cosmoshub"
       ],
-      "supported_assets": ["ATOM", "OSMO", "JUNO", "STARS"]
+      "supported_assets": [
+        "ATOM",
+        "OSMO",
+        "JUNO",
+        "STARS"
+      ]
     },
     "polygon": {
       "enabled": true,
@@ -17,7 +22,11 @@
       "staking_contracts": [
         "0x5e3ef299fddf15eaa0432e6e66473ace8c13d908"
       ],
-      "supported_assets": ["MATIC", "QUICK", "AAVE"]
+      "supported_assets": [
+        "MATIC",
+        "QUICK",
+        "AAVE"
+      ]
     },
     "tron": {
       "enabled": true,
@@ -25,7 +34,12 @@
       "staking_apis": [
         "https://api.trongrid.io"
       ],
-      "supported_assets": ["TRX", "BTT", "WIN", "JST"]
+      "supported_assets": [
+        "TRX",
+        "BTT",
+        "WIN",
+        "JST"
+      ]
     },
     "cardano": {
       "enabled": true,
@@ -33,7 +47,9 @@
       "staking_apis": [
         "https://api.koios.rest/api/v0"
       ],
-      "supported_assets": ["ADA"]
+      "supported_assets": [
+        "ADA"
+      ]
     },
     "solana": {
       "enabled": true,
@@ -41,7 +57,11 @@
       "staking_apis": [
         "https://api.mainnet-beta.solana.com"
       ],
-      "supported_assets": ["SOL", "RAY", "SRM"]
+      "supported_assets": [
+        "SOL",
+        "RAY",
+        "SRM"
+      ]
     }
   },
   "monitoring": {
@@ -61,5 +81,11 @@
     "rebalance_trigger_pct": 2.0,
     "prefer_native_staking": true,
     "max_validator_exposure_pct": 25
+  },
+  "addresses": {
+    "polygon": "cosmos1vkh705p5z6x7qz5ss0n2v25r2p2q0q0q0q0q0q",
+    "tron": "0x742d35Cc6634C0532925a3b8D4C9db96590f6C7E",
+    "cardano": "TKrBzD8R1hD1P3r7oMq7t3T5sQ2nN4bJ7vK8wX9",
+    "solana": "addr1q90f0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q"
   }
 }
