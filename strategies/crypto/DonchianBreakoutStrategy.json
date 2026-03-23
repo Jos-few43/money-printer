@@ -5,29 +5,29 @@
       "max_open_trades": 3
     },
     "buy": {
-      "buy_adx_threshold": 23,
-      "buy_channel_length": 19,
-      "buy_volume_factor": 3.0
+      "buy_adx_threshold": 28,
+      "buy_channel_length": 11,
+      "buy_volume_factor": 2.9
     },
     "sell": {
-      "sell_channel_length": 5
+      "sell_channel_length": 6
     },
     "roi": {
-      "0": 0.369,
-      "1793": 0.27,
-      "4526": 0.086,
-      "9173": 0
+      "0": 0.711,
+      "1768": 0.173,
+      "3583": 0.087,
+      "8321": 0
     },
     "stoploss": {
-      "stoploss": -0.218
+      "stoploss": -0.333
     },
     "trailing": {
       "trailing_stop": true,
-      "trailing_stop_positive": 0.192,
-      "trailing_stop_positive_offset": 0.281,
+      "trailing_stop_positive": 0.19,
+      "trailing_stop_positive_offset": 0.2,
       "trailing_only_offset_is_reached": true
     }
   },
   "ft_stratparam_v": 1,
-  "export_time": "2026-03-20 05:54:54.039784+00:00"
+  "export_time": "2026-03-20 06:12:17.753368+00:00"
 }
