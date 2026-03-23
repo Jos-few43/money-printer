@@ -1,0 +1,31 @@
+{
+  "strategy_name": "MTFStrategy",
+  "params": {
+    "max_open_trades": {
+      "max_open_trades": 3
+    },
+    "buy": {
+      "rsi_oversold": 38
+    },
+    "sell": {
+      "exit_rsi": 51
+    },
+    "roi": {
+      "0": 0.155,
+      "76": 0.07,
+      "159": 0.043,
+      "247": 0
+    },
+    "stoploss": {
+      "stoploss": -0.113
+    },
+    "trailing": {
+      "trailing_stop": true,
+      "trailing_stop_positive": 0.236,
+      "trailing_stop_positive_offset": 0.265,
+      "trailing_only_offset_is_reached": true
+    }
+  },
+  "ft_stratparam_v": 1,
+  "export_time": "2026-03-23 03:02:14.270492+00:00"
+}

@@ -1,0 +1,33 @@
+{
+  "strategy_name": "RSIBBStrategy",
+  "params": {
+    "max_open_trades": {
+      "max_open_trades": 3
+    },
+    "buy": {
+      "buy_bb_width_min": 0.03,
+      "rsi_oversold": 38,
+      "volume_factor": 1.5
+    },
+    "sell": {
+      "rsi_neutral": 45
+    },
+    "roi": {
+      "0": 0.149,
+      "40": 0.066,
+      "104": 0.022,
+      "309": 0
+    },
+    "stoploss": {
+      "stoploss": -0.167
+    },
+    "trailing": {
+      "trailing_stop": true,
+      "trailing_stop_positive": 0.032,
+      "trailing_stop_positive_offset": 0.052,
+      "trailing_only_offset_is_reached": true
+    }
+  },
+  "ft_stratparam_v": 1,
+  "export_time": "2026-03-23 03:00:40.366446+00:00"
+}
