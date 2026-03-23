@@ -28,7 +28,15 @@ These are the benchmarks paper trading must meet. All use fixed $316 stakes, 0.1
 | VATSMStrategy | -2.17%, 36.1% win, 36 trades | -3.68%, 25.0% win, 12 trades | -5.02%, 29.4% win, 17 trades | FAIL — negative all 3 windows |
 | CTIScalp | -3.02%, 23.9% win, 67 trades | -5.46%, 28.2% win, 124 trades | -4.43%, 24.2% win, 99 trades | FAIL — negative all 3 windows |
 
-**Conclusion:** BollingerBounce is the only strategy with consistent OOS edge. All 8 other strategies failed walk-forward validation.
+**Round 3 strategies (2026-03-22):**
+
+| Strategy | Window 1 (Dec-Jan) | Window 2 (Jan-Feb) | Window 3 (Feb-Mar) | Verdict |
+|---|---|---|---|---|
+| RSIBBStrategy | 0 trades (data gap) | +13.73%, 66.9% win, 145 trades | +21.45%, 68.6% win, 137 trades | **PASS** — profitable 2/2 valid windows |
+| MTFStrategy | +7.49%, 78.3% win, 23 trades | -0.50%, 50.0% win, 2 trades | +3.76%, 61.7% win, 47 trades | **PASS** — profitable 2/3 windows |
+| SqueezeRevStrategy | 0 trades | -3.59%, 11.1% win, 9 trades | -4.56%, 0% win, 10 trades | FAIL — negative all valid windows |
+
+**Conclusion:** 3 strategies pass walk-forward: BollingerBounce, RSIBBStrategy, MTFStrategy. SqueezeRev and all trend/momentum strategies fail.
 
 ## Phases
 
@@ -99,3 +107,7 @@ Build before going live. Only start after Phase 2 gate passes.
 | 2026-03-22 | Walk-forward validates only BollingerBounce | TTMSqueeze (2/3 fail), VATSM (3/3 fail), CTIScalp (3/3 fail) all confirmed unprofitable |
 | 2026-03-22 | Removed param files for failed strategies | Prevent accidental paper trading with overfitted params |
 | 2026-03-22 | Paper trading lineup: BB only (binanceus + kraken) | All other strategies shelved until fundamental redesign |
+| 2026-03-22 | Round 3: RSIBBStrategy PASS | +13.73%/+21.45% in 2 valid windows, 67-69% win rate |
+| 2026-03-22 | Round 3: MTFStrategy PASS | +7.49%/+3.76% in 2/3 windows, 4h regime filter works |
+| 2026-03-22 | Round 3: SqueezeRevStrategy FAIL | 0-11% win rate OOS, squeeze hypothesis doesn't generalize |
+| 2026-03-22 | Portfolio: BB + RSIBB + MTF | 3 validated strategies, mean-reversion portfolio |
