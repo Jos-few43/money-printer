@@ -35,8 +35,18 @@ from freqtrade.strategy import (
 import talib.abstract as ta
 from technical import qtpylib
 
-# Cross-exchange venue routing
-from automation.venue_optimizer import sync_get_best_venue, PAIR_MAP
+try:
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parent.parent))
+    from automation.venue_optimizer import sync_get_best_venue, PAIR_MAP
+
+    VENUE_ROUTING_AVAILABLE = True
+except ImportError:
+    VENUE_ROUTING_AVAILABLE = False
+    sync_get_best_venue = lambda x: None
+    PAIR_MAP = {}
 
 # Minimum savings (in bps) required to reject entry on a more expensive venue.
 # Set to 1 bps — avoids rejection thrashing on negligible differences.
@@ -183,46 +193,36 @@ class BollingerBounceStrategy(IStrategy):
         self,
         pair: str,
         order_type: str,
+        amount: float,
+        rate: float,
+        time_in_force: str,
+        current_time,
+        entry_tag,
         side: str,
         **kwargs,
     ) -> bool:
-        """
-        Cross-exchange venue routing hook.
-
-        When a pair exists on both Binance.US and Kraken, query both exchanges
-        and reject entry on the more expensive venue if the savings exceed
-        VENUE_MIN_SAVINGS_BPS.  This lets the Kraken bot instance pick up
-        the signal when Kraken is cheaper (or vice versa).
-
-        Both bot instances run the same strategy with the same pairlist.
-        Only the instance on the cheapest venue will complete the entry.
-        """
-        if side != "long":
+        if not VENUE_ROUTING_AVAILABLE or side != "long":
             return True
 
-        # Only route pairs that exist in the venue optimizer map
         if pair not in PAIR_MAP:
             return True
 
         try:
             decision = sync_get_best_venue(pair)
+            if decision is None:
+                return True
         except Exception:
-            # On any error (network, API), allow entry on current exchange
             return True
 
         current_exchange = self.config.get("exchange", {}).get("name", "")
 
-        # If this venue is the cheapest, allow entry
         if decision.best_venue == current_exchange:
             return True
 
-        # If the pair is not on the other exchange, allow entry
         if decision.second_quote is None:
             return True
 
-        # Reject if savings on best venue exceed the minimum threshold
         if decision.savings_bps >= VENUE_MIN_SAVINGS_BPS:
-            # Log the routing decision for transparency
             _logVenueRouting(
                 pair=pair,
                 current=current_exchange,
