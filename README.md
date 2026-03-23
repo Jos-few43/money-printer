@@ -1,5 +1,9 @@
 # money-printer
 
+[![CI](https://github.com/Jos-few43/money-printer/actions/workflows/ci.yml/badge.svg)](https://github.com/Jos-few43/money-printer/actions/workflows/ci.yml)
+[![Docker](https://github.com/Jos-few43/money-printer/actions/workflows/docker.yml/badge.svg)](https://github.com/Jos-few43/money-printer/actions/workflows/docker.yml)
+[![Release](https://github.com/Jos-few43/money-printer/actions/workflows/release.yml/badge.svg)](https://github.com/Jos-few43/money-printer/actions/workflows/release.yml)
+
 Algorithmic crypto trading system with 20+ expansion modules. Multi-exchange spot trading with tiered risk management, systematic backtesting, on-chain intelligence, and macro regime adaptation. Built on Freqtrade 2026.2.
 
 ## Quick Start
@@ -19,6 +23,59 @@ bash scripts/run-paper.sh BollingerBounceStrategy binanceus starter spot-top10
 
 # Live trade (requires API keys)
 bash scripts/run-live.sh BollingerBounceStrategy kraken starter kraken-eur-btc-eth
+```
+
+## Docker Setup
+
+### Build the container image
+
+```bash
+docker compose build
+```
+
+### Local development stack
+
+Starts three services with a shared `user_data/` bind mount:
+- `trading-bot` (Freqtrade)
+- `dashboard` (Streamlit at `http://localhost:8501`)
+- `health-monitor` (HTTP health endpoint for dashboard)
+
+```bash
+docker compose up -d
+docker compose logs -f trading-bot
+```
+
+Stop local stack:
+
+```bash
+docker compose down
+```
+
+### Production stack
+
+Uses `docker-compose.prod.yml` with restart policies, health checks, resource limits, and log rotation settings.
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml ps
+```
+
+Stop production stack:
+
+```bash
+docker compose -f docker-compose.prod.yml down
+```
+
+### Runtime overrides
+
+Use environment variables (for example in `.env`) to change startup strategy/configs without editing compose files:
+
+```bash
+FREQTRADE_STRATEGY=BollingerBounceStrategy
+FREQTRADE_EXCHANGE_CONFIG=config/exchange/binance-us-paper.json
+FREQTRADE_TIER_CONFIG=config/tiers/starter.json
+FREQTRADE_PAIRLIST_CONFIG=config/pairlist/spot-btc-eth.json
+FREQTRADE_DB_NAME=paper-BollingerBounceStrategy-binance-us.sqlite
 ```
 
 ## Strategies (8 Total)
