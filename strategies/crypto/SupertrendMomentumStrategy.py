@@ -36,7 +36,10 @@ from freqtrade.strategy import (
 import talib.abstract as ta
 from technical import qtpylib
 
-from strategies.mixins.telegram_alerts import TelegramAlertsMixin
+try:
+    from strategies.mixins.telegram_alerts import TelegramAlertsMixin
+except ImportError:
+    TelegramAlertsMixin = object
 
 
 def supertrend(dataframe: DataFrame, period: int, multiplier: float) -> DataFrame:
@@ -72,7 +75,7 @@ def supertrend(dataframe: DataFrame, period: int, multiplier: float) -> DataFram
     )
 
 
-class SupertrendMomentumStrategy(TelegramAlertsMixin, IStrategy):
+class SupertrendMomentumStrategy(IStrategy):
     """
     Supertrend Momentum Strategy.
 

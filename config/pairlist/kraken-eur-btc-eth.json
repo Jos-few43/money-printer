@@ -1,0 +1,13 @@
+{
+    "stake_currency": "EUR",
+    "exchange": {
+        "pair_whitelist": [
+            "BTC/EUR",
+            "ETH/EUR"
+        ],
+        "pair_blacklist": []
+    },
+    "pairlists": [
+        {"method": "StaticPairList"}
+    ]
+}
