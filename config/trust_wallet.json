@@ -1,0 +1,65 @@
+{
+  "wallet_type": "trust_wallet",
+  "connection_method": "walletconnect",
+  "chains": {
+    "cosmos": {
+      "enabled": true,
+      "native_asset": "ATOM",
+      "staking_apis": [
+        "https://api.cosmostation.io/v1",
+        "https://rest.cosmos.directory/cosmoshub"
+      ],
+      "supported_assets": ["ATOM", "OSMO", "JUNO", "STARS"]
+    },
+    "polygon": {
+      "enabled": true,
+      "native_asset": "MATIC",
+      "staking_contracts": [
+        "0x5e3ef299fddf15eaa0432e6e66473ace8c13d908"
+      ],
+      "supported_assets": ["MATIC", "QUICK", "AAVE"]
+    },
+    "tron": {
+      "enabled": true,
+      "native_asset": "TRX",
+      "staking_apis": [
+        "https://api.trongrid.io"
+      ],
+      "supported_assets": ["TRX", "BTT", "WIN", "JST"]
+    },
+    "cardano": {
+      "enabled": true,
+      "native_asset": "ADA",
+      "staking_apis": [
+        "https://api.koios.rest/api/v0"
+      ],
+      "supported_assets": ["ADA"]
+    },
+    "solana": {
+      "enabled": true,
+      "native_asset": "SOL",
+      "staking_apis": [
+        "https://api.mainnet-beta.solana.com"
+      ],
+      "supported_assets": ["SOL", "RAY", "SRM"]
+    }
+  },
+  "monitoring": {
+    "poll_interval_seconds": 300,
+    "track_rewards": true,
+    "alert_on_apy_change": 2.0,
+    "min_rebalance_threshold_usd": 10.0
+  },
+  "execution": {
+    "mode": "suggest",
+    "auto_compound": false,
+    "slippage_tolerance": 0.5,
+    "max_gas_threshold_gwei": 100
+  },
+  "yield_optimization": {
+    "min_apy_threshold": 3.0,
+    "rebalance_trigger_pct": 2.0,
+    "prefer_native_staking": true,
+    "max_validator_exposure_pct": 25
+  }
+}
