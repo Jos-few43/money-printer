@@ -1,0 +1,33 @@
+{
+  "strategy": "CrossAssetHedgeStrategy",
+  "timeframe": "1h",
+  "max_open_trades": 3,
+  "stake_amount": "unlimited",
+  "dry_run": true,
+  "dry_run_wallet": 1000,
+  "cancel_open_orders_on_exit": false,
+  "unfilledtimeout": {
+    "entry": 10,
+    "exit": 10
+  },
+  "order_types": {
+    "entry": "limit",
+    "exit": "limit",
+    "emergency_exit": "market",
+    "stoploss": "market",
+    "stoploss_on_exchange": false
+  },
+  "stoploss": -0.03,
+  "trailing_stop": false,
+  "minimal_roi": {
+    "0": 0.03,
+    "60": 0.015,
+    "120": 0.005
+  },
+  "pairlist": {
+    "method": "StaticPairList",
+    "config": {
+      "pairs": ["BTC/USDT", "ETH/USDT"]
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "strategy": "RegimeAdaptiveStrategy",
+  "timeframe": "4h",
+  "max_open_trades": 4,
+  "stake_amount": "unlimited",
+  "dry_run": true,
+  "dry_run_wallet": 1000,
+  "cancel_open_orders_on_exit": false,
+  "unfilledtimeout": {
+    "entry": 15,
+    "exit": 15
+  },
+  "order_types": {
+    "entry": "limit",
+    "exit": "limit",
+    "emergency_exit": "market",
+    "stoploss": "market",
+    "stoploss_on_exchange": false
+  },
+  "stoploss": -0.06,
+  "trailing_stop": true,
+  "trailing_stop_positive": 0.025,
+  "trailing_stop_positive_offset": 0.04,
+  "minimal_roi": {
+    "0": 0.06,
+    "120": 0.04,
+    "240": 0.02,
+    "480": 0
+  },
+  "pairlist": {
+    "method": "StaticPairList",
+    "config": {
+      "pairs": ["BTC/USDT", "ETH/USDT", "ADA/USDT", "SOL/USDT"]
+    }
+  }
+}
