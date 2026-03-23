@@ -1,0 +1,32 @@
+{
+  "strategy_name": "CTIScalpStrategy",
+  "params": {
+    "max_open_trades": {
+      "max_open_trades": 3
+    },
+    "buy": {
+      "buy_cti_threshold": -0.8,
+      "buy_stochrsi_threshold": 12
+    },
+    "sell": {
+      "sell_stochrsi_threshold": 70
+    },
+    "roi": {
+      "0": 0.151,
+      "25": 0.063,
+      "51": 0.038,
+      "131": 0
+    },
+    "stoploss": {
+      "stoploss": -0.1
+    },
+    "trailing": {
+      "trailing_stop": true,
+      "trailing_stop_positive": 0.088,
+      "trailing_stop_positive_offset": 0.096,
+      "trailing_only_offset_is_reached": true
+    }
+  },
+  "ft_stratparam_v": 1,
+  "export_time": "2026-03-23 08:32:51.772194+00:00"
+}

@@ -1,0 +1,32 @@
+{
+  "strategy_name": "MACDCrossStrategy",
+  "params": {
+    "max_open_trades": {
+      "max_open_trades": 3
+    },
+    "buy": {
+      "buy_ema_trend_filter": false,
+      "buy_macd_enabled": false
+    },
+    "sell": {
+      "sell_macd_enabled": true
+    },
+    "roi": {
+      "0": 0.374,
+      "222": 0.132,
+      "522": 0.025,
+      "1298": 0
+    },
+    "stoploss": {
+      "stoploss": -0.333
+    },
+    "trailing": {
+      "trailing_stop": true,
+      "trailing_stop_positive": 0.105,
+      "trailing_stop_positive_offset": 0.196,
+      "trailing_only_offset_is_reached": true
+    }
+  },
+  "ft_stratparam_v": 1,
+  "export_time": "2026-03-23 08:33:14.917207+00:00"
+}

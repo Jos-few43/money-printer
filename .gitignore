@@ -23,6 +23,9 @@ user_data/
 hyperopt_results/
 plot/
 tradesv3.sqlite
+logs/
+*.sqlite-shm
+*.sqlite-wal
 
 # Claude
 .claude/

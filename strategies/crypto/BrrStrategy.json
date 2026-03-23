@@ -1,0 +1,31 @@
+{
+  "strategy_name": "BrrStrategy",
+  "params": {
+    "max_open_trades": {
+      "max_open_trades": 3
+    },
+    "buy": {
+      "buy_rsi": 15
+    },
+    "sell": {
+      "sell_rsi": 87
+    },
+    "roi": {
+      "0": 0.088,
+      "37": 0.035,
+      "88": 0.019,
+      "157": 0
+    },
+    "stoploss": {
+      "stoploss": -0.209
+    },
+    "trailing": {
+      "trailing_stop": true,
+      "trailing_stop_positive": 0.288,
+      "trailing_stop_positive_offset": 0.375,
+      "trailing_only_offset_is_reached": false
+    }
+  },
+  "ft_stratparam_v": 1,
+  "export_time": "2026-03-23 08:29:57.651120+00:00"
+}
