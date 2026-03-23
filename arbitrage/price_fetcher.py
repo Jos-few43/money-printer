@@ -9,49 +9,63 @@ EXCHANGE_FEES = {
     "binanceus": {"maker": 0.001, "taker": 0.001},
     "bybit": {"maker": 0.001, "taker": 0.001},
     "kraken": {"maker": 0.0016, "taker": 0.0026},
+    "coinbase": {"maker": 0.005, "taker": 0.006},
 }
 
 
 @dataclass
 class ArbOpportunity:
     timestamp: float
-    type: str          # "cross" or "triangular"
-    route: str         # e.g. "BTC/USDT:binanceus->bybit" or "USDT->BTC->ETH->USDT@binanceus"
-    spread_pct: float  # gross spread before fees
-    net_profit_pct: float  # net after fees + slippage
-    volume_usd: float  # min 24h volume across legs
+    type: str
+    route: str
+    spread_pct: float
+    net_profit_pct: float
+    volume_usd: float
     exchange_a: str
-    exchange_b: str    # same as exchange_a for triangular
+    exchange_b: str
 
 
 class PriceFetcher:
     def __init__(self, exchanges: list[str], slippage_pct: float = 0.05):
-        self.exchanges: dict[str, ccxt.Exchange] = {}
+        self.exchanges: dict = {}
         self.fees = {}
-        self.slippage_pct = slippage_pct / 100  # store as fraction
+        self.slippage_pct = slippage_pct / 100
 
         for name in exchanges:
-            exchange_class = getattr(ccxt, name)
-            self.exchanges[name] = exchange_class({"enableRateLimit": True})
-            self.fees[name] = EXCHANGE_FEES.get(
-                name, {"maker": 0.002, "taker": 0.002}
-            )
+            if name == "coinbase":
+                from .coinbase_data import CoinbaseDataFetcher
 
-    def fetch_all_tickers(self, pairs: list[str], max_age_seconds: float = 30.0) -> dict:
-        """Fetch tickers from all exchanges. Returns {exchange: {pair: {bid, ask, volume, timestamp}}}."""
+                self.exchanges[name] = CoinbaseDataFetcher()
+                self.fees[name] = EXCHANGE_FEES.get(
+                    name, {"maker": 0.005, "taker": 0.006}
+                )
+            else:
+                exchange_class = getattr(ccxt, name)
+                self.exchanges[name] = exchange_class({"enableRateLimit": True})
+                self.fees[name] = EXCHANGE_FEES.get(
+                    name, {"maker": 0.002, "taker": 0.002}
+                )
+
+    def fetch_all_tickers(
+        self, pairs: list[str], max_age_seconds: float = 30.0
+    ) -> dict:
         result = {}
         now_ms = time.time() * 1000
 
         for name, exchange in self.exchanges.items():
             try:
-                raw = exchange.fetch_tickers(pairs)
+                if name == "coinbase":
+                    raw = exchange.fetch_tickers(pairs)
+                else:
+                    raw = exchange.fetch_tickers(pairs)
             except Exception:
-                # Batch call failed (e.g. exchange doesn't list all pairs).
-                # Fall back to fetching each pair individually.
                 raw = {}
                 for pair in pairs:
                     try:
-                        raw[pair] = exchange.fetch_ticker(pair)
+                        if name == "coinbase":
+                            raw[pair] = exchange.fetch_ticker(pair)
+                        else:
+                            raw[pair] = exchange.fetch_ticker(pair)
                     except Exception:
                         pass
                 if not raw:
@@ -64,7 +78,12 @@ class PriceFetcher:
                     continue
                 ts = ticker.get("timestamp", 0) or 0
                 if (now_ms - ts) > max_age_seconds * 1000:
-                    logger.debug("Stale ticker for %s on %s (age %.1fs)", pair, name, (now_ms - ts) / 1000)
+                    logger.debug(
+                        "Stale ticker for %s on %s (age %.1fs)",
+                        pair,
+                        name,
+                        (now_ms - ts) / 1000,
+                    )
                     continue
                 if not ticker.get("bid") or not ticker.get("ask"):
                     continue
@@ -83,11 +102,9 @@ class PriceFetcher:
     def get_cross_exchange_spreads(
         self, tickers: dict, min_volume_usd: float = 10000
     ) -> list[ArbOpportunity]:
-        """Find all profitable cross-exchange spreads from pre-fetched tickers."""
         opportunities = []
         exchange_names = list(tickers.keys())
 
-        # Collect all pairs present on 2+ exchanges
         all_pairs: set[str] = set()
         for ex_tickers in tickers.values():
             all_pairs.update(ex_tickers.keys())
@@ -102,7 +119,7 @@ class PriceFetcher:
                 continue
 
             for i, (buy_ex, buy_t) in enumerate(pair_exchanges):
-                for sell_ex, sell_t in pair_exchanges[i + 1:]:
+                for sell_ex, sell_t in pair_exchanges[i + 1 :]:
                     for ex_buy, t_buy, ex_sell, t_sell in [
                         (buy_ex, buy_t, sell_ex, sell_t),
                         (sell_ex, sell_t, buy_ex, buy_t),
@@ -117,26 +134,29 @@ class PriceFetcher:
                             continue
 
                         gross = (bid - ask) / ask
-                        fee_cost = self.fees[ex_buy]["taker"] + self.fees[ex_sell]["taker"]
+                        fee_cost = (
+                            self.fees[ex_buy]["taker"] + self.fees[ex_sell]["taker"]
+                        )
                         slippage_cost = self.slippage_pct * 2
                         net = gross - fee_cost - slippage_cost
 
                         if net > 0:
-                            opportunities.append(ArbOpportunity(
-                                timestamp=time.time(),
-                                type="cross",
-                                route=f"{pair}:{ex_buy}->{ex_sell}",
-                                spread_pct=round(gross * 100, 4),
-                                net_profit_pct=round(net * 100, 4),
-                                volume_usd=min_vol,
-                                exchange_a=ex_buy,
-                                exchange_b=ex_sell,
-                            ))
+                            opportunities.append(
+                                ArbOpportunity(
+                                    timestamp=time.time(),
+                                    type="cross",
+                                    route=f"{pair}:{ex_buy}->{ex_sell}",
+                                    spread_pct=round(gross * 100, 4),
+                                    net_profit_pct=round(net * 100, 4),
+                                    volume_usd=min_vol,
+                                    exchange_a=ex_buy,
+                                    exchange_b=ex_sell,
+                                )
+                            )
 
         opportunities.sort(key=lambda o: o.net_profit_pct, reverse=True)
         return opportunities
 
-    # Predefined triangular paths: (base_currency, [(pair, side), ...])
     TRIANGULAR_PATHS = [
         ("USDT", [("BTC/USDT", "buy"), ("ETH/BTC", "buy"), ("ETH/USDT", "sell")]),
         ("USDT", [("BTC/USDT", "buy"), ("SOL/BTC", "buy"), ("SOL/USDT", "sell")]),
@@ -150,7 +170,6 @@ class PriceFetcher:
         exchange: str,
         min_volume_usd: float = 10000,
     ) -> list[ArbOpportunity]:
-        """Scan predefined triangular paths on a single exchange's tickers."""
         opportunities = []
         fee_per_trade = self.fees[exchange]["taker"]
         slip_per_trade = self.slippage_pct
@@ -177,21 +196,23 @@ class PriceFetcher:
                 continue
 
             total_fees = (fee_per_trade + slip_per_trade) * len(legs)
-            gross_pct = (product - 1.0)
+            gross_pct = product - 1.0
             net_pct = gross_pct - total_fees
 
             if net_pct > 0:
                 route_str = "->".join(route_parts) + f"@{exchange}"
-                opportunities.append(ArbOpportunity(
-                    timestamp=time.time(),
-                    type="triangular",
-                    route=route_str,
-                    spread_pct=round(gross_pct * 100, 4),
-                    net_profit_pct=round(net_pct * 100, 4),
-                    volume_usd=min_vol,
-                    exchange_a=exchange,
-                    exchange_b=exchange,
-                ))
+                opportunities.append(
+                    ArbOpportunity(
+                        timestamp=time.time(),
+                        type="triangular",
+                        route=route_str,
+                        spread_pct=round(gross_pct * 100, 4),
+                        net_profit_pct=round(net_pct * 100, 4),
+                        volume_usd=min_vol,
+                        exchange_a=exchange,
+                        exchange_b=exchange,
+                    )
+                )
 
         opportunities.sort(key=lambda o: o.net_profit_pct, reverse=True)
         return opportunities
