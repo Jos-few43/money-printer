@@ -2,6 +2,7 @@
 # flake8: noqa: F401
 # isort: skip_file
 # --- Do not remove these imports ---
+from functools import reduce
 import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta, timezone
@@ -124,13 +125,18 @@ class SupertrendMomentumStrategy(IStrategy):
     # ATR period up to 20; add buffer for Supertrend direction stability.
     startup_candle_count: int = 40
 
-    # Strategy parameters
+    # Strategy parameters - hyperopt optimized
     buy_supertrend_period = IntParameter(7, 20, default=10, space="buy")
     buy_supertrend_multiplier = DecimalParameter(
         1.5, 4.0, default=3.0, decimals=1, space="buy"
     )
+    buy_rsi_period = IntParameter(7, 21, default=14, space="buy")
     buy_rsi_threshold = IntParameter(45, 60, default=50, space="buy")
+    buy_use_adx = BooleanParameter(default=False, space="buy")
+    buy_adx_threshold = IntParameter(20, 40, default=25, space="buy")
+
     sell_rsi_threshold = IntParameter(30, 45, default=40, space="sell")
+    sell_use_supertrend_exit = BooleanParameter(default=True, space="sell")
 
     protections = [
         {
@@ -207,8 +213,12 @@ class SupertrendMomentumStrategy(IStrategy):
         dataframe["supertrend"] = st_result["supertrend"]
         dataframe["st_direction"] = st_result["direction"]
 
-        # RSI (period=14) — momentum confirmation
-        dataframe["rsi"] = ta.RSI(dataframe, timeperiod=14)
+        # RSI — momentum confirmation with configurable period
+        dataframe["rsi"] = ta.RSI(dataframe, timeperiod=self.buy_rsi_period.value)
+
+        # ADX — trend strength filter (optional)
+        if self.buy_use_adx.value:
+            dataframe["adx"] = ta.ADX(dataframe, timeperiod=14)
 
         return dataframe
 
@@ -219,20 +229,22 @@ class SupertrendMomentumStrategy(IStrategy):
         :param metadata: Additional information, like the currently traded pair
         :return: DataFrame with entry columns populated
         """
-        dataframe.loc[
-            (
-                # Supertrend flips bullish: direction changes from 1 (bearish) to -1 (bullish)
-                (dataframe["st_direction"] == -1)
-                & (dataframe["st_direction"].shift(1) == 1)
-                &
-                # RSI momentum confirmation — avoid entering weak moves
-                (dataframe["rsi"] > self.buy_rsi_threshold.value)
-                &
-                # Make sure Volume is not 0
-                (dataframe["volume"] > 0)
-            ),
-            "enter_long",
-        ] = 1
+        # Build entry conditions
+        conditions = [
+            # Supertrend flips bullish: direction changes from 1 (bearish) to -1 (bullish)
+            (dataframe["st_direction"] == -1)
+            & (dataframe["st_direction"].shift(1) == 1),
+            # RSI momentum confirmation — avoid entering weak moves
+            (dataframe["rsi"] > self.buy_rsi_threshold.value),
+            # Volume check
+            (dataframe["volume"] > 0),
+        ]
+
+        # Optional ADX trend strength filter
+        if self.buy_use_adx.value:
+            conditions.append(dataframe["adx"] > self.buy_adx_threshold.value)
+
+        dataframe.loc[reduce(lambda x, y: x & y, conditions), "enter_long"] = 1
 
         if not dataframe.empty and dataframe["enter_long"].iloc[-1] == 1:
             latest = dataframe.iloc[-1]
@@ -254,20 +266,21 @@ class SupertrendMomentumStrategy(IStrategy):
         :param metadata: Additional information, like the currently traded pair
         :return: DataFrame with exit columns populated
         """
-        dataframe.loc[
-            (
-                (
-                    # Supertrend flips bearish: direction changes from -1 (bullish) to 1 (bearish)
-                    (dataframe["st_direction"] == 1)
-                    & (dataframe["st_direction"].shift(1) == -1)
-                )
-                |
-                # RSI drops below sell threshold — momentum exhausted
-                (dataframe["rsi"] < self.sell_rsi_threshold.value)
+        # Build exit conditions
+        exit_conditions = [
+            # RSI drops below sell threshold — momentum exhausted
+            (dataframe["rsi"] < self.sell_rsi_threshold.value)
+        ]
+
+        # Optional Supertrend flip exit
+        if self.sell_use_supertrend_exit.value:
+            exit_conditions.append(
+                (dataframe["st_direction"] == 1)
+                & (dataframe["st_direction"].shift(1) == -1)
             )
-            &
-            # Make sure Volume is not 0
-            (dataframe["volume"] > 0),
+
+        dataframe.loc[
+            reduce(lambda x, y: x | y, exit_conditions) & (dataframe["volume"] > 0),
             "exit_long",
         ] = 1
 
