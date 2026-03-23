@@ -53,15 +53,63 @@ case "$ACTION" in
         echo "    Log: $LOG_FILE"
         echo "    DB: $DB_FILE"
 
-        nohup freqtrade trade \
-            --config "$EXCHANGE_CFG" \
-            --config "$TIER_CFG" \
-            --config "$PAIRLIST_CFG" \
-            --config <(echo '{"initial_state": "running"}') \
-            --strategy "$STRATEGY" \
-            --strategy-path "$STRATEGY_PATH" \
-            --db-url "sqlite:///$DB_FILE" \
-            > "$LOG_FILE" 2>&1 &
+        nohup bash -c '
+            source /opt/finops/venv/bin/activate
+            BACKOFF_INITIAL=10
+            BACKOFF_MAX=300
+            BACKOFF_SCHEDULE=(10 30 60 300)
+            ATTEMPT=0
+            FT_PID=""
+
+            _cleanup() {
+                echo "[SUPERVISOR] Received stop signal, shutting down..."
+                [ -n "$FT_PID" ] && kill "$FT_PID" 2>/dev/null
+                wait "$FT_PID" 2>/dev/null
+                exit 0
+            }
+            trap _cleanup SIGTERM SIGINT
+
+            while true; do
+                START_TIME=$(date +%s)
+
+                freqtrade trade \
+                    --config "'"$EXCHANGE_CFG"'" \
+                    --config "'"$TIER_CFG"'" \
+                    --config "'"$PAIRLIST_CFG"'" \
+                    --config <(echo '"'"'{"initial_state": "running"}'"'"') \
+                    --strategy "'"$STRATEGY"'" \
+                    --strategy-path "'"$STRATEGY_PATH"'" \
+                    --db-url "sqlite:///'"$DB_FILE"'" &
+                FT_PID=$!
+                wait "$FT_PID"
+                EXIT_CODE=$?
+                FT_PID=""
+
+                # Clean exit (code 0) — dont retry
+                if [ "$EXIT_CODE" -eq 0 ]; then
+                    echo "[SUPERVISOR] freqtrade exited cleanly (code 0), not restarting"
+                    break
+                fi
+
+                # Check if we ran long enough to reset backoff
+                ELAPSED=$(( $(date +%s) - START_TIME ))
+                if [ "$ELAPSED" -ge 300 ]; then
+                    ATTEMPT=0
+                    echo "[SUPERVISOR] freqtrade ran for ${ELAPSED}s, resetting backoff"
+                fi
+
+                # Calculate delay from schedule
+                if [ "$ATTEMPT" -lt ${#BACKOFF_SCHEDULE[@]} ]; then
+                    DELAY=${BACKOFF_SCHEDULE[$ATTEMPT]}
+                else
+                    DELAY=$BACKOFF_MAX
+                fi
+                ATTEMPT=$((ATTEMPT + 1))
+
+                echo "[SUPERVISOR] freqtrade exited with code $EXIT_CODE, restarting in ${DELAY}s (attempt $ATTEMPT)"
+                sleep "$DELAY"
+            done
+        ' > "$LOG_FILE" 2>&1 &
 
         echo $! > "$PID_FILE"
         echo "==> Started (PID $(cat "$PID_FILE"))"
