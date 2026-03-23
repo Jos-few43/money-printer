@@ -16,6 +16,7 @@ from onchain.funding_arbitrage import (
     FundingRate,
     FundingArbOpportunity,
 )
+from onchain.signal_provider import OnChainSignal, OnChainSignalProvider
 
 __all__ = [
     "WhaleTracker",
@@ -26,4 +27,6 @@ __all__ = [
     "FundingRateFetcher",
     "FundingRate",
     "FundingArbOpportunity",
+    "OnChainSignal",
+    "OnChainSignalProvider",
 ]

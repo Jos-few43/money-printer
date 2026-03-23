@@ -49,6 +49,19 @@ except ImportError:
     sync_get_best_venue = lambda x: None
     PAIR_MAP = {}
 
+try:
+    sys.path.insert(0, str(Path(__file__).parent.parent))
+    from strategies.mixins.onchain_signals import OnChainSignalMixin
+
+    ONCHAIN_AVAILABLE = True
+except ImportError:
+    ONCHAIN_AVAILABLE = False
+
+    # Dummy mixin if not available
+    class OnChainSignalMixin:
+        use_onchain_signals = False
+
+
 # Minimum savings (in bps) required to reject entry on a more expensive venue.
 # Set to 1 bps — avoids rejection thrashing on negligible differences.
 VENUE_MIN_SAVINGS_BPS = 1.0
@@ -85,17 +98,28 @@ def _logVenueRouting(
     )
 
 
-class BollingerBounceStrategy(IStrategy):
+class BollingerBounceStrategy(IStrategy, OnChainSignalMixin):
     """
-    Bollinger Bands Mean Reversion Strategy.
+    Bollinger Bands Mean Reversion Strategy with On-Chain Intelligence.
 
     Entry: Close crosses below lower Bollinger Band (period=20, std=2) AND RSI < 35.
     Exit: Close crosses above middle Bollinger Band (SMA-20) OR RSI > sell_rsi threshold.
+
+    On-Chain Enhancement: Uses whale tracking and exchange flows to confirm entries.
+    - Requires medium confidence on-chain signal
+    - Blocks entries when whales are distributing
+    - Increases position size when whales are accumulating
 
     Timeframe: 15m
     """
 
     INTERFACE_VERSION = 3
+
+    # On-chain signal configuration
+    use_onchain_signals = True
+    onchain_confidence = "medium"
+    onchain_min_score = 0.2  # Slightly lower threshold for mean reversion
+    onchain_block_score = -0.3
 
     # Optimal timeframe for the strategy.
     timeframe = "15m"
@@ -213,6 +237,27 @@ class BollingerBounceStrategy(IStrategy):
         side: str,
         **kwargs,
     ) -> bool:
+        # Initialize on-chain signals if not done
+        if ONCHAIN_AVAILABLE and not self._onchain_initialized:
+            self.init_onchain_signals(self.config)
+
+        # Check on-chain signals
+        if ONCHAIN_AVAILABLE and self.use_onchain_signals:
+            if self.should_avoid_by_onchain(pair):
+                self.logger.info(
+                    "[onchain] Rejecting entry for %s: whale distribution detected",
+                    pair,
+                )
+                return False
+
+            if not self.should_enter_by_onchain(pair):
+                self.logger.info(
+                    "[onchain] Rejecting entry for %s: on-chain signals not bullish",
+                    pair,
+                )
+                return False
+
+        # Venue routing check
         if not VENUE_ROUTING_AVAILABLE or side != "long":
             return True
 
@@ -251,3 +296,44 @@ class BollingerBounceStrategy(IStrategy):
             return False
 
         return True
+
+    def custom_stake_amount(
+        self,
+        pair: str,
+        current_time,
+        current_rate: float,
+        proposed_stake: float,
+        min_stake: float,
+        max_stake: float,
+        leverage: float,
+        entry_tag: str,
+        side: str,
+        **kwargs,
+    ) -> float:
+        """Adjust stake size based on on-chain signal strength.
+
+        Returns:
+            Modified stake amount (can be higher or lower than proposed)
+        """
+        if not ONCHAIN_AVAILABLE or not self.use_onchain_signals:
+            return proposed_stake
+
+        try:
+            modifier = self.get_onchain_position_modifier(pair)
+            adjusted = proposed_stake * modifier
+
+            # Log adjustment
+            if modifier != 1.0:
+                self.logger.info(
+                    "[onchain] %s position adjusted by %.2fx: %.4f → %.4f",
+                    pair,
+                    modifier,
+                    proposed_stake,
+                    adjusted,
+                )
+
+            # Respect min/max bounds
+            return max(min_stake, min(adjusted, max_stake))
+        except Exception as e:
+            self.logger.warning("[onchain] Position sizing failed: %s", e)
+            return proposed_stake
