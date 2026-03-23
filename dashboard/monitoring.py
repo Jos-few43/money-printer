@@ -1,3 +1,5 @@
+# pyright: reportMissingImports=false
+
 """
 Streamlit Monitoring Dashboard for Money-Printer Trading Bot System
 
@@ -20,6 +22,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import httpx
 import psutil
 import sqlite3
 import subprocess
@@ -45,6 +48,9 @@ USER_DATA_DIR = BASE_DIR / "user_data"
 CONFIG_DIR = BASE_DIR / "config"
 ONCHAIN_DIR = BASE_DIR / "onchain"
 SCRIPTS_DIR = BASE_DIR / "scripts"
+HEALTH_ENDPOINT_URL = os.environ.get(
+    "HEALTH_ENDPOINT_URL", "http://127.0.0.1:8765/health"
+)
 
 # Bot configurations (1 live on Kraken, 5 paper trading)
 BOT_CONFIGS = [
@@ -174,6 +180,51 @@ class SystemHealth:
     disk_free_gb: float
     network_sent_mb: float
     network_recv_mb: float
+
+
+@dataclass
+class HealthEndpointStatus:
+    """Status response from health monitor endpoint."""
+
+    available: bool
+    healthy: Optional[bool]
+    timestamp: Optional[str]
+    running_bots: Optional[int]
+    total_bots: Optional[int]
+    failures: list[str]
+    raw: Optional[dict]
+
+
+@dataclass
+class CircuitBreakerDashboardState:
+    active: bool
+    paused: bool
+    manual_kill_switch: bool
+    stop_new_entries: bool
+    daily_loss_pct: float
+    daily_loss_limit_pct: float
+    consecutive_losses: int
+    position_size_multiplier: float
+    vix_value: Optional[float]
+    vix_spike_detected: bool
+    api_error_count: int
+    exchange_down: bool
+    last_updated: Optional[str]
+    last_trigger_type: Optional[str]
+    last_trigger_message: Optional[str]
+
+
+@dataclass
+class RegimeDashboardState:
+    available: bool
+    effective_regime: str
+    strategy_bucket: str
+    volatility_regime: str
+    position_size_multiplier: float
+    active_strategies: list[str]
+    manual_override: bool
+    next_check_at: Optional[str]
+    last_checked_at: Optional[str]
 
 
 # ---------------------------------------------------------------------------
@@ -479,6 +530,152 @@ def get_system_health() -> SystemHealth:
     )
 
 
+@st.cache_data(ttl=5)
+def get_health_endpoint_status() -> HealthEndpointStatus:
+    """Fetch health status from monitoring health endpoint."""
+    try:
+        response = httpx.get(HEALTH_ENDPOINT_URL, timeout=3)
+        response.raise_for_status()
+        payload = response.json()
+
+        bot_status = payload.get("bot_status", {})
+        return HealthEndpointStatus(
+            available=True,
+            healthy=payload.get("overall_healthy"),
+            timestamp=payload.get("timestamp"),
+            running_bots=bot_status.get("running_bots"),
+            total_bots=bot_status.get("total_bots"),
+            failures=payload.get("failures", []),
+            raw=payload,
+        )
+    except Exception as e:
+        logger.warning(f"Health endpoint unavailable: {e}")
+        return HealthEndpointStatus(
+            available=False,
+            healthy=None,
+            timestamp=None,
+            running_bots=None,
+            total_bots=None,
+            failures=[str(e)],
+            raw=None,
+        )
+
+
+@st.cache_data(ttl=5)
+def get_circuit_breaker_state() -> CircuitBreakerDashboardState:
+    state_path = USER_DATA_DIR / "circuit_breaker_state.json"
+
+    if not state_path.exists():
+        return CircuitBreakerDashboardState(
+            active=False,
+            paused=False,
+            manual_kill_switch=False,
+            stop_new_entries=False,
+            daily_loss_pct=0.0,
+            daily_loss_limit_pct=0.05,
+            consecutive_losses=0,
+            position_size_multiplier=1.0,
+            vix_value=None,
+            vix_spike_detected=False,
+            api_error_count=0,
+            exchange_down=False,
+            last_updated=None,
+            last_trigger_type=None,
+            last_trigger_message=None,
+        )
+
+    try:
+        payload = json.loads(state_path.read_text(encoding="utf-8"))
+        last_trigger = payload.get("last_trigger") or {}
+
+        return CircuitBreakerDashboardState(
+            active=bool(payload.get("active", False)),
+            paused=bool(payload.get("paused", False)),
+            manual_kill_switch=bool(payload.get("manual_kill_switch", False)),
+            stop_new_entries=bool(payload.get("stop_new_entries", False)),
+            daily_loss_pct=float(payload.get("daily_loss_pct", 0.0)),
+            daily_loss_limit_pct=0.05,
+            consecutive_losses=int(payload.get("consecutive_losses", 0)),
+            position_size_multiplier=float(
+                payload.get("position_size_multiplier", 1.0)
+            ),
+            vix_value=payload.get("vix_value"),
+            vix_spike_detected=bool(payload.get("vix_spike_detected", False)),
+            api_error_count=int(payload.get("api_error_count", 0)),
+            exchange_down=bool(payload.get("exchange_down", False)),
+            last_updated=payload.get("last_updated"),
+            last_trigger_type=last_trigger.get("trigger_type"),
+            last_trigger_message=last_trigger.get("message"),
+        )
+    except Exception as e:
+        logger.error(f"Failed to read circuit breaker state: {e}")
+        return CircuitBreakerDashboardState(
+            active=True,
+            paused=False,
+            manual_kill_switch=False,
+            stop_new_entries=False,
+            daily_loss_pct=0.0,
+            daily_loss_limit_pct=0.05,
+            consecutive_losses=0,
+            position_size_multiplier=1.0,
+            vix_value=None,
+            vix_spike_detected=False,
+            api_error_count=0,
+            exchange_down=False,
+            last_updated=None,
+            last_trigger_type="read_error",
+            last_trigger_message="Unable to parse circuit_breaker_state.json",
+        )
+
+
+@st.cache_data(ttl=5)
+def get_regime_state() -> RegimeDashboardState:
+    state_path = USER_DATA_DIR / "regime_state.json"
+
+    if not state_path.exists():
+        return RegimeDashboardState(
+            available=False,
+            effective_regime="unknown",
+            strategy_bucket="unknown",
+            volatility_regime="normal",
+            position_size_multiplier=1.0,
+            active_strategies=[],
+            manual_override=False,
+            next_check_at=None,
+            last_checked_at=None,
+        )
+
+    try:
+        payload = json.loads(state_path.read_text(encoding="utf-8"))
+        current = payload.get("current_state") or {}
+        return RegimeDashboardState(
+            available=bool(current),
+            effective_regime=str(current.get("effective_regime", "unknown")),
+            strategy_bucket=str(current.get("strategy_bucket", "unknown")),
+            volatility_regime=str(current.get("volatility_regime", "normal")),
+            position_size_multiplier=float(
+                current.get("position_size_multiplier", 1.0)
+            ),
+            active_strategies=list(current.get("active_strategies", [])),
+            manual_override=bool(current.get("manual_override", False)),
+            next_check_at=current.get("next_check_at"),
+            last_checked_at=payload.get("last_checked_at"),
+        )
+    except Exception as e:
+        logger.error(f"Failed to read regime state: {e}")
+        return RegimeDashboardState(
+            available=False,
+            effective_regime="error",
+            strategy_bucket="unknown",
+            volatility_regime="normal",
+            position_size_multiplier=1.0,
+            active_strategies=[],
+            manual_override=False,
+            next_check_at=None,
+            last_checked_at=None,
+        )
+
+
 # ---------------------------------------------------------------------------
 # On-Chain Signals
 # ---------------------------------------------------------------------------
@@ -554,6 +751,28 @@ def emergency_stop_all():
     except Exception as e:
         logger.error(f"Emergency stop failed: {e}")
         return False, f"Emergency stop failed: {e}"
+
+
+def set_manual_kill_switch(active: bool) -> tuple[bool, str]:
+    try:
+        sys.path.insert(0, str(BASE_DIR))
+        from risk_management.circuit_breakers import CircuitBreaker
+
+        breaker = CircuitBreaker()
+        if active:
+            stopped = breaker.activate_manual_kill_switch(
+                reason="Manual kill switch activated from dashboard",
+                stop_all_bots=True,
+            )
+            if stopped:
+                return True, "Kill switch activated and bots stopped"
+            return False, "Kill switch activated, but emergency-stop script failed"
+
+        breaker.deactivate_manual_kill_switch()
+        return True, "Kill switch deactivated"
+    except Exception as e:
+        logger.error(f"Failed to toggle kill switch: {e}")
+        return False, f"Failed to toggle kill switch: {e}"
 
 
 def toggle_bot(bot_name: str, action: str) -> tuple[bool, str]:
@@ -668,6 +887,24 @@ def render_sidebar():
                 st.error(message)
             st.rerun()
 
+        col3, col4 = st.columns(2)
+        with col3:
+            if st.button("🛑 Kill Switch ON", use_container_width=True):
+                success, message = set_manual_kill_switch(active=True)
+                if success:
+                    st.success(message)
+                else:
+                    st.error(message)
+                st.rerun()
+        with col4:
+            if st.button("✅ Kill Switch OFF", use_container_width=True):
+                success, message = set_manual_kill_switch(active=False)
+                if success:
+                    st.success(message)
+                else:
+                    st.error(message)
+                st.rerun()
+
         st.markdown("---")
 
         # Last update
@@ -687,7 +924,7 @@ def render_overview_page():
     ]
 
     # Summary metrics
-    col1, col2, col3, col4 = st.columns(4)
+    col1, col2, col3, col4, col5, col6 = st.columns(6)
 
     running_bots = sum(1 for b in bot_statuses if b.is_running)
     total_positions = sum(b.open_positions for b in bot_statuses)
@@ -703,9 +940,74 @@ def render_overview_page():
         st.metric("Total Trades", total_trades)
 
     with col4:
-        # System health
-        health = get_system_health()
-        st.metric("CPU Usage", f"{health.cpu_percent:.1f}%")
+        endpoint_status = get_health_endpoint_status()
+        if endpoint_status.available and endpoint_status.healthy is not None:
+            value = "Healthy" if endpoint_status.healthy else "Unhealthy"
+            bots = (
+                f"{endpoint_status.running_bots}/{endpoint_status.total_bots} bots"
+                if endpoint_status.running_bots is not None
+                and endpoint_status.total_bots is not None
+                else "Bot count unavailable"
+            )
+            st.metric("Health Monitor", value, delta=bots)
+        else:
+            st.metric("Health Monitor", "Unavailable")
+
+    breaker_state = get_circuit_breaker_state()
+    with col5:
+        breaker_status = "🟢 Normal"
+        if breaker_state.manual_kill_switch:
+            breaker_status = "🔴 Kill Switch"
+        elif breaker_state.active:
+            breaker_status = "🟠 Active"
+        st.metric("Circuit Breaker", breaker_status)
+
+    regime_state = get_regime_state()
+    with col6:
+        regime_label = "Unavailable"
+        if regime_state.available:
+            regime_label = regime_state.strategy_bucket.title()
+            if regime_state.manual_override:
+                regime_label = f"{regime_label} (M)"
+        st.metric("Market Regime", regime_label)
+
+    st.subheader("Circuit Breaker State")
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+        st.metric("Daily Loss", f"{breaker_state.daily_loss_pct:.2%}")
+    with c2:
+        st.metric("Consecutive Losses", breaker_state.consecutive_losses)
+    with c3:
+        st.metric(
+            "Position Multiplier", f"{breaker_state.position_size_multiplier:.2f}x"
+        )
+    with c4:
+        entry_state = "Blocked" if breaker_state.stop_new_entries else "Allowed"
+        st.metric("New Entries", entry_state)
+
+    if breaker_state.last_trigger_message:
+        st.warning(
+            f"Last trigger ({breaker_state.last_trigger_type}): "
+            f"{breaker_state.last_trigger_message}"
+        )
+
+    st.subheader("Market Regime State")
+    r1, r2, r3, r4 = st.columns(4)
+    with r1:
+        st.metric("Effective Regime", regime_state.effective_regime)
+    with r2:
+        st.metric("Volatility", regime_state.volatility_regime)
+    with r3:
+        st.metric(
+            "Position Multiplier", f"{regime_state.position_size_multiplier:.2f}x"
+        )
+    with r4:
+        st.metric("Override", "ON" if regime_state.manual_override else "OFF")
+
+    if regime_state.active_strategies:
+        st.caption("Active strategies: " + ", ".join(regime_state.active_strategies))
+    if regime_state.next_check_at:
+        st.caption(f"Next regime check: {regime_state.next_check_at}")
 
     # Bot status table
     st.subheader("Bot Status")
@@ -1039,6 +1341,8 @@ def render_system_page():
     st.title("💻 System Health")
 
     health = get_system_health()
+    endpoint_status = get_health_endpoint_status()
+    breaker_state = get_circuit_breaker_state()
 
     # Metrics
     col1, col2, col3 = st.columns(3)
@@ -1086,6 +1390,34 @@ def render_system_page():
         )
         st.plotly_chart(fig, use_container_width=True)
 
+    st.subheader("Health Monitor Endpoint")
+    st.caption(f"Endpoint: {HEALTH_ENDPOINT_URL}")
+    if endpoint_status.available:
+        if endpoint_status.healthy:
+            st.success("Health checker reports healthy status")
+        else:
+            st.error("Health checker reports unhealthy status")
+
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st.metric(
+                "Monitor Status", "Healthy" if endpoint_status.healthy else "Unhealthy"
+            )
+        with col2:
+            st.metric(
+                "Running Bots",
+                f"{endpoint_status.running_bots}/{endpoint_status.total_bots}",
+            )
+        with col3:
+            st.metric("Last Check", endpoint_status.timestamp or "-")
+
+        if endpoint_status.failures:
+            st.warning("\n".join(endpoint_status.failures))
+    else:
+        st.warning("Health endpoint is not reachable")
+        if endpoint_status.failures:
+            st.caption(endpoint_status.failures[0])
+
     # Network
     st.subheader("Network I/O")
 
@@ -1096,6 +1428,26 @@ def render_system_page():
 
     with col2:
         st.metric("Received", f"{health.network_recv_mb:.1f} MB")
+
+    st.subheader("Risk Circuit Breakers")
+    b1, b2, b3, b4 = st.columns(4)
+    with b1:
+        st.metric("Active", "Yes" if breaker_state.active else "No")
+    with b2:
+        st.metric("Kill Switch", "ON" if breaker_state.manual_kill_switch else "OFF")
+    with b3:
+        st.metric("VIX Spike", "Yes" if breaker_state.vix_spike_detected else "No")
+    with b4:
+        st.metric("API Errors", breaker_state.api_error_count)
+
+    st.caption(
+        "Last updated: "
+        + (
+            breaker_state.last_updated
+            if breaker_state.last_updated
+            else "No state file yet"
+        )
+    )
 
     # Process info
     st.subheader("Running Processes")

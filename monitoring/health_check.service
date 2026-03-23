@@ -1,0 +1,17 @@
+[Unit]
+Description=Money Printer Health Checker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=yish
+WorkingDirectory=/var/home/yish/PROJECTz/money-printer
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/var/home/yish/PROJECTz/money-printer/.env
+ExecStart=/usr/bin/env python3 /var/home/yish/PROJECTz/money-printer/monitoring/health_checker.py --interval 60 --endpoint-port 8765
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
