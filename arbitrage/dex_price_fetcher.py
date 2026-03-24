@@ -6,6 +6,7 @@ as the existing PriceFetcher (CEX), enabling direct comparison.
 """
 
 import logging
+import os
 
 from arbitrage.dex.jupiter import JupiterFetcher
 from arbitrage.dex.uniswap import UniswapFetcher
@@ -33,9 +34,10 @@ class DexPriceFetcher:
             cfg = rpc_config.get(chain, {})
 
             if chain == "solana":
+                api_key = cfg.get("api_key", "") or os.environ.get("JUPITER_API_KEY", "")
                 jup = JupiterFetcher(
                     api_url=cfg.get("jupiter_api_url", "https://api.jup.ag/price/v3"),
-                    api_key=cfg.get("api_key", ""),
+                    api_key=api_key,
                 )
                 self.chain_fetchers["jupiter_sol"] = jup
                 self._venue_fees["jupiter_sol"] = {
@@ -45,6 +47,12 @@ class DexPriceFetcher:
 
             elif chain in ("ethereum", "base"):
                 rpc_url = cfg.get("rpc_url", "")
+                # Prefer Alchemy if API key is available (higher rate limits)
+                alchemy_key = os.environ.get("ALCHEMY_API_KEY", "")
+                if alchemy_key and chain == "ethereum":
+                    rpc_url = f"https://eth-mainnet.g.alchemy.com/v2/{alchemy_key}"
+                elif alchemy_key and chain == "base":
+                    rpc_url = f"https://base-mainnet.g.alchemy.com/v2/{alchemy_key}"
                 if not rpc_url:
                     logger.warning("No RPC URL configured for %s — skipping", chain)
                     continue

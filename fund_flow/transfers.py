@@ -70,6 +70,7 @@ def get_exchange_client(exchange_name: str) -> ccxt.Exchange:
     key_map = {
         "binanceus": ("BINANCEUS_API_KEY", "BINANCEUS_API_SECRET"),
         "kraken": ("KRAKEN_API_KEY", "KRAKEN_API_SECRET"),
+        "coinbase": ("COINBASE_API_KEY", "COINBASE_API_SECRET"),
     }
 
     if exchange_name not in key_map:

@@ -184,6 +184,7 @@ _start_bot() {
     nohup bash -c '
         [[ -f "'"$VENV_PATH"'/bin/activate" ]] && source "'"$VENV_PATH"'/bin/activate"
         export PYTHONPATH="'"$BASE_DIR"':${PYTHONPATH:-}"
+        [[ -f "'"$BASE_DIR"'/.env" ]] && { set -a; source "'"$BASE_DIR"'/.env"; set +a; }
 
         BACKOFF=(10 30 60 300)
         ATTEMPT=0
