@@ -7,7 +7,20 @@ TIER="${3:?ERROR: tier is required for live trading}"
 PAIRLIST="${4:-spot-btc-eth}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-source /opt/finops/venv/bin/activate
+
+# Activate venv if available, otherwise rely on global install
+if [ -f /opt/finops/venv/bin/activate ]; then
+    source /opt/finops/venv/bin/activate
+elif [ -f "$BASE_DIR/.venv/bin/activate" ]; then
+    source "$BASE_DIR/.venv/bin/activate"
+fi
+
+# Verify freqtrade is available
+if ! command -v freqtrade &> /dev/null; then
+    echo "ERROR: freqtrade not found. Please ensure it's installed." >&2
+    exit 1
+fi
+
 export PYTHONPATH="$BASE_DIR:${PYTHONPATH:-}"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
 EXCHANGE_CFG="$BASE_DIR/config/exchange/${EXCHANGE}-live.json"
@@ -49,9 +62,22 @@ if [ "$CONFIRM" != "LIVE" ]; then
     exit 0
 fi
 
+# Determine API key variable names based on exchange
+API_KEY_VAR="${EXCHANGE^^}_API_KEY"
+API_SECRET_VAR="${EXCHANGE^^}_API_SECRET"
+
+# Handle special case for binance-us -> BINANCEUS
+if [[ "$EXCHANGE" == "binance-us" ]]; then
+    API_KEY_VAR="BINANCEUS_API_KEY"
+    API_SECRET_VAR="BINANCEUS_API_SECRET"
+fi
+
 # Validate API keys were set
-if [ -z "${BINANCEUS_API_KEY:-}" ] || [ -z "${BINANCEUS_API_SECRET:-}" ]; then
-    echo "ERROR: BINANCEUS_API_KEY or BINANCEUS_API_SECRET not set in .env" >&2
+API_KEY="${!API_KEY_VAR:-}"
+API_SECRET="${!API_SECRET_VAR:-}"
+
+if [ -z "$API_KEY" ] || [ -z "$API_SECRET" ]; then
+    echo "ERROR: ${API_KEY_VAR} or ${API_SECRET_VAR} not set in .env" >&2
     echo "Run: secrets inject money-printer" >&2
     exit 1
 fi
@@ -63,8 +89,8 @@ cat > "$LIVE_OVERLAY" <<EOF
     "dry_run": false,
     "initial_state": "running",
     "exchange": {
-        "key": "${BINANCEUS_API_KEY}",
-        "secret": "${BINANCEUS_API_SECRET}"
+        "key": "${API_KEY}",
+        "secret": "${API_SECRET}"
     }
 }
 EOF

@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import sqlite3
 import statistics
 import sys
+import argparse
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -388,8 +390,26 @@ def render_table(results: dict[str, Any]) -> str:
 
 
 def main() -> int:
-    json_mode = "--json" in sys.argv[1:]
-    db_path = find_db_path()
+    parser = argparse.ArgumentParser(
+        description="Evaluate if the trading bot is ready to graduate from paper to live trading."
+    )
+    parser.add_argument("--json", action="store_true", help="Output machine-readable JSON")
+    parser.add_argument("--db-path", type=Path, help="Path to specific SQLite database")
+    args = parser.parse_args()
+    
+    json_mode = args.json
+    
+    if args.db_path:
+        db_path = args.db_path
+        if not db_path.exists():
+            message = f"Database not found: {db_path}"
+            if json_mode:
+                print(json.dumps({"error": message, "verdict": "NOT READY"}, indent=2))
+            else:
+                print(message)
+            return 1
+    else:
+        db_path = find_db_path()
 
     if db_path is None:
         message = "No trading data found — run paper bot first"

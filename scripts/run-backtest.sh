@@ -14,7 +14,23 @@ MONTHS="${4:-6}"
 PAIRLIST="${5:-spot-top10}"
 
 BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-source /opt/finops/venv/bin/activate
+
+# Activate venv if available (container usage), otherwise rely on global install
+VENV_ACTIVATED=false
+if [ -f /opt/finops/venv/bin/activate ]; then
+    source /opt/finops/venv/bin/activate
+    VENV_ACTIVATED=true
+elif [ -f "$BASE_DIR/.venv/bin/activate" ]; then
+    source "$BASE_DIR/.venv/bin/activate"
+    VENV_ACTIVATED=true
+fi
+
+# Verify freqtrade is available
+if ! command -v freqtrade &> /dev/null; then
+    echo "ERROR: freqtrade not found. Please ensure it's installed or activate the correct venv." >&2
+    exit 1
+fi
+
 export PYTHONPATH="$BASE_DIR:${PYTHONPATH:-}"
 STRATEGY_PATH="$BASE_DIR/strategies/crypto"
 EXCHANGE_CFG="$BASE_DIR/config/exchange/${EXCHANGE}.json"
