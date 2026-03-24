@@ -14,8 +14,22 @@ Usage:
 """
 
 from ml_pipeline.features import FeatureEngineer, FeatureConfig
+from ml_pipeline.training import (
+    DataCollector,
+    ModelMetadata,
+    ModelRegistry,
+    PricePredictionTrainer,
+    TrainingConfig,
+    TrainingSummary,
+)
 
 __all__ = [
     "FeatureEngineer",
     "FeatureConfig",
+    "TrainingConfig",
+    "TrainingSummary",
+    "ModelMetadata",
+    "DataCollector",
+    "ModelRegistry",
+    "PricePredictionTrainer",
 ]
