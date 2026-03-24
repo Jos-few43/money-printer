@@ -8,24 +8,24 @@
       "rsi_oversold": 40
     },
     "sell": {
-      "exit_rsi": 58
+      "exit_rsi": 54
     },
     "roi": {
-      "0": 0.197,
-      "34": 0.048,
-      "147": 0.03,
-      "300": 0
+      "0": 0.1,
+      "110": 0.069,
+      "157": 0.033,
+      "285": 0
     },
     "stoploss": {
-      "stoploss": -0.061
+      "stoploss": -0.073
     },
     "trailing": {
       "trailing_stop": true,
-      "trailing_stop_positive": 0.196,
-      "trailing_stop_positive_offset": 0.27,
+      "trailing_stop_positive": 0.338,
+      "trailing_stop_positive_offset": 0.424,
       "trailing_only_offset_is_reached": true
     }
   },
   "ft_stratparam_v": 1,
-  "export_time": "2026-03-23 03:10:05.401093+00:00"
+  "export_time": "2026-03-24 10:19:35.373484+00:00"
 }

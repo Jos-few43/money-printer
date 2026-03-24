@@ -38,14 +38,17 @@ declare -A BOTS=(
     [sentiment-binanceus]="SentimentMeanReversionStrategy:binance-us:paper:binance-us-paper:sentiment-paper:spot-btc-eth:no"
     [hedge-binanceus]="CrossAssetHedgeStrategy:binance-us:paper:binance-us-paper:hedge-paper:spot-btc-eth:no"
     [rsibb-binanceus]="RSIBBStrategy:binance-us:paper:binance-us-paper:rsibb-paper:spot-top10:no"
+    [bb-binanceus]="BollingerBounceStrategy:binance-us:paper:binance-us-paper:bb-paper:spot-top10:no"
+    [mtf-binanceus]="MTFStrategy:binance-us:paper:binance-us-paper:mtf-paper:spot-top10:no"
 )
 
 # Ordered list for consistent display
 BOT_ORDER=(
     bb-kraken-live
+    bb-binanceus
     supertrend-kraken macd-kraken donchian-kraken regime-kraken
     ttm-binanceus arb-binanceus onchain-binanceus sentiment-binanceus hedge-binanceus
-    rsibb-binanceus
+    rsibb-binanceus mtf-binanceus
 )
 
 # ---------------------------------------------------------------------------
