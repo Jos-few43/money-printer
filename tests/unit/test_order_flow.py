@@ -264,8 +264,8 @@ class TestFootprintBar:
     def test_footprint_imbalance(self):
         analyzer = OrderFlowAnalyzer()
         ohlcv = {"open": 50000.0, "high": 50010.0, "low": 49990.0, "close": 50005.0}
-        bid_volumes = {50000.0: 30.0}
-        ask_volumes = {50005.0: 10.0}
+        bid_volumes = {50000.0: 10.0}
+        ask_volumes = {50005.0: 30.0}
         footprint = analyzer.create_footprint_bar(ohlcv, bid_volumes, ask_volumes)
         assert footprint.imbalance > 0.5
 

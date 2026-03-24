@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import socket
 import time
 from dataclasses import dataclass, asdict
 
@@ -85,11 +86,25 @@ def get_exchange_client(exchange_name: str) -> ccxt.Exchange:
                          f"(missing {key_env}/{secret_env} in .env)")
 
     exchange_class = getattr(ccxt, exchange_name)
-    return exchange_class({
+    config = {
         "apiKey": api_key,
         "secret": api_secret,
         "enableRateLimit": True,
-    })
+    }
+    # BinanceUS rejects IPv6 — force IPv4
+    if exchange_name == "binanceus":
+        config["options"] = {"recvWindow": 60000}
+        _force_ipv4()
+    return exchange_class(config)
+
+
+def _force_ipv4():
+    """Monkey-patch urllib3 to prefer IPv4 (BinanceUS rejects IPv6)."""
+    try:
+        import urllib3.util.connection
+        urllib3.util.connection.allowed_gai_family = lambda: socket.AF_INET
+    except Exception:
+        pass
 
 
 def fetch_exchange_balance(exchange_name: str) -> dict:

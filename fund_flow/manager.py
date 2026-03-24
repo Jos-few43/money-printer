@@ -19,7 +19,7 @@ from .transfers import (
 
 logger = logging.getLogger(__name__)
 
-EXCHANGES = ["kraken", "coinbase"]
+EXCHANGES = ["binanceus", "kraken"]
 
 
 class FundFlowManager:

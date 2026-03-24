@@ -256,7 +256,7 @@ class TestGetSignal:
         with patch.object(
             OnChainSignalProvider, "__init__", lambda self, **kwargs: None
         ):
-            provider = OnChainSignalProvider.__new(OnChainSignalProvider)
+            provider = OnChainSignalProvider.__new__(OnChainSignalProvider)
             provider.whale_tracker = mock_whale_tracker
             provider.flow_tracker = mock_flow_tracker
             provider.funding_fetcher = failing_funding
@@ -324,7 +324,7 @@ class TestShouldEnter:
         with patch.object(
             OnChainSignalProvider, "__init__", lambda self, **kwargs: None
         ):
-            provider = OnChainSignalProvider.__new(OnChainSignalProvider)
+            provider = OnChainSignalProvider.__new__(OnChainSignalProvider)
             provider.whale_tracker = mock_whale_tracker
             provider.flow_tracker = mock_flow_tracker
             provider.funding_fetcher = mock_funding_fetcher
@@ -353,7 +353,7 @@ class TestShouldExit:
         with patch.object(
             OnChainSignalProvider, "__init__", lambda self, **kwargs: None
         ):
-            provider = OnChainSignalProvider.__new(OnChainSignalProvider)
+            provider = OnChainSignalProvider.__new__(OnChainSignalProvider)
             provider.whale_tracker = mock_whale_tracker
             provider.flow_tracker = mock_flow_tracker
             provider.funding_fetcher = mock_funding_fetcher
@@ -378,7 +378,7 @@ class TestShouldExit:
         with patch.object(
             OnChainSignalProvider, "__init__", lambda self, **kwargs: None
         ):
-            provider = OnChainSignalProvider.__new(OnChainSignalProvider)
+            provider = OnChainSignalProvider.__new__(OnChainSignalProvider)
             provider.whale_tracker = mock_whale_tracker
             provider.flow_tracker = mock_flow_tracker
             provider.funding_fetcher = mock_funding_fetcher
@@ -403,7 +403,7 @@ class TestShouldExit:
         with patch.object(
             OnChainSignalProvider, "__init__", lambda self, **kwargs: None
         ):
-            provider = OnChainSignalProvider.__new(OnChainSignalProvider)
+            provider = OnChainSignalProvider.__new__(OnChainSignalProvider)
             provider.whale_tracker = mock_whale_tracker
             provider.flow_tracker = mock_flow_tracker
             provider.funding_fetcher = mock_funding_fetcher
