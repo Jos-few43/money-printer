@@ -1,0 +1,18 @@
+{
+    "exchange": "kraken",
+    "dip_rsi_threshold": 30,
+    "dip_bb_percent_threshold": 0.1,
+    "rebound_rsi_threshold": 70,
+    "rebound_bb_percent_threshold": 0.8,
+    "min_trade_usdt": 10.0,
+    "max_trade_usdt": 100.0,
+    "stake_after_buy": true,
+    "take_profit_enabled": true,
+    "profit_target_pct": 15.0,
+    "rebalance_to_high_yield": true,
+    "high_yield_min_apr": 8.0,
+    "max_position_size_pct": 20.0,
+    "cooldown_hours": 4,
+    "excluded_assets": [],
+    "require_onchain_confirmation": false
+}
