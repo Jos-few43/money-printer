@@ -2,6 +2,7 @@
 
 # Auto-rebalancing wrapper script
 # Buys dips, takes profits on rebounds, and stakes flex
+# Use --live flag for live trading (default: dry-run mode)
 
 set -euo pipefail
 

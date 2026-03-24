@@ -13,6 +13,9 @@
     "high_yield_min_apr": 8.0,
     "max_position_size_pct": 20.0,
     "cooldown_hours": 4,
+    "maker_fee": 0.0016,
+    "taker_fee": 0.0026,
+    "fee_currency": "USDT",
     "excluded_assets": [],
     "require_onchain_confirmation": false
 }
