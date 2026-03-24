@@ -11,11 +11,19 @@ class CoinbaseDataFetcher:
         "BTC/USDT": "BTC-USD",
         "ETH/USDT": "ETH-USD",
         "SOL/USDT": "SOL-USD",
+        "XRP/USDT": "XRP-USD",
+        "ADA/USDT": "ADA-USD",
+        "DOGE/USDT": "DOGE-USD",
+        "LINK/USDT": "LINK-USD",
+        "AVAX/USDT": "AVAX-USD",
+        "DOT/USDT": "DOT-USD",
+        "ATOM/USDT": "ATOM-USD",
+        "SHIB/USDT": "SHIB-USD",
+        "APE/USDT": "APE-USD",
         "ETH/BTC": "ETH-BTC",
         "SOL/BTC": "SOL-BTC",
         "LINK/ETH": "LINK-ETH",
         "LINK/BTC": "LINK-BTC",
-        "LINK/USDT": "LINK-USD",
     }
 
     def __init__(self, config: Optional[CoinbaseConfig] = None):

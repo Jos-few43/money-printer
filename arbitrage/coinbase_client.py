@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 class CoinbaseConfig:
     api_key: str = ""
     api_secret: str = ""
-    sandbox: bool = True
+    sandbox: bool = False
 
 
 class CoinbaseClient:
