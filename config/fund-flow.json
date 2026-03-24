@@ -1,0 +1,32 @@
+{
+    "enabled": false,
+    "mode": "suggest",
+    "capital_allocation": {
+        "reinvest_pct": 70,
+        "xmr_reserve_pct": 20,
+        "withdraw_pct": 10
+    },
+    "thresholds": {
+        "min_profit_to_withdraw": 50,
+        "max_exchange_balance_usdt": 5000,
+        "min_exchange_balance_usdt": 500,
+        "rebalance_trigger_pct": 20
+    },
+    "withdrawal_destinations": {
+        "SOL": { "address": "AkLF6VYTs9p4b3oC931sMkL48beuk9uBGRNPJ58JbF3h", "network": "SOL" },
+        "ATOM": { "address": "cosmos1zx3gj74glu7lu87d6j49xnlkwe30kg8q7pvxkl", "network": "ATOM" },
+        "ADA": { "address": "addr1q8vss0qxxanaah3ptx9fe55t4mx5ggtzgakmt6ra08h9wqdw3pax54p3y9gvt548r0qa6pfshr447uzralewnlhprtjsg39790", "network": "ADA" },
+        "TRX": { "address": "TJ69r7jJpxAzaQ3RvjLeNmzf3ot1BnAWQP", "network": "TRX" },
+        "XMR": { "address": "", "network": "XMR", "note": "Set self-custody wallet address" }
+    },
+    "exchange_deposit_addresses": {
+        "binanceus": {},
+        "kraken": {}
+    },
+    "safety": {
+        "max_single_withdrawal_usdt": 500,
+        "require_confirmation": true,
+        "whitelist_only": true,
+        "cooldown_hours": 24
+    }
+}
