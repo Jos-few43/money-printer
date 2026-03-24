@@ -36,6 +36,16 @@ from freqtrade.strategy import (
 import talib.abstract as ta
 from technical import qtpylib
 
+# GPU module imported but disabled for reliability
+try:
+    from automation.gpu_data_loader import GPUIndicatorEngine, CUPY_AVAILABLE
+
+    GPU_ENGINE = GPUIndicatorEngine() if CUPY_AVAILABLE else None
+except ImportError:
+    GPU_ENGINE = None
+
+USE_GPU = True  # Enabled - GPU acceleration
+
 
 class BrrStrategy(IStrategy):
     """
@@ -118,6 +128,14 @@ class BrrStrategy(IStrategy):
         :param metadata: Additional information, like the currently traded pair
         :return: a Dataframe with all mandatory indicators for the strategies
         """
+        # Try GPU first, fall back to CPU (talib)
+        if GPU_ENGINE is not None and GPU_ENGINE.is_available():
+            try:
+                dataframe = GPU_ENGINE.process_dataframe(dataframe, ["rsi"])
+                return dataframe
+            except Exception:
+                pass
+
         # Momentum Indicators
         # ------------------------------------
 

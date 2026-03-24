@@ -38,6 +38,16 @@ from technical import qtpylib
 
 from strategies.mixins.telegram_alerts import TelegramAlertsMixin
 
+# GPU module imported but disabled for reliability
+try:
+    from automation.gpu_data_loader import GPUIndicatorEngine, CUPY_AVAILABLE
+
+    GPU_ENGINE = GPUIndicatorEngine() if CUPY_AVAILABLE else None
+except ImportError:
+    GPU_ENGINE = None
+
+USE_GPU = True  # Enabled - GPU acceleration
+
 
 class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
     """
@@ -148,6 +158,18 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
         :param metadata: Additional information, like the currently traded pair.
         :return: DataFrame with indicators added.
         """
+        # Try GPU first, fall back to CPU (talib)
+        if GPU_ENGINE is not None and GPU_ENGINE.is_available():
+            try:
+                indicators_needed = ["rsi", "macd", "adx"]
+                dataframe = GPU_ENGINE.process_dataframe(dataframe, indicators_needed)
+                # Plus DI / Minus DI not in GPU engine yet - compute separately
+                dataframe["plus_di"] = ta.PLUS_DI(dataframe, timeperiod=14)
+                dataframe["minus_di"] = ta.MINUS_DI(dataframe, timeperiod=14)
+                return dataframe
+            except Exception:
+                pass
+
         # RSI — measures momentum; oversold < 40, overbought > 60
         dataframe["rsi"] = ta.RSI(dataframe, timeperiod=14)
 

@@ -11,23 +11,23 @@
       "max_open_trades": 3
     },
     "buy": {
-      "buy_adx_threshold": 34,
-      "buy_fast_ema": 10,
-      "buy_slow_ema": 15
+      "buy_adx_threshold": 22,
+      "buy_fast_ema": 11,
+      "buy_slow_ema": 48
     },
     "sell": {
-      "sell_adx_threshold": 26
+      "sell_adx_threshold": 21
     },
     "roi": {
-      "0": 0.379,
-      "331": 0.17,
-      "855": 0.037,
-      "1972": 0
+      "0": 0.426,
+      "306": 0.223,
+      "977": 0.078,
+      "1445": 0
     },
     "stoploss": {
-      "stoploss": -0.14
+      "stoploss": -0.248
     }
   },
   "ft_stratparam_v": 1,
-  "export_time": "2026-03-22 02:32:47.050370+00:00"
+  "export_time": "2026-03-23 06:19:28.773126+00:00"
 }

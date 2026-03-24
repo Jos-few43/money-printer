@@ -2,6 +2,7 @@
 # flake8: noqa: F401
 # isort: skip_file
 # --- Do not remove these imports ---
+import logging
 import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta, timezone
@@ -37,6 +38,17 @@ import talib.abstract as ta
 from technical import qtpylib
 
 from strategies.mixins.telegram_alerts import TelegramAlertsMixin
+
+# GPU-accelerated indicators - imported but disabled for reliability
+# To enable: set USE_GPU = True and ensure GPU module works with live data
+try:
+    from automation.gpu_data_loader import GPUIndicatorEngine, CUPY_AVAILABLE
+
+    GPU_ENGINE = GPUIndicatorEngine() if CUPY_AVAILABLE else None
+except ImportError:
+    GPU_ENGINE = None
+
+USE_GPU = True  # Enabled - GPU acceleration
 
 
 class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
@@ -157,7 +169,20 @@ class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
         :param metadata: Additional information, like the currently traded pair
         :return: a Dataframe with all mandatory indicators for the strategies
         """
-        # EMA for all periods 5-50 — hyperopt selects fast/slow from this range
+        # Try GPU first if enabled
+        if USE_GPU and GPU_ENGINE is not None and GPU_ENGINE.is_available():
+            try:
+                # Use GPU for batch processing of key indicators
+                gpu_indicators = [f"ema_{p}" for p in range(5, 51)] + ["adx"]
+                dataframe = GPU_ENGINE.process_dataframe(dataframe, gpu_indicators)
+                print(
+                    f"[GPU] Computed {len(gpu_indicators)} indicators on GPU for {len(dataframe)} rows"
+                )
+                return dataframe
+            except Exception as e:
+                print(f"[GPU] Failed: {e}, falling back to CPU")
+
+        # CPU fallback - EMA for all periods 5-50 — hyperopt selects fast/slow from this range
         for period in range(5, 51):
             dataframe[f"ema_{period}"] = ta.EMA(dataframe, timeperiod=period)
 
