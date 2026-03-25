@@ -16,6 +16,7 @@ from .transfers import (
     TransferProposal, fetch_exchange_balance, get_deposit_address,
     execute_withdrawal, check_withdrawal_capability,
 )
+from .xmr_wallet import XMRWalletClient, XMRWalletError
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +114,29 @@ class FundFlowManager:
                     "asset": asset, "address": address[:12] + "...",
                     "error": str(e), "usdt_value": 0,
                 }
+
+        # XMR agentic wallet (via wallet RPC)
+        try:
+            xmr = XMRWalletClient()
+            if xmr.is_available():
+                bal = xmr.get_balance()
+                xmr_amount = bal["balance_xmr"]
+                usdt_value = self._estimate_asset_value("XMR", xmr_amount)
+                wallets["xmr"] = {
+                    "asset": "XMR",
+                    "address": xmr.get_address()[:12] + "...",
+                    "staked": 0,
+                    "rewards": 0,
+                    "apy_pct": 0,
+                    "balance": round(xmr_amount, 12),
+                    "unlocked": round(bal["unlocked_xmr"], 12),
+                    "usdt_value": round(usdt_value, 2),
+                    "positions": 0,
+                }
+            else:
+                logger.debug("XMR wallet RPC not available — skipping")
+        except Exception as e:
+            logger.warning("Failed to fetch XMR wallet: %s", e)
 
         return wallets
 
@@ -308,12 +332,18 @@ class FundFlowManager:
                 print(f"  Trust/{chain:<9s}  ERROR: {data['error'][:40]}")
                 continue
             asset = data.get("asset", "?")
-            staked = data.get("staked", 0)
-            rewards = data.get("rewards", 0)
-            apy = data.get("apy_pct", 0)
             usdt_val = data.get("usdt_value", 0)
-            print(f"  Trust/{chain:<9s}  ${usdt_val:>10,.2f}   "
-                  f"({asset}: {staked:.2f} staked, {rewards:.4f} rewards, {apy:.1f}% APY)")
+            if chain == "xmr":
+                bal = data.get("balance", 0)
+                unlocked = data.get("unlocked", 0)
+                print(f"  XMR/agentic     ${usdt_val:>10,.2f}   "
+                      f"(XMR: {bal:.6f} bal, {unlocked:.6f} unlocked)")
+            else:
+                staked = data.get("staked", 0)
+                rewards = data.get("rewards", 0)
+                apy = data.get("apy_pct", 0)
+                print(f"  Trust/{chain:<9s}  ${usdt_val:>10,.2f}   "
+                      f"({asset}: {staked:.2f} staked, {rewards:.4f} rewards, {apy:.1f}% APY)")
         print()
 
         total = balances.get("total_usdt", 0)

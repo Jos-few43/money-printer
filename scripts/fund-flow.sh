@@ -14,11 +14,12 @@ set -euo pipefail
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PYTHONPATH="$BASE_DIR:${PYTHONPATH:-}"
 
-# Source .env for API keys
+# Source .env for API keys (line-by-line to handle values with spaces)
 if [[ -f "$BASE_DIR/.env" ]]; then
-    set -a
-    source "$BASE_DIR/.env"
-    set +a
+    while IFS='=' read -r key value; do
+        [[ "$key" =~ ^#.*$ || -z "$key" ]] && continue
+        export "$key"="$value"
+    done < "$BASE_DIR/.env"
 fi
 
 # Try to activate venv
