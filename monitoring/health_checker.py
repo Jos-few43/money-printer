@@ -4,13 +4,14 @@ import argparse
 import json
 import logging
 import os
+import re
 import sqlite3
 import subprocess
 import sys
 import threading
 import time
 from dataclasses import dataclass, asdict
-from datetime import datetime, UTC
+from datetime import datetime, timedelta, UTC
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Optional
@@ -25,61 +26,49 @@ if str(PROJECT_ROOT) not in sys.path:
 from notifications.telegram_alerts import TelegramAlerter
 
 
-BOT_CONFIGS: list[dict[str, str]] = [
-    {
-        "name": "BollingerBounce-Kraken-Live",
-        "strategy": "BollingerBounceStrategy",
-        "exchange": "kraken",
-        "mode": "live",
-        "tier": "starter",
-        "pairlist": "spot-btc-eth",
-    },
-    {
-        "name": "BollingerBounce-BinanceUS-Paper",
-        "strategy": "BollingerBounceStrategy",
-        "exchange": "binance-us",
-        "mode": "paper",
-        "tier": "starter",
-        "pairlist": "spot-btc-eth",
-    },
-    {
-        "name": "EMATrend-BinanceUS-Paper",
-        "strategy": "EMATrendStrategy",
-        "exchange": "binance-us",
-        "mode": "paper",
-        "tier": "starter",
-        "pairlist": "spot-btc-eth",
-    },
-    {
-        "name": "MACDCross-BinanceUS-Paper",
-        "strategy": "MACDCrossStrategy",
-        "exchange": "binance-us",
-        "mode": "paper",
-        "tier": "starter",
-        "pairlist": "spot-btc-eth",
-    },
-    {
-        "name": "RSIMACD-BinanceUS-Paper",
-        "strategy": "RSIMACDStrategy",
-        "exchange": "binance-us",
-        "mode": "paper",
-        "tier": "starter",
-        "pairlist": "spot-btc-eth",
-    },
-    {
-        "name": "Brr-BinanceUS-Paper",
-        "strategy": "BrrStrategy",
-        "exchange": "binance-us",
-        "mode": "paper",
-        "tier": "starter",
-        "pairlist": "spot-btc-eth",
-    },
-]
+# ---------------------------------------------------------------------------
+# Dynamic bot registry — reads from trading-ctl.sh's BOTS associative array
+# so we never go out of sync.
+# ---------------------------------------------------------------------------
+
+def _parse_trading_ctl_registry() -> list[dict[str, str]]:
+    """Parse bot registry from trading-ctl.sh BOTS array.
+
+    Format: [key]="strategy:exchange:mode:exchange_cfg:tier_cfg:pairlist_cfg:needs_keys"
+    """
+    ctl_path = PROJECT_ROOT / "scripts" / "trading-ctl.sh"
+    if not ctl_path.exists():
+        return []
+
+    text = ctl_path.read_text()
+    bots = []
+
+    # Match lines like:  [bb-kraken-live]="BollingerBounceStrategy:kraken:live:..."
+    pattern = re.compile(
+        r'\[([^\]]+)\]="([^"]+)"'
+    )
+    for match in pattern.finditer(text):
+        key = match.group(1)
+        fields = match.group(2).split(":")
+        if len(fields) < 7:
+            continue
+        bots.append({
+            "key": key,
+            "strategy": fields[0],
+            "exchange": fields[1],
+            "mode": fields[2],
+            "exchange_cfg": fields[3],
+            "tier_cfg": fields[4],
+            "pairlist_cfg": fields[5],
+            "needs_keys": fields[6],
+        })
+
+    return bots
+
 
 EXCHANGE_ENDPOINTS: dict[str, str] = {
     "kraken": "https://api.kraken.com/0/public/SystemStatus",
     "binance-us": "https://api.binance.us/api/v3/ping",
-    "coinbase": "https://api.exchange.coinbase.com/time",
 }
 
 
@@ -103,9 +92,12 @@ class HealthChecker:
         restart_cooldown_seconds: int = 180,
         endpoint_host: str = "127.0.0.1",
         endpoint_port: int = 8765,
+        daily_digest_hour: int = 20,
+        stale_hours: int = 6,
     ):
         self.base_dir = base_dir or PROJECT_ROOT
         self.user_data_dir = self.base_dir / "user_data"
+        self.logs_dir = self.base_dir / "logs"
         self.scripts_dir = self.base_dir / "scripts"
         self.health_db_path = self.user_data_dir / "health_checks.sqlite"
         self.health_status_path = self.user_data_dir / "health_status.json"
@@ -115,6 +107,8 @@ class HealthChecker:
         self.restart_cooldown_seconds = restart_cooldown_seconds
         self.endpoint_host = endpoint_host
         self.endpoint_port = endpoint_port
+        self.daily_digest_hour = daily_digest_hour
+        self.stale_hours = stale_hours
 
         self.cpu_threshold_percent = float(
             os.environ.get("HEALTHCHECK_CPU_THRESHOLD", "95")
@@ -133,17 +127,25 @@ class HealthChecker:
         self._latest_result: Optional[HealthCheckResult] = None
         self._last_alert_state: Optional[bool] = None
         self._last_restart_at: dict[str, float] = {}
+        self._last_digest_date: Optional[str] = None
         self._http_server: Optional[ThreadingHTTPServer] = None
+
+        # Load bot registry from trading-ctl.sh
+        self._bot_registry = _parse_trading_ctl_registry()
+        self.logger.info("Loaded %d bots from trading-ctl registry", len(self._bot_registry))
 
         self._load_env_file()
         self.alerter = self._build_telegram_alerter()
         self._ensure_health_db_schema()
 
+    # ------------------------------------------------------------------
+    # Setup helpers
+    # ------------------------------------------------------------------
+
     def _load_env_file(self) -> None:
         env_path = self.base_dir / ".env"
         if not env_path.exists():
             return
-
         for raw_line in env_path.read_text().splitlines():
             line = raw_line.strip()
             if not line or line.startswith("#") or "=" not in line:
@@ -191,80 +193,107 @@ class HealthChecker:
         finally:
             conn.close()
 
-    def _find_bot_processes(self) -> dict[str, Optional[int]]:
-        bot_pids: dict[str, Optional[int]] = {bot["name"]: None for bot in BOT_CONFIGS}
+    # ------------------------------------------------------------------
+    # Bot detection — PID file based (matches trading-ctl.sh)
+    # ------------------------------------------------------------------
 
-        for process in psutil.process_iter(["pid", "cmdline"]):
-            try:
-                cmdline_parts = process.info.get("cmdline") or []
-                if not cmdline_parts:
-                    continue
-                cmdline = " ".join(cmdline_parts)
-                if "freqtrade" not in cmdline:
-                    continue
+    def _pid_file_for(self, bot: dict[str, str]) -> Path:
+        """PID file path matching trading-ctl.sh convention."""
+        return self.user_data_dir / f".bot-{bot['key']}.pid"
 
-                for bot in BOT_CONFIGS:
-                    if bot["strategy"] in cmdline and bot["exchange"] in cmdline:
-                        bot_pids[bot["name"]] = int(process.info["pid"])
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                continue
-
-        return bot_pids
+    def _is_bot_running(self, bot: dict[str, str]) -> tuple[bool, Optional[int]]:
+        """Check if bot is running via its PID file."""
+        pid_file = self._pid_file_for(bot)
+        if not pid_file.exists():
+            return False, None
+        try:
+            pid = int(pid_file.read_text().strip())
+            os.kill(pid, 0)  # check if process exists
+            return True, pid
+        except (ValueError, OSError):
+            return False, None
 
     def _restart_bot(self, bot: dict[str, str]) -> tuple[bool, str]:
-        bot_name = bot["name"]
+        """Restart a bot via trading-ctl.sh."""
+        key = bot["key"]
         now = time.time()
-        last_restart = self._last_restart_at.get(bot_name, 0.0)
+        last_restart = self._last_restart_at.get(key, 0.0)
         if now - last_restart < self.restart_cooldown_seconds:
             return False, "restart cooldown active"
 
-        if bot["mode"] != "paper":
-            return False, "auto-restart disabled for live bots"
+        if bot["mode"] == "live":
+            return False, "auto-restart disabled for live bots (requires manual confirmation)"
 
-        script_path = self.scripts_dir / "run-paper.sh"
-        if not script_path.exists():
-            return False, f"script not found: {script_path}"
-
-        command = [
-            "bash",
-            str(script_path),
-            "start",
-            bot["strategy"],
-            bot["exchange"],
-            bot["tier"],
-            bot["pairlist"],
-        ]
+        ctl_path = self.scripts_dir / "trading-ctl.sh"
+        if not ctl_path.exists():
+            return False, "trading-ctl.sh not found"
 
         try:
             completed = subprocess.run(
-                command,
+                ["bash", str(ctl_path), "start", key],
                 cwd=self.base_dir,
                 capture_output=True,
                 text=True,
                 timeout=30,
                 check=False,
             )
-            self._last_restart_at[bot_name] = now
+            self._last_restart_at[key] = now
             if completed.returncode == 0:
-                return True, completed.stdout.strip() or "restart command succeeded"
-            return (
-                False,
-                completed.stderr.strip()
-                or completed.stdout.strip()
-                or "restart failed",
-            )
+                return True, completed.stdout.strip() or "restart succeeded"
+            return False, completed.stderr.strip() or completed.stdout.strip() or "restart failed"
         except Exception as exc:
             return False, str(exc)
+
+    # ------------------------------------------------------------------
+    # Stale bot detection
+    # ------------------------------------------------------------------
+
+    def _check_stale_bots(self) -> list[str]:
+        """Detect running bots with no recent trade activity."""
+        warnings = []
+        cutoff = datetime.now(UTC) - timedelta(hours=self.stale_hours)
+        cutoff_str = cutoff.isoformat()
+
+        for bot in self._bot_registry:
+            running, _ = self._is_bot_running(bot)
+            if not running:
+                continue
+
+            db_path = self.user_data_dir / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
+            if not db_path.exists():
+                # Bot is running but no DB yet — might be freshly started
+                continue
+
+            try:
+                conn = sqlite3.connect(db_path)
+                row = conn.execute(
+                    "SELECT MAX(COALESCE(close_date, open_date)) FROM trades"
+                ).fetchone()
+                conn.close()
+
+                if row and row[0]:
+                    last_activity = row[0]
+                    if last_activity < cutoff_str:
+                        hours_ago = (datetime.now(UTC) - datetime.fromisoformat(last_activity.replace("Z", "+00:00"))).total_seconds() / 3600
+                        warnings.append(
+                            f"Stale bot: {bot['key']} — no trade activity for {hours_ago:.0f}h"
+                        )
+            except Exception:
+                continue
+
+        return warnings
+
+    # ------------------------------------------------------------------
+    # Health checks
+    # ------------------------------------------------------------------
 
     def _check_bot_health(self) -> tuple[dict[str, Any], list[str]]:
         failures: list[str] = []
         bot_details: list[dict[str, Any]] = []
         running_bots = 0
-        bot_pids = self._find_bot_processes()
 
-        for bot in BOT_CONFIGS:
-            pid = bot_pids.get(bot["name"])
-            is_running = pid is not None
+        for bot in self._bot_registry:
+            is_running, pid = self._is_bot_running(bot)
             restart_attempted = False
             restart_success = False
             restart_message = ""
@@ -277,31 +306,32 @@ class HealthChecker:
                 if restart_success:
                     running_bots += 1
                 else:
-                    failures.append(f"Bot down: {bot['name']} ({restart_message})")
+                    severity = "CRITICAL" if bot["mode"] == "live" else "Bot down"
+                    failures.append(f"{severity}: {bot['key']} ({restart_message})")
 
-            bot_details.append(
-                {
-                    "name": bot["name"],
-                    "strategy": bot["strategy"],
-                    "exchange": bot["exchange"],
-                    "mode": bot["mode"],
-                    "is_running": is_running,
-                    "pid": pid,
-                    "restart_attempted": restart_attempted,
-                    "restart_success": restart_success,
-                    "restart_message": restart_message,
-                }
-            )
+            bot_details.append({
+                "key": bot["key"],
+                "strategy": bot["strategy"],
+                "exchange": bot["exchange"],
+                "mode": bot["mode"],
+                "is_running": is_running or restart_success,
+                "pid": pid,
+                "restart_attempted": restart_attempted,
+                "restart_success": restart_success,
+                "restart_message": restart_message,
+            })
+
+        # Check for stale bots
+        stale_warnings = self._check_stale_bots()
+        failures.extend(stale_warnings)
 
         return {
             "running_bots": running_bots,
-            "total_bots": len(BOT_CONFIGS),
+            "total_bots": len(self._bot_registry),
             "bots": bot_details,
         }, failures
 
-    def _check_exchange_connectivity(
-        self,
-    ) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    def _check_exchange_connectivity(self) -> tuple[dict[str, dict[str, Any]], list[str]]:
         failures: list[str] = []
         statuses: dict[str, dict[str, Any]] = {}
 
@@ -335,8 +365,6 @@ class HealthChecker:
         db_results: list[dict[str, Any]] = []
 
         db_paths = sorted(self.user_data_dir.glob("*.sqlite"))
-        if self.health_db_path not in db_paths:
-            db_paths.append(self.health_db_path)
 
         connected_count = 0
         for db_path in db_paths:
@@ -399,6 +427,137 @@ class HealthChecker:
             },
         }, failures
 
+    # ------------------------------------------------------------------
+    # Daily P&L digest
+    # ------------------------------------------------------------------
+
+    def _maybe_send_daily_digest(self) -> None:
+        """Send daily P&L digest at the configured hour (once per day)."""
+        now = datetime.now(UTC)
+        today_str = now.strftime("%Y-%m-%d")
+
+        if self._last_digest_date == today_str:
+            return
+        if now.hour != self.daily_digest_hour:
+            return
+
+        self._last_digest_date = today_str
+        self._send_daily_digest()
+
+    def _send_daily_digest(self) -> None:
+        """Aggregate P&L from all bot DBs and send Telegram summary."""
+        if self.alerter is None:
+            return
+
+        total_trades = 0
+        total_winning = 0
+        total_pnl = 0.0
+        open_positions = 0
+        bot_summaries: list[str] = []
+
+        live_pnl = 0.0
+        paper_pnl = 0.0
+
+        for bot in self._bot_registry:
+            db_path = self.user_data_dir / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
+            if not db_path.exists():
+                continue
+
+            try:
+                conn = sqlite3.connect(db_path)
+                conn.row_factory = sqlite3.Row
+
+                # Today's closed trades
+                today_start = datetime.now(UTC).strftime("%Y-%m-%d 00:00:00")
+                row = conn.execute(
+                    "SELECT COUNT(*) as cnt, "
+                    "COALESCE(SUM(close_profit_abs), 0) as pnl, "
+                    "SUM(CASE WHEN close_profit > 0 THEN 1 ELSE 0 END) as wins "
+                    "FROM trades WHERE close_date IS NOT NULL AND close_date >= ?",
+                    (today_start,),
+                ).fetchone()
+
+                # All-time stats
+                all_row = conn.execute(
+                    "SELECT COUNT(*) as cnt, "
+                    "COALESCE(SUM(close_profit_abs), 0) as pnl "
+                    "FROM trades WHERE close_date IS NOT NULL"
+                ).fetchone()
+
+                # Open trades
+                open_row = conn.execute(
+                    "SELECT COUNT(*) as cnt FROM trades WHERE close_date IS NULL"
+                ).fetchone()
+
+                conn.close()
+
+                day_trades = row["cnt"]
+                day_pnl = row["pnl"]
+                day_wins = row["wins"] or 0
+                bot_open = open_row["cnt"]
+                all_pnl = all_row["pnl"]
+
+                total_trades += day_trades
+                total_winning += day_wins
+                total_pnl += day_pnl
+                open_positions += bot_open
+
+                if bot["mode"] == "live":
+                    live_pnl += day_pnl
+                else:
+                    paper_pnl += day_pnl
+
+                mode_tag = "LIVE" if bot["mode"] == "live" else "paper"
+                running, _ = self._is_bot_running(bot)
+                status_icon = "●" if running else "○"
+
+                if day_trades > 0 or bot_open > 0:
+                    wr = f"{day_wins}/{day_trades}" if day_trades > 0 else "-"
+                    bot_summaries.append(
+                        f"  {status_icon} <b>{bot['key']}</b> [{mode_tag}]\n"
+                        f"    Today: {day_pnl:+.2f} ({wr} W/T) | All-time: {all_pnl:+.2f} | Open: {bot_open}"
+                    )
+            except Exception:
+                continue
+
+        # Build message
+        win_rate = (total_winning / total_trades * 100) if total_trades > 0 else 0
+        emoji = "📈" if total_pnl >= 0 else "📉"
+
+        lines = [
+            f"{emoji} <b>Daily Trading Digest</b>",
+            f"<i>{datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}</i>",
+            "",
+            f"<b>Today's P&L:</b> {total_pnl:+.2f} USDT",
+        ]
+
+        if live_pnl != 0:
+            lines.append(f"  Live: {live_pnl:+.2f} | Paper: {paper_pnl:+.2f}")
+
+        lines.extend([
+            f"<b>Trades:</b> {total_trades} ({total_winning} wins, {win_rate:.0f}% WR)",
+            f"<b>Open positions:</b> {open_positions}",
+            "",
+        ])
+
+        # Running bot count
+        running_count = sum(1 for b in self._bot_registry if self._is_bot_running(b)[0])
+        lines.append(f"<b>Bots:</b> {running_count}/{len(self._bot_registry)} running")
+        lines.append("")
+
+        if bot_summaries:
+            lines.append("<b>Per-bot breakdown:</b>")
+            lines.extend(bot_summaries)
+        else:
+            lines.append("<i>No trade activity today</i>")
+
+        self.alerter._send_message("\n".join(lines))
+        self.logger.info("Daily digest sent: %d trades, P&L %+.2f", total_trades, total_pnl)
+
+    # ------------------------------------------------------------------
+    # Storage & alerting
+    # ------------------------------------------------------------------
+
     def _store_health_status(self, result: HealthCheckResult) -> None:
         payload = asdict(result)
         conn = sqlite3.connect(self.health_db_path)
@@ -406,15 +565,8 @@ class HealthChecker:
             conn.execute(
                 """
                 INSERT INTO health_checks (
-                    timestamp,
-                    overall_healthy,
-                    cpu_percent,
-                    memory_percent,
-                    disk_percent,
-                    disk_free_gb,
-                    running_bots,
-                    total_bots,
-                    checks_json
+                    timestamp, overall_healthy, cpu_percent, memory_percent,
+                    disk_percent, disk_free_gb, running_bots, total_bots, checks_json
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
@@ -439,18 +591,32 @@ class HealthChecker:
         if self.alerter is None:
             return
 
-        if not result.overall_healthy:
-            failures_text = "\n".join(f"- {item}" for item in result.failures)
-            message = (
-                "Health check failed.\n\n"
-                f"Running bots: {result.bot_status['running_bots']}/{result.bot_status['total_bots']}\n"
-                f"CPU: {result.resources['cpu_percent']:.1f}%\n"
-                f"Memory: {result.resources['memory_percent']:.1f}%\n"
-                f"Disk: {result.resources['disk_percent']:.1f}%\n\n"
-                f"Failures:\n{failures_text}"
-            )
+        # Separate critical failures (live bot down) from warnings
+        critical = [f for f in result.failures if f.startswith("CRITICAL")]
+        warnings = [f for f in result.failures if not f.startswith("CRITICAL")]
 
-            if self._last_alert_state is not False:
+        # Always send critical alerts immediately
+        for failure in critical:
+            self.alerter._send_message(
+                f"🚨 <b>{failure}</b>\n\n"
+                f"<i>Live bot is down and requires manual restart.</i>\n"
+                f"<code>bash scripts/trading-ctl.sh start &lt;bot-key&gt;</code>"
+            )
+            self.logger.warning("CRITICAL alert sent: %s", failure)
+
+        # State-change alerts for overall health (avoid spamming)
+        if not result.overall_healthy:
+            non_stale = [f for f in result.failures if "Stale bot" not in f]
+            if non_stale and self._last_alert_state is not False:
+                failures_text = "\n".join(f"- {item}" for item in result.failures)
+                message = (
+                    "Health check failed.\n\n"
+                    f"Running bots: {result.bot_status['running_bots']}/{result.bot_status['total_bots']}\n"
+                    f"CPU: {result.resources['cpu_percent']:.1f}%\n"
+                    f"Memory: {result.resources['memory_percent']:.1f}%\n"
+                    f"Disk: {result.resources['disk_percent']:.1f}%\n\n"
+                    f"Failures:\n{failures_text}"
+                )
                 self.alerter.send_system_status(message=message, is_healthy=False)
         elif self._last_alert_state is False:
             self.alerter.send_system_status(
@@ -459,6 +625,10 @@ class HealthChecker:
             )
 
         self._last_alert_state = result.overall_healthy
+
+    # ------------------------------------------------------------------
+    # Main check loop
+    # ------------------------------------------------------------------
 
     def run_once(self) -> HealthCheckResult:
         bot_status, bot_failures = self._check_bot_health()
@@ -490,7 +660,10 @@ class HealthChecker:
 
         status = "healthy" if result.overall_healthy else "unhealthy"
         self.logger.info(
-            "Health check complete: %s (%d failure(s))", status, len(failures)
+            "Health check complete: %s (%d failure(s), %d/%d bots running)",
+            status, len(failures),
+            result.bot_status["running_bots"],
+            result.bot_status["total_bots"],
         )
         return result
 
@@ -538,11 +711,13 @@ class HealthChecker:
     def run_forever(self) -> None:
         self._start_http_endpoint()
         self.logger.info(
-            "Starting health checker loop (interval=%ss)", self.check_interval_seconds
+            "Starting health checker loop (interval=%ss, digest_hour=%d UTC, stale_threshold=%dh)",
+            self.check_interval_seconds, self.daily_digest_hour, self.stale_hours,
         )
         while True:
             try:
                 self.run_once()
+                self._maybe_send_daily_digest()
             except Exception as exc:
                 self.logger.exception("Health checker loop failed: %s", exc)
                 if self.alerter is not None:
@@ -562,12 +737,23 @@ def _configure_logging(verbose: bool) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Money-printer health checker and auto-restart service"
+        description="Money-printer health checker with crash alerting and daily digest"
     )
     parser.add_argument(
         "--interval", type=int, default=60, help="Health check interval in seconds"
     )
     parser.add_argument("--once", action="store_true", help="Run one check and exit")
+    parser.add_argument(
+        "--digest", action="store_true", help="Send daily digest now and exit"
+    )
+    parser.add_argument(
+        "--digest-hour", type=int, default=20,
+        help="Hour (UTC) to send daily digest (default: 20 = 8pm UTC)"
+    )
+    parser.add_argument(
+        "--stale-hours", type=int, default=6,
+        help="Hours without trade activity before flagging bot as stale"
+    )
     parser.add_argument(
         "--endpoint-port", type=int, default=8765, help="Local health endpoint port"
     )
@@ -582,7 +768,13 @@ def main() -> int:
     checker = HealthChecker(
         check_interval_seconds=args.interval,
         endpoint_port=args.endpoint_port,
+        daily_digest_hour=args.digest_hour,
+        stale_hours=args.stale_hours,
     )
+
+    if args.digest:
+        checker._send_daily_digest()
+        return 0
 
     if args.once:
         result = checker.run_once()

@@ -1,0 +1,9 @@
+[Unit]
+Description=Money Printer Staking Optimization (weekly)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/home/yish/PROJECTz/money-printer
+Environment=PYTHONPATH=/var/home/yish/PROJECTz/money-printer
+ExecStart=/bin/bash /var/home/yish/PROJECTz/money-printer/scripts/run-staking.sh optimize

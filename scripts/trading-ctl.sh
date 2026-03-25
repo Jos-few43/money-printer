@@ -471,6 +471,7 @@ Commands:
   status [filter]   Show dashboard with PID, uptime, P&L
   logs <key>        Tail log for a specific bot
   list              Show bot registry
+  tui               Launch interactive TUI dashboard
 
 Filters:
   all               All bots (default)
@@ -504,6 +505,7 @@ main() {
         status)  cmd_status "$@" ;;
         logs)    cmd_logs "$@" ;;
         list)    cmd_list ;;
+        tui)     exec bash "$BASE_DIR/scripts/tui.sh" ;;
         help|--help|-h) _usage ;;
         *)
             echo "ERROR: Unknown command '$cmd'" >&2

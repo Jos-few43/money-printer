@@ -1,0 +1,9 @@
+[Unit]
+Description=Money Printer Daily P&L Digest
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/home/yish/PROJECTz/money-printer
+Environment=PYTHONPATH=/var/home/yish/PROJECTz/money-printer
+ExecStart=/opt/finops/venv/bin/python /var/home/yish/PROJECTz/money-printer/monitoring/health_checker.py --digest
