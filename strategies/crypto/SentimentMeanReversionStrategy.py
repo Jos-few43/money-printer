@@ -49,6 +49,12 @@ class SentimentMeanReversionStrategy(IStrategy):
     )
     fear_greed_threshold = IntParameter(20, 40, default=25, space="buy")
 
+    protections = [
+        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
+        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+    ]
+
     def populate_indicators(
         self, dataframe: pd.DataFrame, metadata: dict
     ) -> pd.DataFrame:

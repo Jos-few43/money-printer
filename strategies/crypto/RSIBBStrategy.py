@@ -73,6 +73,12 @@ class RSIBBStrategy(IStrategy):
     buy_bb_width_min = DecimalParameter(0.01, 0.10, default=0.03, decimals=2, space="buy")
     volume_factor = DecimalParameter(0.8, 2.0, default=1.0, decimals=1, space="buy")
 
+    protections = [
+        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
+        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+    ]
+
     def informative_pairs(self):
         return []
 

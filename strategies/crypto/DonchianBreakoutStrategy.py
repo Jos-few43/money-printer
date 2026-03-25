@@ -92,6 +92,12 @@ class DonchianBreakoutStrategy(IStrategy):
     buy_adx_threshold = IntParameter(15, 30, default=20, space="buy")
     buy_volume_factor = DecimalParameter(1.0, 3.0, default=1.5, decimals=1, space="buy")
 
+    protections = [
+        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
+        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+    ]
+
     def informative_pairs(self):
         """
         Define additional, informative pair/interval combinations to be cached from the exchange.
