@@ -77,6 +77,21 @@ bash scripts/run-staking.sh status              # show staking positions
 bash scripts/run-staking.sh stake [--live]       # stake idle balances (flex)
 bash scripts/run-staking.sh optimize [--live]    # flex→bonded for inactive assets
 bash scripts/run-staking.sh yield [--live]       # buy + stake high-yield assets
+
+# Health checker (crash alerting, daily digest, stale bot detection)
+python monitoring/health_checker.py --once       # single check, print JSON
+python monitoring/health_checker.py              # continuous loop (60s interval)
+python monitoring/health_checker.py --digest     # send daily P&L digest now
+
+# Fund flow (balance dashboard, thresholds, XMR wallet, swaps)
+bash scripts/fund-flow.sh status                # all balances across venues
+bash scripts/fund-flow.sh rebalance [--dry-run] # evaluate thresholds
+bash scripts/fund-flow.sh swap-rates XMR USDT   # compare swap service rates
+
+# Systemd timers (all disabled by default)
+bash scripts/install-timers.sh                  # install units (disabled)
+bash scripts/install-timers.sh status           # show timer status
+bash scripts/install-timers.sh remove           # remove all units
 ```
 
 ## Strategies
@@ -108,9 +123,18 @@ bash scripts/run-staking.sh yield [--live]       # buy + stake high-yield assets
 | Scale | $10,000 | 8 |
 | Full | $20,000+ | 12 |
 
+## Monitoring
+
+- **Health checker** (`monitoring/health_checker.py`): Reads bot registry dynamically from `trading-ctl.sh`, detects crashes via PID files, sends Telegram alerts for live bot crashes (CRITICAL) and general failures, daily P&L digest at 20:00 UTC, stale bot detection (no trades for 6h+)
+- **Bot registry**: Single source of truth is `scripts/trading-ctl.sh` BOTS array — health checker parses it automatically, no manual sync needed
+- **Systemd timers** in `monitoring/`: health (continuous), digest (daily 20:00 UTC), reserve-rebalance (Sunday 18:00 UTC), staking (Wednesday 12:00 UTC). All installed disabled.
+- **Protections**: All strategies have class-level `protections` (CooldownPeriod, MaxDrawdown, StoplossGuard) — NOT in tier configs (deprecated in Freqtrade 2026.2)
+
 ## Rules
 
 - Never commit exchange API keys — use `secrets set` + `secrets inject`
 - Always backtest before paper trading; always paper trade before going live
 - Strategies read their own timeframe — never hardcode in scripts
 - Each strategy+exchange gets its own SQLite DB for trade isolation
+- Bot registry lives in `trading-ctl.sh` — add/remove bots there, health checker picks them up automatically
+- Protections go in strategy class (`protections = [...]`), NOT in config JSON
