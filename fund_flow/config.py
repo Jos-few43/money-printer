@@ -31,6 +31,7 @@ class Thresholds:
 @dataclass
 class SafetyConfig:
     max_single_withdrawal_usdt: float = 500.0
+    max_single_xmr_send: float = 1.0  # XMR amount cap for wallet sends
     require_confirmation: bool = True
     whitelist_only: bool = True
     cooldown_hours: int = 24
@@ -102,12 +103,22 @@ def load_config(path: str = DEFAULT_CONFIG_PATH) -> FundFlowConfig:
         s = raw["safety"]
         cfg.safety = SafetyConfig(
             max_single_withdrawal_usdt=s.get("max_single_withdrawal_usdt", 500),
+            max_single_xmr_send=s.get("max_single_xmr_send", 1.0),
             require_confirmation=s.get("require_confirmation", True),
             whitelist_only=s.get("whitelist_only", True),
             cooldown_hours=s.get("cooldown_hours", 24),
         )
 
     return cfg
+
+
+def save_config(config_data: dict, path: str = DEFAULT_CONFIG_PATH):
+    """Write fund-flow config back to JSON (for deposit address caching)."""
+    with open(path) as f:
+        raw = json.load(f)
+    raw.update(config_data)
+    with open(path, "w") as f:
+        json.dump(raw, f, indent=4)
 
 
 def load_wallet_addresses() -> dict[str, str]:

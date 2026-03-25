@@ -9,7 +9,7 @@ from dataclasses import dataclass, asdict
 
 import ccxt
 
-from .config import FundFlowConfig, PROJECT_ROOT
+from .config import FundFlowConfig, PROJECT_ROOT, DEFAULT_CONFIG_PATH
 
 logger = logging.getLogger(__name__)
 
@@ -294,3 +294,143 @@ def _log_transfer(config: FundFlowConfig | None, entry: dict):
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
     with open(log_path, "w") as f:
         json.dump(entries, f, indent=2)
+
+
+# ---------------------------------------------------------------------------
+# XMR wallet sends
+# ---------------------------------------------------------------------------
+
+def send_from_xmr_wallet(
+    address: str,
+    amount_xmr: float,
+    config: FundFlowConfig = None,
+    reason: str = "",
+) -> TransferResult:
+    """Send XMR from the agentic wallet to an address.
+
+    Safety checks mirror execute_withdrawal():
+    - Amount cap (max_single_xmr_send)
+    - Cooldown check
+    - Balance verification
+    """
+    from .xmr_wallet import XMRWalletClient, XMRWalletError
+
+    proposal_id = f"xmr-send-{int(time.time())}"
+
+    # Amount cap
+    if config:
+        amount_xmr = min(amount_xmr, config.safety.max_single_xmr_send)
+
+    # Cooldown
+    if config:
+        last_transfer = _get_last_transfer_time(config.log_path)
+        if last_transfer:
+            hours_since = (time.time() - last_transfer) / 3600
+            if hours_since < config.safety.cooldown_hours:
+                return TransferResult(
+                    proposal_id=proposal_id,
+                    success=False,
+                    error=f"Cooldown active ({config.safety.cooldown_hours}h). "
+                          f"Last transfer {hours_since:.1f}h ago",
+                )
+
+    try:
+        xmr = XMRWalletClient()
+        if not xmr.is_available():
+            return TransferResult(
+                proposal_id=proposal_id,
+                success=False,
+                error="XMR wallet RPC not available. "
+                      "Start with: bash scripts/run-xmr-wallet.sh start",
+            )
+
+        # Balance check
+        bal = xmr.get_balance()
+        if bal["unlocked_xmr"] < amount_xmr:
+            return TransferResult(
+                proposal_id=proposal_id,
+                success=False,
+                error=f"Insufficient unlocked XMR: {bal['unlocked_xmr']:.6f} "
+                      f"< {amount_xmr:.6f} requested",
+            )
+
+        result = xmr.transfer(address, amount_xmr)
+
+        _log_transfer(config, {
+            "proposal_id": proposal_id,
+            "type": "xmr_wallet_send",
+            "asset": "XMR",
+            "amount": amount_xmr,
+            "address": address,
+            "network": "XMR",
+            "tx_id": result.get("tx_hash", ""),
+            "fee_xmr": result.get("fee", 0) / 1e12,
+            "timestamp": time.time(),
+            "status": "executed",
+            "reason": reason,
+        })
+
+        return TransferResult(
+            proposal_id=proposal_id,
+            success=True,
+            tx_id=result.get("tx_hash", ""),
+            timestamp=time.time(),
+        )
+    except XMRWalletError as e:
+        logger.error("XMR wallet send failed: %s", e)
+        return TransferResult(
+            proposal_id=proposal_id, success=False, error=str(e),
+        )
+    except Exception as e:
+        logger.error("XMR wallet send failed: %s", e)
+        return TransferResult(
+            proposal_id=proposal_id, success=False, error=str(e),
+        )
+
+
+# ---------------------------------------------------------------------------
+# Deposit address caching
+# ---------------------------------------------------------------------------
+
+_DEPOSIT_CACHE_TTL = 7 * 86400  # 7 days
+
+
+def get_cached_deposit_address(
+    exchange_name: str, asset: str, config: FundFlowConfig = None,
+) -> dict:
+    """Get deposit address with caching to fund-flow.json.
+
+    Returns: {"address": str, "tag": str, "network": str}
+    """
+    # Check cache
+    if config and config.exchange_deposit_addresses:
+        cached = config.exchange_deposit_addresses.get(exchange_name, {}).get(asset)
+        if cached and cached.get("address"):
+            cached_at = cached.get("cached_at", 0)
+            if time.time() - cached_at < _DEPOSIT_CACHE_TTL:
+                return cached
+
+    # Fetch fresh
+    info = get_deposit_address(exchange_name, asset)
+
+    # Cache it
+    if config:
+        if exchange_name not in config.exchange_deposit_addresses:
+            config.exchange_deposit_addresses[exchange_name] = {}
+        config.exchange_deposit_addresses[exchange_name][asset] = {
+            "address": info["address"],
+            "tag": info.get("tag", ""),
+            "network": info.get("network", asset),
+            "cached_at": int(time.time()),
+        }
+        # Write back to config file
+        try:
+            with open(DEFAULT_CONFIG_PATH) as f:
+                raw = json.load(f)
+            raw["exchange_deposit_addresses"] = config.exchange_deposit_addresses
+            with open(DEFAULT_CONFIG_PATH, "w") as f:
+                json.dump(raw, f, indent=4)
+        except Exception as e:
+            logger.warning("Failed to cache deposit address: %s", e)
+
+    return info

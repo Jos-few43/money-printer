@@ -15,6 +15,7 @@ from .config import (
 from .transfers import (
     TransferProposal, fetch_exchange_balance, get_deposit_address,
     execute_withdrawal, check_withdrawal_capability,
+    send_from_xmr_wallet, get_cached_deposit_address,
 )
 from .xmr_wallet import XMRWalletClient, XMRWalletError
 
@@ -472,10 +473,48 @@ class FundFlowManager:
     # ------------------------------------------------------------------
 
     def _handle_manual_deposit(self, proposal: TransferProposal):
-        """Generate deposit instructions for wallet→exchange transfers."""
+        """Handle wallet→exchange transfers. Auto-sends XMR if wallet RPC is available."""
+        # Auto-send XMR from agentic wallet
+        if proposal.asset == "XMR":
+            xmr = XMRWalletClient()
+            if xmr.is_available():
+                try:
+                    deposit_info = get_cached_deposit_address(
+                        proposal.destination, "XMR", self.config
+                    )
+                    if not deposit_info.get("address"):
+                        print(f"  No XMR deposit address for {proposal.destination}")
+                        return
+
+                    amount = proposal.amount
+                    print(f"\n  AUTO-SEND XMR: {amount:.6f} XMR → {proposal.destination}")
+                    print(f"  Deposit address: {deposit_info['address'][:20]}...")
+
+                    if self.config.safety.require_confirmation:
+                        confirm = input("  Type YES to confirm: ")
+                        if confirm != "YES":
+                            print("  Skipped.")
+                            return
+
+                    result = send_from_xmr_wallet(
+                        deposit_info["address"], amount,
+                        config=self.config,
+                        reason=proposal.reason,
+                    )
+                    if result.success:
+                        print(f"  Sent. TX: {result.tx_id}")
+                    else:
+                        print(f"  FAILED: {result.error}")
+                    return
+                except Exception as e:
+                    logger.warning("Auto-send XMR failed, falling back to manual: %s", e)
+
+        # Fallback: manual deposit instructions
         print(f"\n  MANUAL DEPOSIT NEEDED: {proposal.reason}")
         try:
-            info = get_deposit_address(proposal.destination, proposal.asset)
+            info = get_cached_deposit_address(
+                proposal.destination, proposal.asset, self.config
+            )
             print(f"  Send {proposal.amount} {proposal.asset} to:")
             print(f"    Address: {info['address']}")
             if info.get("tag"):
@@ -547,3 +586,155 @@ class FundFlowManager:
             print(f"  Monitor {proposal.destination} for incoming deposit.")
         else:
             print(f"  FAILED: {result.error}")
+
+    # ------------------------------------------------------------------
+    # Swap service commands
+    # ------------------------------------------------------------------
+
+    def cmd_swap_rates(self, from_cur: str, to_cur: str, amount: float):
+        """Compare swap rates across all services + CEX."""
+        from .swap.rate_comparator import SwapRateComparator
+
+        comparator = SwapRateComparator()
+        print(f"\nComparing rates: {amount} {from_cur} → {to_cur}\n")
+
+        rates = comparator.compare_rates(from_cur, to_cur, amount)
+        if not rates:
+            print("  No rates available.")
+            return
+
+        print(f"  {'Source':<25s}  {'Type':<5s}  {'Rate':>12s}  "
+              f"{'You Get':>14s}  {'Fee':>10s}  {'ETA':>6s}")
+        print("  " + "-" * 80)
+
+        for r in rates:
+            eta = f"{r.estimated_minutes:.0f}m" if r.estimated_minutes > 0 else "inst"
+            fee = f"{r.fee_estimate:.4f}" if r.fee_estimate > 0 else "-"
+            print(f"  {r.source:<25s}  {r.source_type:<5s}  {r.rate:>12.6f}  "
+                  f"{r.net_amount:>14.6f}  {fee:>10s}  {eta:>6s}")
+
+        # Show arb opportunities
+        opps = comparator.find_arb_opportunities(from_cur, to_cur, amount)
+        if opps:
+            print(f"\n  ARB OPPORTUNITIES (>{1.0}% spread):")
+            print("  " + "-" * 60)
+            for o in opps:
+                print(f"  {o['swap_source']:<20s} vs {o['cex_source']:<12s}  "
+                      f"spread: {o['spread_pct']:+.3f}%  "
+                      f"est profit: ${o['profit_estimate']:.4f}")
+        print()
+
+    def cmd_swap_execute(
+        self,
+        from_cur: str,
+        to_cur: str,
+        amount: float,
+        receive_address: str,
+        service: str = "changenow",
+        dry_run: bool = True,
+    ):
+        """Execute a swap via a swap service."""
+        from .swap.changenow import ChangeNowService
+        from .swap.sideshift import SideShiftService
+        from .swap.trocador import TrocadorService
+
+        service_map = {
+            "changenow": ChangeNowService,
+            "sideshift": SideShiftService,
+            "trocador": TrocadorService,
+        }
+
+        if service not in service_map:
+            print(f"Unknown service: {service}. Options: {', '.join(service_map)}")
+            return
+
+        svc = service_map[service]()
+
+        # Get quote first
+        try:
+            quote = svc.get_estimate(from_cur, to_cur, amount)
+        except Exception as e:
+            print(f"Failed to get quote: {e}")
+            return
+
+        print(f"\n  Swap via {service}:")
+        print(f"  Send:    {quote.from_amount} {quote.from_currency}")
+        print(f"  Receive: ~{quote.to_amount:.6f} {quote.to_currency}")
+        print(f"  Rate:    {quote.rate:.6f}")
+        print(f"  Fee:     {quote.network_fee:.6f} {quote.to_currency}")
+        print(f"  ETA:     ~{quote.estimated_minutes:.0f} minutes")
+        print(f"  To:      {receive_address}")
+
+        if dry_run:
+            print("\n  DRY RUN — no order created.")
+            return
+
+        if self.config.safety.require_confirmation:
+            confirm = input("\n  Type YES to create swap order: ")
+            if confirm != "YES":
+                print("  Cancelled.")
+                return
+
+        # Get XMR refund address
+        xmr_address = self.config.withdrawal_destinations.get("XMR")
+        refund = xmr_address.address if xmr_address else ""
+
+        try:
+            order = svc.create_order(
+                from_cur, to_cur, amount, receive_address,
+                refund_address=refund,
+            )
+            print(f"\n  Order created!")
+            print(f"  Order ID:      {order.id}")
+            print(f"  Deposit to:    {order.send_address}")
+            print(f"  Send exactly:  {order.send_amount} {order.send_currency}")
+            print(f"  Status:        {order.status}")
+
+            # If XMR wallet RPC is available, offer to send automatically
+            if from_cur.upper() == "XMR":
+                xmr = XMRWalletClient()
+                if xmr.is_available():
+                    auto = input("\n  Auto-send from XMR wallet? (YES/no): ")
+                    if auto == "YES":
+                        result = send_from_xmr_wallet(
+                            order.send_address, order.send_amount,
+                            config=self.config,
+                            reason=f"Swap {from_cur}->{to_cur} via {service}",
+                        )
+                        if result.success:
+                            print(f"  Sent! TX: {result.tx_id}")
+                        else:
+                            print(f"  Send failed: {result.error}")
+        except Exception as e:
+            print(f"  Failed to create order: {e}")
+
+    def cmd_swap_status(self, order_id: str, service: str = "changenow"):
+        """Check status of a swap order."""
+        from .swap.changenow import ChangeNowService
+        from .swap.sideshift import SideShiftService
+        from .swap.trocador import TrocadorService
+
+        service_map = {
+            "changenow": ChangeNowService,
+            "sideshift": SideShiftService,
+            "trocador": TrocadorService,
+        }
+
+        if service not in service_map:
+            print(f"Unknown service: {service}")
+            return
+
+        svc = service_map[service]()
+        try:
+            order = svc.get_order_status(order_id)
+            print(f"\n  Swap Order: {order.id}")
+            print(f"  Service:  {order.service}")
+            print(f"  Status:   {order.status}")
+            print(f"  Send:     {order.send_amount} {order.send_currency}")
+            print(f"  Receive:  {order.receive_amount} {order.receive_currency}")
+            if order.tx_id_in:
+                print(f"  TX In:    {order.tx_id_in}")
+            if order.tx_id_out:
+                print(f"  TX Out:   {order.tx_id_out}")
+        except Exception as e:
+            print(f"  Failed to get status: {e}")

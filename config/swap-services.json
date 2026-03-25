@@ -1,0 +1,14 @@
+{
+    "enabled_services": ["changenow", "sideshift", "trocador"],
+    "default_from": "XMR",
+    "default_pairs": ["XMR/USDT", "XMR/BTC", "XMR/SOL", "XMR/ETH"],
+    "changenow": {
+        "affiliate_id": ""
+    },
+    "sideshift": {
+        "affiliate_id": ""
+    },
+    "trocador": {
+        "affiliate_id": ""
+    }
+}

@@ -101,6 +101,77 @@ for exchange in ['binanceus', 'kraken']:
 "
         ;;
 
+    swap-rates|rates)
+        FROM="${1:-XMR}"
+        TO="${2:-USDT}"
+        AMOUNT="${3:-0.5}"
+        python3 -c "
+from fund_flow.manager import FundFlowManager
+m = FundFlowManager()
+m.cmd_swap_rates('$FROM', '$TO', $AMOUNT)
+"
+        ;;
+
+    swap-execute|swap)
+        FROM="${1:?Usage: fund-flow.sh swap-execute <from> <to> <amount> <address> [service] [--live]}"
+        TO="${2:?Missing to_currency}"
+        AMOUNT="${3:?Missing amount}"
+        ADDRESS="${4:?Missing receive_address}"
+        SERVICE="${5:-changenow}"
+        DRY_RUN="True"
+        for arg in "$@"; do
+            [[ "$arg" == "--live" ]] && DRY_RUN="False"
+        done
+        python3 -c "
+from fund_flow.manager import FundFlowManager
+m = FundFlowManager()
+m.cmd_swap_execute('$FROM', '$TO', $AMOUNT, '$ADDRESS', service='$SERVICE', dry_run=$DRY_RUN)
+"
+        ;;
+
+    swap-status)
+        ORDER_ID="${1:?Usage: fund-flow.sh swap-status <order_id> [service]}"
+        SERVICE="${2:-changenow}"
+        python3 -c "
+from fund_flow.manager import FundFlowManager
+m = FundFlowManager()
+m.cmd_swap_status('$ORDER_ID', service='$SERVICE')
+"
+        ;;
+
+    xmr-send)
+        ADDRESS="${1:?Usage: fund-flow.sh xmr-send <address> <amount_xmr> [--live]}"
+        AMOUNT="${2:?Missing amount_xmr}"
+        DRY_RUN="True"
+        for arg in "$@"; do
+            [[ "$arg" == "--live" ]] && DRY_RUN="False"
+        done
+        python3 -c "
+from fund_flow.xmr_wallet import XMRWalletClient
+from fund_flow.transfers import send_from_xmr_wallet
+from fund_flow.config import load_config
+
+xmr = XMRWalletClient()
+if not xmr.is_available():
+    print('XMR wallet RPC not available. Start with: bash scripts/run-xmr-wallet.sh start')
+    exit(1)
+
+bal = xmr.get_balance()
+print(f'XMR Wallet: {bal[\"balance_xmr\"]:.6f} XMR (unlocked: {bal[\"unlocked_xmr\"]:.6f})')
+print(f'Send {$AMOUNT} XMR to $ADDRESS')
+
+if $DRY_RUN:
+    print('DRY RUN — no transfer executed.')
+else:
+    cfg = load_config()
+    result = send_from_xmr_wallet('$ADDRESS', $AMOUNT, config=cfg, reason='Manual XMR send')
+    if result.success:
+        print(f'Sent! TX: {result.tx_id}')
+    else:
+        print(f'FAILED: {result.error}')
+"
+        ;;
+
     help|--help|-h)
         echo "Fund Flow Manager — cross-venue balance management"
         echo ""
@@ -111,6 +182,14 @@ for exchange in ['binanceus', 'kraken']:
         echo "  fund-flow.sh deposit-address <exchange> <asset>  Get deposit address"
         echo "  fund-flow.sh history                             Show transfer log"
         echo "  fund-flow.sh check-permissions                   Check API capabilities"
+        echo ""
+        echo "  Swap Services:"
+        echo "  fund-flow.sh swap-rates [from] [to] [amount]     Compare rates across services"
+        echo "  fund-flow.sh swap-execute <from> <to> <amount> <address> [service] [--live]"
+        echo "  fund-flow.sh swap-status <order_id> [service]    Check swap order status"
+        echo ""
+        echo "  XMR Wallet:"
+        echo "  fund-flow.sh xmr-send <address> <amount> [--live]  Send XMR from wallet"
         ;;
 
     *)

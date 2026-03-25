@@ -25,6 +25,7 @@
     },
     "safety": {
         "max_single_withdrawal_usdt": 500,
+        "max_single_xmr_send": 1.0,
         "require_confirmation": true,
         "whitelist_only": true,
         "cooldown_hours": 24
