@@ -17,7 +17,7 @@
         "ATOM": { "address": "cosmos1zx3gj74glu7lu87d6j49xnlkwe30kg8q7pvxkl", "network": "ATOM" },
         "ADA": { "address": "addr1q8vss0qxxanaah3ptx9fe55t4mx5ggtzgakmt6ra08h9wqdw3pax54p3y9gvt548r0qa6pfshr447uzralewnlhprtjsg39790", "network": "ADA" },
         "TRX": { "address": "TJ69r7jJpxAzaQ3RvjLeNmzf3ot1BnAWQP", "network": "TRX" },
-        "XMR": { "address": "", "network": "XMR", "note": "Set self-custody wallet address" }
+        "XMR": { "address": "466evnQZqHbQSe25sqYzeBenZHAnTxdtzMRM2uu3VnfxTfLMhRXKeffMxA4y7eyxXMUSbyG11zqZYVB6Siqj2G1CVidqC3C", "network": "XMR" }
     },
     "exchange_deposit_addresses": {
         "binanceus": {},
