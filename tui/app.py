@@ -15,6 +15,7 @@ Launch:  python -m tui.app
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 import json
 import os
 import re
@@ -23,14 +24,20 @@ import sys
 from pathlib import Path
 from datetime import datetime, timedelta, UTC
 
+import logging
+
 import aiosqlite
 from textual.app import App, ComposeResult
+from textual.command import Hit, Hits, Provider
 from textual.containers import Horizontal, Vertical
 from textual.widgets import (
+    Button,
     DataTable,
     Footer,
     Header,
+    Label,
     RichLog,
+    Select,
     Sparkline,
     Static,
     TabbedContent,
@@ -42,6 +49,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from tui.bridge import EventBridge
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -218,6 +227,12 @@ class ResourcePanel(Static):
         yield Static("Bots: --/--", id="sys-bots")
 
 
+class TimerStatusPanel(Static):
+    def compose(self) -> ComposeResult:
+        yield Static("TIMERS", classes="section-title")
+        yield Static("[dim]Loading...[/]", id="timer-status")
+
+
 class TopStrategiesPanel(Static):
     def compose(self) -> ComposeResult:
         yield Static("TOP STRATEGIES", classes="section-title")
@@ -253,7 +268,7 @@ class ArbOpportunities(Static):
 class ExchangeBalancesPanel(Static):
     def compose(self) -> ComposeResult:
         yield Static("EXCHANGE BALANCES", classes="section-title")
-        yield Static("Run fund-flow status to populate", id="exchange-bals")
+        yield Static("  [dim]Fetching balances...[/]", id="exchange-bals")
 
 
 class StakingPanel(Static):
@@ -274,12 +289,167 @@ class TransferHistoryPanel(Static):
         yield Static("No transfers yet", id="transfer-history")
 
 
+class AlertsPanel(Static):
+    def compose(self) -> ComposeResult:
+        yield Static("ALERTS", classes="section-title")
+        yield Static("[dim]No alerts[/]", id="alerts-list")
+
+
+# ---------------------------------------------------------------------------
+# Widgets — Logs Tab
+# ---------------------------------------------------------------------------
+
+class LogBotSelector(Static):
+    def compose(self) -> ComposeResult:
+        yield Static("SELECT BOT  [dim]↑↓ to navigate[/]", classes="section-title")
+        yield DataTable(id="log-bot-table", cursor_type="row")
+
+
+class LogViewer(Static):
+    def compose(self) -> ComposeResult:
+        yield Static("LOG OUTPUT", classes="section-title")
+        yield RichLog(id="log-output", highlight=True, markup=True, wrap=True)
+
+
+# ---------------------------------------------------------------------------
+# Widgets — Backtest Tab
+# ---------------------------------------------------------------------------
+
+def _discover_strategies() -> list[tuple[str, str]]:
+    """Find strategy classes in strategies/crypto/."""
+    strat_dir = PROJECT_ROOT / "strategies" / "crypto"
+    strategies = []
+    if strat_dir.exists():
+        for f in sorted(strat_dir.glob("*.py")):
+            if f.name.startswith("_"):
+                continue
+            text = f.read_text()
+            for match in re.finditer(r"class (\w+Strategy)\(", text):
+                name = match.group(1)
+                strategies.append((name, name))
+    return strategies or [("BollingerBounceStrategy", "BollingerBounceStrategy")]
+
+
+def _discover_options(subdir: str, exclude_patterns: list[str] | None = None) -> list[tuple[str, str]]:
+    """Discover config options from a config subdirectory."""
+    config_dir = PROJECT_ROOT / "config" / subdir
+    options = []
+    if config_dir.exists():
+        for f in sorted(config_dir.glob("*.json")):
+            name = f.stem
+            if exclude_patterns and any(p in name for p in exclude_patterns):
+                continue
+            options.append((name, name))
+    return options or [("default", "default")]
+
+
+class BacktestControls(Static):
+    def compose(self) -> ComposeResult:
+        yield Static("BACKTEST / HYPEROPT", classes="section-title")
+        yield Label("Strategy:")
+        yield Select(_discover_strategies(), id="bt-strategy", value=Select.BLANK)
+        yield Label("Exchange:")
+        yield Select(
+            _discover_options("exchange", exclude_patterns=["live", "paper"]),
+            id="bt-exchange",
+            value="binanceus",
+        )
+        yield Label("Tier:")
+        yield Select(
+            _discover_options("tiers", exclude_patterns=["paper", "live"]),
+            id="bt-tier",
+            value="starter",
+        )
+        yield Label("Months:")
+        yield Select(
+            [(str(m), str(m)) for m in [1, 3, 6, 9, 12]],
+            id="bt-months",
+            value="6",
+        )
+        yield Button("Run Backtest", id="btn-backtest", variant="primary")
+        yield Button("Run Hyperopt", id="btn-hyperopt", variant="warning")
+        yield Button("Stop", id="btn-bt-stop", variant="error")
+
+
+class BacktestOutput(Static):
+    def compose(self) -> ComposeResult:
+        yield Static("OUTPUT", classes="section-title")
+        yield RichLog(id="bt-output", highlight=True, markup=True, wrap=True)
+
+
+# ---------------------------------------------------------------------------
+# Widgets — Strategy Comparison Tab
+# ---------------------------------------------------------------------------
+
+class StrategyComparisonTable(Static):
+    def compose(self) -> ComposeResult:
+        yield Static("STRATEGY COMPARISON  [dim]r=refresh[/]", classes="section-title")
+        yield DataTable(id="strat-compare-table", cursor_type="row")
+
+
+class StrategyDetailPanel(Static):
+    def compose(self) -> ComposeResult:
+        yield Static("STRATEGY DETAIL", classes="section-title")
+        yield Static("[dim]Select a strategy to see details[/]", id="strat-detail")
+
+
+# ---------------------------------------------------------------------------
+# Command Palette
+# ---------------------------------------------------------------------------
+
+class MoneyPrinterCommands(Provider):
+    """Custom commands for the command palette (Ctrl+P)."""
+
+    async def search(self, query: str) -> Hits:
+        app = self.app
+        assert isinstance(app, MoneyPrinterTUI)
+
+        commands: list[tuple[str, str, str]] = [
+            # (name, help text, action)
+            ("Dashboard", "Switch to Dashboard tab", "tab_dashboard"),
+            ("Trades", "Switch to Trades tab", "tab_trades"),
+            ("Balances", "Switch to Balances tab", "tab_balances"),
+            ("Logs", "Switch to Logs tab", "tab_logs"),
+            ("Backtest", "Switch to Backtest tab", "tab_backtest"),
+            ("Refresh", "Refresh all data now", "refresh_now"),
+            ("Pause", "Toggle pause/resume", "toggle_pause"),
+            ("Feed", "Toggle live feed visibility", "toggle_feed"),
+            ("Start/Stop Bot", "Start or stop the selected bot", "toggle_bot"),
+            ("Go Live", "Promote selected bot to live", "go_live"),
+            ("Strategies", "Switch to Strategy Comparison tab", "tab_strategies"),
+            ("Fetch Balances", "Fetch exchange balances now", "fetch_balances_now"),
+            ("Quit", "Exit the TUI", "quit"),
+        ]
+
+        # Add per-bot start/stop commands
+        for bot in app._bots:
+            running = app._is_bot_running(bot)
+            verb = "Stop" if running else "Start"
+            commands.append((
+                f"{verb} {bot['key']}",
+                f"{verb} bot {bot['key']} ({bot['exchange']})",
+                f"toggle_bot",
+            ))
+
+        matcher = self.matcher(query)
+        for name, help_text, action in commands:
+            score = matcher.match(name)
+            if score > 0:
+                yield Hit(
+                    score,
+                    matcher.highlight(name),
+                    partial(app.action, action),
+                    help=help_text,
+                )
+
+
 # ---------------------------------------------------------------------------
 # Main App
 # ---------------------------------------------------------------------------
 
 class MoneyPrinterTUI(App):
     TITLE = "Money Printer"
+    COMMANDS = {MoneyPrinterCommands}
     CSS = """
     Screen {
         layout: vertical;
@@ -340,6 +510,11 @@ class MoneyPrinterTUI(App):
     ResourcePanel {
         width: 1fr;
         border: solid $warning;
+        padding: 0 1;
+    }
+    TimerStatusPanel {
+        width: 1fr;
+        border: solid $primary;
         padding: 0 1;
     }
     TopStrategiesPanel {
@@ -405,6 +580,79 @@ class MoneyPrinterTUI(App):
         border: solid $warning;
         padding: 0 1;
     }
+    AlertsPanel {
+        width: 1fr;
+        border: solid $error;
+        padding: 0 1;
+    }
+
+    /* ── Backtest tab ── */
+    #bt-layout {
+        layout: horizontal;
+        height: 1fr;
+    }
+    BacktestControls {
+        width: 32;
+        border: solid $accent;
+        padding: 0 1;
+    }
+    BacktestControls Select {
+        width: 100%;
+        margin: 0 0 1 0;
+    }
+    BacktestControls Button {
+        width: 100%;
+        margin: 1 0 0 0;
+    }
+    BacktestOutput {
+        width: 1fr;
+        border: solid $primary;
+        padding: 0 1;
+    }
+    #bt-output {
+        height: 1fr;
+    }
+
+    /* ── Strategy tab ── */
+    #strat-layout {
+        layout: horizontal;
+        height: 1fr;
+    }
+    StrategyComparisonTable {
+        width: 2fr;
+        border: solid $accent;
+        padding: 0 1;
+    }
+    #strat-compare-table {
+        height: 1fr;
+    }
+    StrategyDetailPanel {
+        width: 1fr;
+        border: solid $secondary;
+        padding: 0 1;
+    }
+
+    /* ── Logs tab ── */
+    #logs-layout {
+        layout: horizontal;
+        height: 1fr;
+    }
+    LogBotSelector {
+        width: 28;
+        border: solid $secondary;
+        padding: 0 1;
+    }
+    #log-bot-table {
+        height: 1fr;
+    }
+    LogViewer {
+        width: 1fr;
+        border: solid $primary;
+        padding: 0 1;
+    }
+    #log-output {
+        height: 1fr;
+    }
 
     /* ── Shared ── */
     .section-title {
@@ -417,6 +665,9 @@ class MoneyPrinterTUI(App):
         ("1", "tab_dashboard", "Dashboard"),
         ("2", "tab_trades", "Trades"),
         ("3", "tab_balances", "Balances"),
+        ("4", "tab_logs", "Logs"),
+        ("5", "tab_backtest", "Backtest"),
+        ("6", "tab_strategies", "Strategies"),
         ("r", "refresh_now", "Refresh"),
         ("s", "toggle_bot", "Start/Stop"),
         ("g", "go_live", "Go Live"),
@@ -438,6 +689,15 @@ class MoneyPrinterTUI(App):
         self._trades_table_ready = False
         self._bot_table_ready = False
         self._selected_bot_key: str | None = None
+        self._cached_balances: dict | None = None
+        self._balance_fetch_error: str | None = None
+        self._balance_last_ts: str = ""
+        self._balance_fetching: bool = False
+        self._log_bot_key: str | None = None
+        self._log_file_pos: int = 0
+        self._log_bot_table_ready = False
+        self._bt_process: subprocess.Popen | None = None
+        self._strat_table_ready = False
         self.title = "Money Printer"
 
     def compose(self) -> ComposeResult:
@@ -454,6 +714,7 @@ class MoneyPrinterTUI(App):
                         yield MarketRegimePanel()
                         yield ExchangePanel()
                         yield ResourcePanel()
+                        yield TimerStatusPanel()
                         yield TopStrategiesPanel()
             with TabPane("Trades", id="tab-trades"):
                 with Horizontal(id="trades-top"):
@@ -468,15 +729,34 @@ class MoneyPrinterTUI(App):
                 with Horizontal(id="bal-bottom"):
                     yield FundFlowPanel()
                     yield TransferHistoryPanel()
+                    yield AlertsPanel()
+            with TabPane("Logs", id="tab-logs"):
+                with Horizontal(id="logs-layout"):
+                    yield LogBotSelector()
+                    yield LogViewer()
+            with TabPane("Backtest", id="tab-backtest"):
+                with Horizontal(id="bt-layout"):
+                    yield BacktestControls()
+                    yield BacktestOutput()
+            with TabPane("Strategies", id="tab-strategies"):
+                with Horizontal(id="strat-layout"):
+                    yield StrategyComparisonTable()
+                    yield StrategyDetailPanel()
         yield Footer()
 
     def on_mount(self):
         self._setup_bot_table()
         self._setup_trades_table()
+        self._setup_log_bot_table()
+        self._setup_strat_table()
         self.set_interval(2.0, self.refresh_data)
         self.set_interval(0.5, self.consume_events)
         self.set_interval(3.0, self.poll_new_trades)
         self.set_interval(10.0, self.refresh_secondary)
+        self.set_interval(60.0, self._fetch_balances_async)
+        # Kick off first balance fetch after a short delay
+        self.set_timer(2.0, self._fetch_balances_async)
+        self.set_interval(1.0, self._poll_log_file)
 
     def _setup_bot_table(self):
         try:
@@ -496,16 +776,56 @@ class MoneyPrinterTUI(App):
         except Exception:
             pass
 
+    def _setup_log_bot_table(self):
+        try:
+            table = self.query_one("#log-bot-table", DataTable)
+            table.add_columns("", "Bot")
+            table.cursor_type = "row"
+            logs_dir = PROJECT_ROOT / "logs"
+            for bot in self._bots:
+                log_file = logs_dir / f"bot-{bot['key']}.log"
+                exists = "●" if log_file.exists() else "○"
+                table.add_row(exists, bot["key"], key=bot["key"])
+            self._log_bot_table_ready = True
+        except Exception:
+            pass
+
+    def _setup_strat_table(self):
+        try:
+            table = self.query_one("#strat-compare-table", DataTable)
+            table.add_columns(
+                "Strategy", "Type", "TF", "P&L", "Trades", "Win%",
+                "Avg P&L", "Max DD", "Avg Dur",
+            )
+            table.cursor_type = "row"
+            self._strat_table_ready = True
+        except Exception:
+            pass
+
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
         """Update bot detail panel when a row is highlighted in the bot table."""
-        if event.data_table.id != "bot-table":
-            return
         if event.row_key is None:
             return
 
-        bot_key = str(event.row_key.value)
-        self._selected_bot_key = bot_key
-        self._update_bot_detail(bot_key)
+        if event.data_table.id == "bot-table":
+            bot_key = str(event.row_key.value)
+            self._selected_bot_key = bot_key
+            self._update_bot_detail(bot_key)
+        elif event.data_table.id == "log-bot-table":
+            bot_key = str(event.row_key.value)
+            if bot_key != self._log_bot_key:
+                self._log_bot_key = bot_key
+                self._log_file_pos = 0
+                try:
+                    log_output = self.query_one("#log-output", RichLog)
+                    log_output.clear()
+                    log_output.write(f"[bold]Tailing logs for {bot_key}...[/]\n")
+                except Exception:
+                    pass
+                self._poll_log_file()
+        elif event.data_table.id == "strat-compare-table":
+            strat_name = str(event.row_key.value)
+            self._update_strategy_detail(strat_name)
 
     # ------------------------------------------------------------------
     # Event bridge consumption
@@ -606,6 +926,7 @@ class MoneyPrinterTUI(App):
         self._refresh_regime()
         self._refresh_exchanges()
         self._refresh_resources()
+        self._refresh_timers()
         await self._refresh_top_strategies()
 
     async def _refresh_bot_status(self):
@@ -893,6 +1214,40 @@ class MoneyPrinterTUI(App):
         except ImportError:
             pass
 
+    def _refresh_timers(self):
+        """Show systemd timer status for money-printer units."""
+        timers = [
+            "money-printer-health",
+            "money-printer-digest",
+            "money-printer-reserve-rebalance",
+            "money-printer-staking",
+        ]
+        lines = []
+        for timer in timers:
+            short = timer.replace("money-printer-", "")
+            try:
+                result = subprocess.run(
+                    ["systemctl", "--user", "is-active", f"{timer}.timer"],
+                    capture_output=True, text=True, timeout=2,
+                )
+                active = result.stdout.strip()
+                if active == "active":
+                    color = "green"
+                    icon = "●"
+                elif active == "inactive":
+                    color = "dim"
+                    icon = "○"
+                else:
+                    color = "red"
+                    icon = "○"
+                lines.append(f"  {icon} [{color}]{short}[/]")
+            except Exception:
+                lines.append(f"  ○ [dim]{short}[/]")
+
+        self.query_one("#timer-status", Static).update(
+            "\n".join(lines) if lines else "[dim]No timers[/]"
+        )
+
     async def _refresh_top_strategies(self):
         strat_pnl: dict[str, tuple[float, int, int]] = {}
 
@@ -942,6 +1297,7 @@ class MoneyPrinterTUI(App):
         self._refresh_exchange_balances()
         self._refresh_fund_flow()
         self._refresh_transfer_history()
+        self._refresh_alerts()
 
     async def _refresh_recent_trades(self):
         if not self._trades_table_ready:
@@ -1105,50 +1461,112 @@ class MoneyPrinterTUI(App):
         except Exception:
             self.query_one("#staking-list", Static).update("Staking DB unavailable")
 
-    def _refresh_exchange_balances(self):
-        ff_config_path = self._config_dir / "fund-flow.json"
-        if not ff_config_path.exists():
+    async def _fetch_balances_async(self):
+        """Fetch live balances from exchanges + wallets in a background thread."""
+        if self._paused or self._balance_fetching:
             return
 
+        self._balance_fetching = True
         try:
-            data = json.loads(ff_config_path.read_text())
-            deposit_addrs = data.get("exchange_deposit_addresses", {})
+            from fund_flow.manager import FundFlowManager
 
-            # Read cached balance data from health status
-            health_path = self._user_data / "health_status.json"
-            lines = []
+            balances = await asyncio.to_thread(FundFlowManager().get_all_balances)
+            self._cached_balances = balances
+            self._balance_fetch_error = None
+            self._balance_last_ts = datetime.now(UTC).strftime("%H:%M:%S")
+        except Exception as exc:
+            logger.warning("Balance fetch failed: %s", exc)
+            self._balance_fetch_error = str(exc)[:60]
+        finally:
+            self._balance_fetching = False
 
-            if health_path.exists():
-                health = json.loads(health_path.read_text())
-                ts = health.get("timestamp", "")[:16]
-                lines.append(f"  [dim]Last check: {ts}[/]")
+        # Update display from cache
+        self._render_exchange_balances()
 
-            # Show configured addresses
-            for exchange in ["binanceus", "kraken"]:
-                addrs = deposit_addrs.get(exchange, {})
-                cached = {k: v for k, v in addrs.items() if isinstance(v, dict) and v.get("address")}
-                lines.append(f"  [bold]{exchange}[/]")
-                if cached:
-                    for asset, info in cached.items():
-                        addr = info.get("address", "")[:12]
-                        lines.append(f"    {asset}: {addr}...")
+    def _render_exchange_balances(self):
+        """Render balance panel from cached data."""
+        if self._cached_balances is None:
+            if self._balance_fetching:
+                self.query_one("#exchange-bals", Static).update("  [dim]Fetching balances...[/]")
+            elif self._balance_fetch_error:
+                self.query_one("#exchange-bals", Static).update(
+                    f"  [red]Error: {self._balance_fetch_error}[/]\n"
+                    f"  [dim]Check API keys in .env[/]"
+                )
+            return
+
+        data = self._cached_balances
+        lines = []
+
+        # Timestamp + status
+        status = "[yellow]updating...[/]" if self._balance_fetching else "[green]live[/]"
+        lines.append(f"  [dim]{self._balance_last_ts}[/] {status}")
+        if self._balance_fetch_error:
+            lines.append(f"  [red]Last error: {self._balance_fetch_error}[/]")
+        lines.append("")
+
+        # Exchange balances
+        exchanges = data.get("exchanges", {})
+        for ex_name, ex_data in exchanges.items():
+            error = ex_data.get("error")
+            usdt_val = ex_data.get("usdt_value", 0)
+            val_color = "green" if usdt_val > 0 else "dim"
+            lines.append(f"  [bold]{ex_name}[/]  [{val_color}]${usdt_val:,.2f}[/]")
+
+            if error:
+                lines.append(f"    [red]{error[:40]}[/]")
+                continue
+
+            free = ex_data.get("free", {})
+            # Sort by USD value estimate (largest first), show non-zero
+            assets = [(asset, amount) for asset, amount in free.items() if amount and amount > 0]
+            assets.sort(key=lambda x: x[1], reverse=True)
+            for asset, amount in assets[:8]:
+                total_amt = ex_data.get("total", {}).get(asset, amount)
+                if amount >= 1:
+                    lines.append(f"    {asset:6s} {amount:>12.4f}  (total: {total_amt:.4f})")
                 else:
-                    lines.append("    No cached addresses")
-
-            # Show withdrawal destinations
-            wdests = data.get("withdrawal_destinations", {})
+                    lines.append(f"    {asset:6s} {amount:>12.8f}  (total: {total_amt:.8f})")
+            if len(assets) > 8:
+                lines.append(f"    [dim]+{len(assets) - 8} more[/]")
+            if not assets:
+                lines.append("    [dim]no balances[/]")
             lines.append("")
-            lines.append("  [bold]Wallet Destinations[/]")
-            for asset, info in wdests.items():
-                addr = info.get("address", "")
-                if addr:
-                    lines.append(f"    {asset}: {addr[:16]}...")
-                else:
-                    lines.append(f"    {asset}: [dim]not set[/]")
 
-            self.query_one("#exchange-bals", Static).update("\n".join(lines))
-        except Exception:
-            pass
+        # Wallet balances
+        wallets = data.get("wallets", {})
+        if wallets:
+            lines.append("  [bold]Wallets[/]")
+            for chain, w_data in wallets.items():
+                asset = w_data.get("asset", chain.upper())
+                usdt_val = w_data.get("usdt_value", 0)
+                val_color = "green" if usdt_val > 0 else "dim"
+
+                # Different display for staking vs simple wallets
+                staked = w_data.get("staked", w_data.get("balance", 0))
+                apy = w_data.get("apy_pct", 0)
+                rewards = w_data.get("rewards", 0)
+
+                line = f"    {asset:5s} {staked:>10.4f}"
+                if apy:
+                    apy_color = "green" if apy > 5 else "yellow" if apy > 2 else "dim"
+                    line += f"  [{apy_color}]{apy:.1f}%[/]"
+                if rewards:
+                    line += f"  +{rewards:.4f}"
+                line += f"  [{val_color}]${usdt_val:,.0f}[/]"
+                lines.append(line)
+            lines.append("")
+
+        # Total
+        total = data.get("total_usdt", 0)
+        total_color = "green" if total > 0 else "red"
+        lines.append(f"  [bold]Total Portfolio: [{total_color}]${total:,.2f}[/][/]")
+
+        self.query_one("#exchange-bals", Static).update("\n".join(lines))
+
+    def _refresh_exchange_balances(self):
+        """Render cached balances (called from refresh_secondary)."""
+        self._render_exchange_balances()
 
     def _refresh_fund_flow(self):
         ff_config_path = self._config_dir / "fund-flow.json"
@@ -1216,6 +1634,303 @@ class MoneyPrinterTUI(App):
         except Exception:
             pass
 
+    async def _refresh_strategy_comparison(self):
+        """Build strategy comparison table from trade DBs."""
+        if not self._strat_table_ready:
+            return
+
+        strat_data: dict[str, dict] = {}
+
+        for bot in self._bots:
+            db_path = self._user_data / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
+            if not db_path.exists():
+                continue
+
+            strat = bot["strategy"]
+            if strat not in strat_data:
+                info = STRATEGY_INFO.get(strat, {})
+                strat_data[strat] = {
+                    "type": info.get("type", "?"),
+                    "tf": info.get("timeframe", "?"),
+                    "pnl": 0.0, "trades": 0, "wins": 0,
+                    "durations": [], "drawdowns": [], "pnls": [],
+                }
+
+            try:
+                async with aiosqlite.connect(str(db_path)) as db:
+                    db.row_factory = aiosqlite.Row
+                    cursor = await db.execute(
+                        "SELECT close_profit_abs, close_profit, "
+                        "open_date, close_date "
+                        "FROM trades WHERE close_date IS NOT NULL"
+                    )
+                    for row in await cursor.fetchall():
+                        sd = strat_data[strat]
+                        pnl = row["close_profit_abs"] or 0
+                        sd["pnl"] += pnl
+                        sd["trades"] += 1
+                        sd["pnls"].append(pnl)
+                        if (row["close_profit"] or 0) > 0:
+                            sd["wins"] += 1
+                        # Duration
+                        if row["open_date"] and row["close_date"]:
+                            try:
+                                opened = datetime.fromisoformat(
+                                    str(row["open_date"]).replace("Z", "+00:00")
+                                )
+                                closed = datetime.fromisoformat(
+                                    str(row["close_date"]).replace("Z", "+00:00")
+                                )
+                                dur_h = (closed - opened).total_seconds() / 3600
+                                sd["durations"].append(dur_h)
+                            except Exception:
+                                pass
+            except Exception:
+                continue
+
+        # Populate table
+        table = self.query_one("#strat-compare-table", DataTable)
+        table.clear()
+
+        for strat, sd in sorted(strat_data.items(), key=lambda x: x[1]["pnl"], reverse=True):
+            trades = sd["trades"]
+            wr = (sd["wins"] / trades * 100) if trades > 0 else 0
+            avg_pnl = (sd["pnl"] / trades) if trades > 0 else 0
+            avg_dur = (sum(sd["durations"]) / len(sd["durations"])) if sd["durations"] else 0
+
+            # Max drawdown from cumulative P&L
+            max_dd = 0.0
+            if sd["pnls"]:
+                cumulative = 0.0
+                peak = 0.0
+                for p in sd["pnls"]:
+                    cumulative += p
+                    if cumulative > peak:
+                        peak = cumulative
+                    dd = peak - cumulative
+                    if dd > max_dd:
+                        max_dd = dd
+
+            short_name = strat.replace("Strategy", "")
+            table.add_row(
+                short_name,
+                sd["type"],
+                sd["tf"],
+                f"{sd['pnl']:+.2f}",
+                str(trades),
+                f"{wr:.0f}%",
+                f"{avg_pnl:+.2f}",
+                f"-{max_dd:.2f}",
+                f"{avg_dur:.1f}h",
+                key=strat,
+            )
+
+    def _update_strategy_detail(self, strat_name: str):
+        """Show detailed info for a strategy."""
+        info = STRATEGY_INFO.get(strat_name, {})
+        desc = info.get("desc", "No description available")
+        stype = info.get("type", "?")
+        tf = info.get("timeframe", "?")
+
+        # Find bots running this strategy
+        running_bots = [b for b in self._bots if b["strategy"] == strat_name]
+
+        lines = [
+            f"  [bold]{strat_name}[/]",
+            f"  {desc}",
+            "",
+            f"  Type: {stype}  TF: {tf}",
+            "",
+            f"  [bold]Bots ({len(running_bots)}):[/]",
+        ]
+        for bot in running_bots:
+            running = self._is_bot_running(bot)
+            icon = "[green]●[/]" if running else "[red]○[/]"
+            lines.append(f"    {icon} {bot['key']} ({bot['exchange']}, {bot['mode']})")
+
+        if not running_bots:
+            lines.append("    [dim]No bots configured[/]")
+
+        self.query_one("#strat-detail", Static).update("\n".join(lines))
+
+    def _refresh_alerts(self):
+        """Show recent alerts from health_status.json and health DB."""
+        health_path = self._user_data / "health_status.json"
+        if not health_path.exists():
+            return
+
+        try:
+            data = json.loads(health_path.read_text())
+            failures = data.get("failures", [])
+            ts = data.get("timestamp", "")[:16]
+            healthy = data.get("overall_healthy", True)
+
+            lines = []
+            if healthy:
+                lines.append(f"  [green]● Healthy[/] [dim]{ts}[/]")
+            else:
+                lines.append(f"  [red]● Unhealthy[/] [dim]{ts}[/]")
+
+            if failures:
+                lines.append("")
+                for failure in failures[-6:]:
+                    if failure.startswith("CRITICAL"):
+                        lines.append(f"  [bold red]{failure}[/]")
+                    elif "stale" in failure.lower() or "warning" in failure.lower():
+                        lines.append(f"  [yellow]{failure}[/]")
+                    else:
+                        lines.append(f"  [red]{failure}[/]")
+                if len(failures) > 6:
+                    lines.append(f"  [dim]+{len(failures) - 6} more[/]")
+            else:
+                lines.append("  [dim]No active alerts[/]")
+
+            self.query_one("#alerts-list", Static).update("\n".join(lines))
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
+    # Backtest / Hyperopt
+    # ------------------------------------------------------------------
+
+    def _get_bt_params(self) -> dict[str, str] | None:
+        """Read backtest form values."""
+        try:
+            strategy = self.query_one("#bt-strategy", Select).value
+            exchange = self.query_one("#bt-exchange", Select).value
+            tier = self.query_one("#bt-tier", Select).value
+            months = self.query_one("#bt-months", Select).value
+            if strategy is Select.BLANK:
+                self.notify("Select a strategy first", severity="warning")
+                return None
+            return {
+                "strategy": str(strategy),
+                "exchange": str(exchange),
+                "tier": str(tier),
+                "months": str(months),
+            }
+        except Exception:
+            return None
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "btn-backtest":
+            self._run_bt_command("backtest")
+        elif event.button.id == "btn-hyperopt":
+            self._run_bt_command("hyperopt")
+        elif event.button.id == "btn-bt-stop":
+            self._stop_bt_process()
+
+    def _run_bt_command(self, mode: str):
+        """Launch a backtest or hyperopt in a background worker."""
+        if self._bt_process and self._bt_process.poll() is None:
+            self.notify("A process is already running — stop it first", severity="warning")
+            return
+
+        params = self._get_bt_params()
+        if not params:
+            return
+
+        bt_output = self.query_one("#bt-output", RichLog)
+        bt_output.clear()
+
+        if mode == "backtest":
+            script = PROJECT_ROOT / "scripts" / "run-backtest.sh"
+            cmd = ["bash", str(script), params["strategy"], params["exchange"],
+                   params["tier"], params["months"]]
+        else:
+            script = PROJECT_ROOT / "scripts" / "run-hyperopt.sh"
+            cmd = ["bash", str(script), params["strategy"], params["exchange"],
+                   params["tier"], "500"]  # default 500 epochs
+
+        bt_output.write(f"[bold cyan]{mode.upper()}[/] {params['strategy']} on {params['exchange']}")
+        bt_output.write(f"[dim]$ {' '.join(cmd)}[/]\n")
+
+        self.run_worker(self._stream_bt_output(cmd), exclusive=False)
+
+    async def _stream_bt_output(self, cmd: list[str]):
+        """Stream subprocess output to the backtest RichLog."""
+        try:
+            self._bt_process = await asyncio.to_thread(
+                lambda: subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    cwd=PROJECT_ROOT,
+                )
+            )
+            bt_output = self.query_one("#bt-output", RichLog)
+
+            while True:
+                line = await asyncio.to_thread(self._bt_process.stdout.readline)
+                if not line and self._bt_process.poll() is not None:
+                    break
+                if line:
+                    bt_output.write(line.rstrip())
+
+            rc = self._bt_process.returncode
+            color = "green" if rc == 0 else "red"
+            bt_output.write(f"\n[{color}]Process exited with code {rc}[/]")
+            self._bt_process = None
+        except Exception as exc:
+            try:
+                self.query_one("#bt-output", RichLog).write(f"[red]Error: {exc}[/]")
+            except Exception:
+                pass
+
+    def _stop_bt_process(self):
+        if self._bt_process and self._bt_process.poll() is None:
+            self._bt_process.terminate()
+            self.notify("Process terminated", severity="information")
+            try:
+                self.query_one("#bt-output", RichLog).write("[yellow]TERMINATED[/]")
+            except Exception:
+                pass
+        else:
+            self.notify("No process running", severity="warning")
+
+    # ------------------------------------------------------------------
+    # Log file tailing
+    # ------------------------------------------------------------------
+
+    def _poll_log_file(self):
+        """Read new lines from the selected bot's log file."""
+        if not self._log_bot_key or self._paused:
+            return
+
+        log_path = PROJECT_ROOT / "logs" / f"bot-{self._log_bot_key}.log"
+        if not log_path.exists():
+            return
+
+        try:
+            file_size = log_path.stat().st_size
+
+            # On first open, show last 4KB to avoid flooding
+            if self._log_file_pos == 0 and file_size > 4096:
+                self._log_file_pos = file_size - 4096
+
+            if file_size <= self._log_file_pos:
+                return
+
+            log_output = self.query_one("#log-output", RichLog)
+            with open(log_path, "r", errors="replace") as f:
+                f.seek(self._log_file_pos)
+                new_data = f.read()
+                self._log_file_pos = f.tell()
+
+            for line in new_data.splitlines():
+                # Colorize log levels
+                if " ERROR " in line or "ERROR:" in line:
+                    log_output.write(f"[red]{line}[/]")
+                elif " WARNING " in line or "WARNING:" in line:
+                    log_output.write(f"[yellow]{line}[/]")
+                elif " INFO " in line:
+                    log_output.write(line)
+                else:
+                    log_output.write(f"[dim]{line}[/]")
+        except Exception:
+            pass
+
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
@@ -1266,6 +1981,29 @@ class MoneyPrinterTUI(App):
 
     def action_tab_balances(self):
         self.query_one("#tabs", TabbedContent).active = "tab-balances"
+
+    def action_tab_logs(self):
+        self.query_one("#tabs", TabbedContent).active = "tab-logs"
+
+    def action_tab_backtest(self):
+        self.query_one("#tabs", TabbedContent).active = "tab-backtest"
+
+    def action_tab_strategies(self):
+        self.query_one("#tabs", TabbedContent).active = "tab-strategies"
+        self.run_worker(self._refresh_strategy_comparison())
+
+    def action_fetch_balances_now(self):
+        self.run_worker(self._fetch_balances_async())
+
+    def action(self, action_name: str):
+        """Generic action dispatcher for command palette."""
+        method = getattr(self, f"action_{action_name}", None)
+        if method:
+            result = method()
+            if asyncio.iscoroutine(result):
+                self.run_worker(result)
+        else:
+            self.notify(f"Unknown action: {action_name}", severity="error")
 
     # ------------------------------------------------------------------
     # Bot control actions
