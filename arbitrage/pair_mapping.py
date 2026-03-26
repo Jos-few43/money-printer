@@ -85,6 +85,60 @@ DEX_PAIR_MAP = {
             "dex_pair": "LINK/USDC",
         },
     },
+    "uniswap_arb": {
+        # CEX pair → (token_in, token_out, pool_fee) on Arbitrum
+        "BTC/USDT": {
+            "token_in": "0x2f2a2543B76A4166549F7aaB2e75Bef0aefC5B0f",   # WBTC  # gitleaks:allow
+            "token_out": "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",  # USDT  # gitleaks:allow
+            "pool_fee": 500,
+            "dex_pair": "WBTC/USDT",
+        },
+        "ETH/USDT": {
+            "token_in": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",   # WETH  # gitleaks:allow
+            "token_out": "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",  # USDT  # gitleaks:allow
+            "pool_fee": 500,
+            "dex_pair": "WETH/USDT",
+        },
+        "LINK/USDT": {
+            "token_in": "0xf97f4df75117a78c1A5a0DBb814Af92458539FB4",   # LINK  # gitleaks:allow
+            "token_out": "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",  # USDT  # gitleaks:allow
+            "pool_fee": 3000,
+            "dex_pair": "LINK/USDT",
+        },
+        "ARB/USDT": {
+            "token_in": "0x912CE59144191C1204E64559FE8253a0e49E6548",   # ARB  # gitleaks:allow
+            "token_out": "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",  # USDT  # gitleaks:allow
+            "pool_fee": 500,
+            "dex_pair": "ARB/USDT",
+        },
+    },
+    "uniswap_op": {
+        # CEX pair → (token_in, token_out, pool_fee) on Optimism
+        "BTC/USDT": {
+            "token_in": "0x68f180fcCe6836688e9084f035309E29Bf0A2095",   # WBTC  # gitleaks:allow
+            "token_out": "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58",  # USDT  # gitleaks:allow
+            "pool_fee": 500,
+            "dex_pair": "WBTC/USDT",
+        },
+        "ETH/USDT": {
+            "token_in": "0x4200000000000000000000000000000000000006",     # WETH  # gitleaks:allow
+            "token_out": "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58",  # USDT  # gitleaks:allow
+            "pool_fee": 500,
+            "dex_pair": "WETH/USDT",
+        },
+        "LINK/USDT": {
+            "token_in": "0x350a791Bfc2C21F9Ed5d10980Dad2e2638ffa7f6",   # LINK  # gitleaks:allow
+            "token_out": "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58",  # USDT  # gitleaks:allow
+            "pool_fee": 3000,
+            "dex_pair": "LINK/USDT",
+        },
+        "OP/USDT": {
+            "token_in": "0x4200000000000000000000000000000000000042",     # OP  # gitleaks:allow
+            "token_out": "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58",  # USDT  # gitleaks:allow
+            "pool_fee": 3000,
+            "dex_pair": "OP/USDT",
+        },
+    },
 }
 
 

@@ -9,6 +9,16 @@
         "quoter_address": "0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a",
         "chain_id": 8453
     },
+    "arbitrum": {
+        "rpc_url": "https://arb1.arbitrum.io/rpc",
+        "quoter_address": "0x61fFE014bA17989E743c5F6cB21bF9697530B21e",
+        "chain_id": 42161
+    },
+    "optimism": {
+        "rpc_url": "https://mainnet.optimism.io",
+        "quoter_address": "0x61fFE014bA17989E743c5F6cB21bF9697530B21e",
+        "chain_id": 10
+    },
     "solana": {
         "jupiter_api_url": "https://api.jup.ag/price/v3",
         "api_key": ""

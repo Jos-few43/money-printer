@@ -17,7 +17,7 @@ from arbitrage.dex_price_fetcher import DexPriceFetcher
 logger = logging.getLogger(__name__)
 
 # DEX venue names for type classification
-DEX_VENUES = {"jupiter_sol", "uniswap_eth", "uniswap_base"}
+DEX_VENUES = {"jupiter_sol", "uniswap_eth", "uniswap_base", "uniswap_arb", "uniswap_op"}
 
 
 class UnifiedPriceFetcher:

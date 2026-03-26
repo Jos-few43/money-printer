@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 _UNISWAP_VENUE = {
     "ethereum": "uniswap_eth",
     "base": "uniswap_base",
+    "arbitrum": "uniswap_arb",
+    "optimism": "uniswap_op",
 }
 
 
@@ -45,14 +47,18 @@ class DexPriceFetcher:
                     "gas_cost_usd": jup.gas_cost_usd,
                 }
 
-            elif chain in ("ethereum", "base"):
+            elif chain in ("ethereum", "base", "arbitrum", "optimism"):
                 rpc_url = cfg.get("rpc_url", "")
                 # Prefer Alchemy if API key is available (higher rate limits)
                 alchemy_key = os.environ.get("ALCHEMY_API_KEY", "")
-                if alchemy_key and chain == "ethereum":
-                    rpc_url = f"https://eth-mainnet.g.alchemy.com/v2/{alchemy_key}"
-                elif alchemy_key and chain == "base":
-                    rpc_url = f"https://base-mainnet.g.alchemy.com/v2/{alchemy_key}"
+                alchemy_urls = {
+                    "ethereum": f"https://eth-mainnet.g.alchemy.com/v2/{alchemy_key}",
+                    "base": f"https://base-mainnet.g.alchemy.com/v2/{alchemy_key}",
+                    "arbitrum": f"https://arb-mainnet.g.alchemy.com/v2/{alchemy_key}",
+                    "optimism": f"https://opt-mainnet.g.alchemy.com/v2/{alchemy_key}",
+                }
+                if alchemy_key and chain in alchemy_urls:
+                    rpc_url = alchemy_urls[chain]
                 if not rpc_url:
                     logger.warning("No RPC URL configured for %s — skipping", chain)
                     continue

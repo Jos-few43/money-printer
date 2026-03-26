@@ -1,5 +1,5 @@
 """
-Uniswap v3 Quoter V2 price fetcher for Ethereum and Base.
+Uniswap v3 Quoter V2 price fetcher for Ethereum, Base, Arbitrum, and Optimism.
 
 Uses read-only `quoteExactInputSingle` calls on the Quoter V2 contract to
 get swap prices without executing transactions. Works on both Ethereum L1
@@ -57,12 +57,27 @@ TOKEN_DECIMALS = {
     "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf": 8,   # cbBTC  # gitleaks:allow
     "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913": 6,   # USDC  # gitleaks:allow
     "0x88Fb150BDc53A65fe94Dea0c9BA0a6dAf8C6e196": 18,  # LINK  # gitleaks:allow
+    # Arbitrum
+    "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1": 18,  # WETH  # gitleaks:allow
+    "0x2f2a2543B76A4166549F7aaB2e75Bef0aefC5B0f": 8,   # WBTC  # gitleaks:allow
+    "0xaf88d065e77c8cC2239327C5EDb3A432268e5831": 6,   # USDC  # gitleaks:allow
+    "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9": 6,   # USDT  # gitleaks:allow
+    "0xf97f4df75117a78c1A5a0DBb814Af92458539FB4": 18,  # LINK  # gitleaks:allow
+    "0x912CE59144191C1204E64559FE8253a0e49E6548": 18,  # ARB   # gitleaks:allow
+    # Optimism
+    "0x68f180fcCe6836688e9084f035309E29Bf0A2095": 8,   # WBTC  # gitleaks:allow
+    "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85": 6,   # USDC  # gitleaks:allow
+    "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58": 6,   # USDT  # gitleaks:allow
+    "0x350a791Bfc2C21F9Ed5d10980Dad2e2638ffa7f6": 18,  # LINK  # gitleaks:allow
+    "0x4200000000000000000000000000000000000042": 18,  # OP    # gitleaks:allow
 }
 
 # Gas cost estimates per chain (USD)
 GAS_COST_USD = {
     "ethereum": 5.00,
     "base": 0.05,
+    "arbitrum": 0.02,
+    "optimism": 0.01,
 }
 
 
@@ -75,7 +90,7 @@ class UniswapFetcher:
             abi=QUOTER_V2_ABI,
         )
         # Map chain names to DEX_PAIR_MAP keys
-        _chain_key = {"ethereum": "eth", "base": "base"}.get(chain, chain)
+        _chain_key = {"ethereum": "eth", "base": "base", "arbitrum": "arb", "optimism": "op"}.get(chain, chain)
         self.venue_name = f"uniswap_{_chain_key}"
         self.swap_fee_pct = 0.003  # default 0.30%, overridden per-pair via pool_fee
         self.gas_cost_usd = GAS_COST_USD.get(chain, 5.00)
