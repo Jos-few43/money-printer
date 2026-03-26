@@ -460,6 +460,127 @@ cmd_list() {
     done
 }
 
+cmd_promote() {
+    local key="${1:?Usage: trading-ctl.sh promote <bot-key>}"
+    [[ -n "${BOTS[$key]+x}" ]] || { echo "ERROR: Unknown bot key '$key'" >&2; return 1; }
+
+    local mode
+    mode=$(_bot_field "$key" 3)
+    if [[ "$mode" == "live" ]]; then
+        echo "[$key] Already in live mode — nothing to promote."
+        return 0
+    fi
+
+    # Run graduation evaluator
+    echo "[$key] Running graduation evaluation..."
+    local eval_output
+    if ! eval_output=$(python3 "$BASE_DIR/scripts/evaluate-graduation.py" --bot "$key" --json 2>&1); then
+        echo "[$key] Graduation evaluation failed:"
+        echo "$eval_output"
+        return 1
+    fi
+
+    # Check verdict
+    local verdict
+    verdict=$(echo "$eval_output" | python3 -c "
+import json, sys
+data = json.load(sys.stdin)
+bots = data.get('bots', {})
+for bot_key, info in bots.items():
+    print(info.get('verdict', 'UNKNOWN'))
+    break
+" 2>/dev/null || echo "UNKNOWN")
+
+    if [[ "$verdict" != "READY" ]]; then
+        echo "╔══════════════════════════════════════════╗"
+        echo "║  ✗ NOT READY FOR GRADUATION              ║"
+        echo "╚══════════════════════════════════════════╝"
+        echo ""
+        echo "Verdict: $verdict"
+        echo "Run 'python scripts/evaluate-graduation.py --bot $key' for details."
+        return 1
+    fi
+
+    # Show graduation report
+    echo ""
+    echo "╔══════════════════════════════════════════╗"
+    echo "║  ✓ READY TO GRADUATE                    ║"
+    echo "╠══════════════════════════════════════════╣"
+    echo "║  Bot:      $key"
+    echo "║  Strategy: $(_bot_field "$key" 1)"
+    echo "║  Exchange: $(_bot_field "$key" 2)"
+    echo "║  Tier:     $(_bot_field "$key" 5)"
+    echo "╠══════════════════════════════════════════╣"
+    echo "║  ⚠️  This will switch to LIVE trading    ║"
+    echo "║  Real money will be at risk.             ║"
+    echo "╚══════════════════════════════════════════╝"
+    echo ""
+    read -r -p "Type 'PROMOTE' to confirm: " confirm
+    if [[ "$confirm" != "PROMOTE" ]]; then
+        echo "[$key] Promotion aborted."
+        return 0
+    fi
+
+    # Stop the paper bot
+    echo ""
+    echo "[$key] Stopping paper bot..."
+    _stop_bot "$key"
+    sleep 2
+
+    # Derive live config names
+    local exchange_cfg tier_cfg
+    exchange_cfg=$(_bot_field "$key" 4)
+    tier_cfg=$(_bot_field "$key" 5)
+
+    # Swap paper→live in config names
+    local live_exchange_cfg="${exchange_cfg/paper/live}"
+    local live_tier_cfg="${tier_cfg/paper/live}"
+
+    # If tier doesn't have -paper suffix, append -live
+    if [[ "$live_tier_cfg" == "$tier_cfg" ]]; then
+        live_tier_cfg="${tier_cfg}-live"
+    fi
+
+    # Validate live configs exist
+    if [[ ! -f "$BASE_DIR/config/exchange/${live_exchange_cfg}.json" ]]; then
+        echo "ERROR: Live exchange config not found: config/exchange/${live_exchange_cfg}.json" >&2
+        echo "[$key] Create the live exchange config first."
+        return 1
+    fi
+    if [[ ! -f "$BASE_DIR/config/tiers/${live_tier_cfg}.json" ]]; then
+        echo "ERROR: Live tier config not found: config/tiers/${live_tier_cfg}.json" >&2
+        echo "[$key] Create the live tier config first."
+        return 1
+    fi
+
+    # Derive live bot key
+    local live_key="${key/paper/live}"
+    if [[ "$live_key" == "$key" ]]; then
+        live_key="${key}-live"
+    fi
+
+    echo "[$key] Promoting to live as: $live_key"
+    echo "  Exchange config: $live_exchange_cfg"
+    echo "  Tier config:     $live_tier_cfg"
+
+    # Check if live key already exists in registry
+    if [[ -n "${BOTS[$live_key]+x}" ]]; then
+        echo "[$live_key] Live bot already registered — starting it."
+        _start_bot "$live_key"
+    else
+        echo "[$key] NOTE: Add this live bot to the BOTS array in trading-ctl.sh:"
+        echo "  [$live_key]=\"$(_bot_field "$key" 1):$(_bot_field "$key" 2):live:${live_exchange_cfg}:${live_tier_cfg}:$(_bot_field "$key" 6):yes\""
+        echo ""
+        echo "Then run: trading-ctl.sh start $live_key"
+    fi
+
+    # Log the promotion event
+    local promotion_log="$BASE_DIR/user_data/promotions.log"
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) PROMOTE $key → $live_key (verdict=$verdict)" >> "$promotion_log"
+    echo ""
+    echo "[$key] Promotion complete. Event logged to $promotion_log"
+}
+
 _usage() {
     cat <<EOF
 Usage: trading-ctl.sh <command> [filter]
@@ -471,6 +592,7 @@ Commands:
   status [filter]   Show dashboard with PID, uptime, P&L
   logs <key>        Tail log for a specific bot
   list              Show bot registry
+  promote <key>     Graduate a paper bot to live (with safety checks)
   tui               Launch interactive TUI dashboard
 
 Filters:
@@ -487,6 +609,7 @@ Examples:
   trading-ctl.sh stop kraken
   trading-ctl.sh restart bb-kraken-live
   trading-ctl.sh logs supertrend-kraken
+  trading-ctl.sh promote bb-binanceus-paper
 EOF
 }
 
@@ -505,6 +628,7 @@ main() {
         status)  cmd_status "$@" ;;
         logs)    cmd_logs "$@" ;;
         list)    cmd_list ;;
+        promote) cmd_promote "$@" ;;
         tui)     exec bash "$BASE_DIR/scripts/tui.sh" ;;
         help|--help|-h) _usage ;;
         *)

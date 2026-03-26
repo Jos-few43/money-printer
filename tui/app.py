@@ -698,6 +698,7 @@ class MoneyPrinterTUI(App):
         self._log_bot_table_ready = False
         self._bt_process: subprocess.Popen | None = None
         self._strat_table_ready = False
+        self._graduation_data: dict | None = None
         self.title = "Money Printer"
 
     def compose(self) -> ComposeResult:
@@ -795,7 +796,7 @@ class MoneyPrinterTUI(App):
             table = self.query_one("#strat-compare-table", DataTable)
             table.add_columns(
                 "Strategy", "Type", "TF", "P&L", "Trades", "Win%",
-                "Avg P&L", "Max DD", "Avg Dur",
+                "Avg P&L", "Max DD", "Avg Dur", "Grad",
             )
             table.cursor_type = "row"
             self._strat_table_ready = True
@@ -1221,6 +1222,7 @@ class MoneyPrinterTUI(App):
             "money-printer-digest",
             "money-printer-reserve-rebalance",
             "money-printer-staking",
+            "money-printer-graduation",
         ]
         lines = []
         for timer in timers:
@@ -1639,6 +1641,14 @@ class MoneyPrinterTUI(App):
         if not self._strat_table_ready:
             return
 
+        # Load graduation status
+        grad_path = self._user_data / "graduation_status.json"
+        if grad_path.exists():
+            try:
+                self._graduation_data = json.loads(grad_path.read_text())
+            except Exception:
+                pass
+
         strat_data: dict[str, dict] = {}
 
         for bot in self._bots:
@@ -1712,6 +1722,16 @@ class MoneyPrinterTUI(App):
                         max_dd = dd
 
             short_name = strat.replace("Strategy", "")
+
+            # Find graduation verdict for bots running this strategy
+            grad_verdict = "--"
+            if self._graduation_data:
+                grad_bots = self._graduation_data.get("bots", {})
+                for bk, binfo in grad_bots.items():
+                    if binfo.get("strategy") == strat:
+                        grad_verdict = binfo.get("verdict", "--")
+                        break
+
             table.add_row(
                 short_name,
                 sd["type"],
@@ -1722,6 +1742,7 @@ class MoneyPrinterTUI(App):
                 f"{avg_pnl:+.2f}",
                 f"-{max_dd:.2f}",
                 f"{avg_dur:.1f}h",
+                grad_verdict,
                 key=strat,
             )
 
@@ -1750,6 +1771,34 @@ class MoneyPrinterTUI(App):
 
         if not running_bots:
             lines.append("    [dim]No bots configured[/]")
+
+        # Graduation criteria breakdown
+        if self._graduation_data:
+            grad_bots = self._graduation_data.get("bots", {})
+            for bk, binfo in grad_bots.items():
+                if binfo.get("strategy") != strat_name:
+                    continue
+                verdict = binfo.get("verdict", "?")
+                v_colors = {"READY": "green", "BORDERLINE": "yellow", "NOT READY": "red"}
+                v_color = v_colors.get(verdict, "dim")
+                lines.extend([
+                    "",
+                    f"  [bold]Graduation ({bk}):[/] [{v_color}]{verdict}[/]"
+                    f" ({binfo.get('passed', 0)}/{binfo.get('total', 0)})",
+                ])
+                for crit in binfo.get("criteria", []):
+                    if crit.get("skipped"):
+                        icon = "[dim]○[/]"
+                    elif crit.get("passed"):
+                        icon = "[green]✓[/]"
+                    else:
+                        icon = "[red]✗[/]"
+                    lines.append(
+                        f"    {icon} {crit['name']}: {crit['value']} ({crit['threshold']})"
+                    )
+                for rec in binfo.get("recommendations", []):
+                    lines.append(f"    [yellow]→ {rec}[/]")
+                break
 
         self.query_one("#strat-detail", Static).update("\n".join(lines))
 

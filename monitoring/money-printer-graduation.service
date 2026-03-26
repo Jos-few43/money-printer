@@ -1,0 +1,9 @@
+[Unit]
+Description=Money Printer Strategy Graduation Evaluator
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/home/yish/PROJECTz/money-printer
+Environment=PYTHONPATH=/var/home/yish/PROJECTz/money-printer
+ExecStart=/opt/finops/venv/bin/python /var/home/yish/PROJECTz/money-printer/scripts/evaluate-graduation.py --notify

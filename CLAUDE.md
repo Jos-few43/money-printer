@@ -88,6 +88,13 @@ bash scripts/fund-flow.sh status                # all balances across venues
 bash scripts/fund-flow.sh rebalance [--dry-run] # evaluate thresholds
 bash scripts/fund-flow.sh swap-rates XMR USDT   # compare swap service rates
 
+# Strategy graduation (paper→live evaluation)
+python scripts/evaluate-graduation.py           # evaluate all paper bots
+python scripts/evaluate-graduation.py --bot KEY # evaluate one bot
+python scripts/evaluate-graduation.py --json    # JSON output
+python scripts/evaluate-graduation.py --notify  # Telegram alert for READY bots
+bash scripts/trading-ctl.sh promote <bot-key>   # graduate paper→live (with safety checks)
+
 # Systemd timers (all disabled by default)
 bash scripts/install-timers.sh                  # install units (disabled)
 bash scripts/install-timers.sh status           # show timer status
@@ -127,7 +134,8 @@ bash scripts/install-timers.sh remove           # remove all units
 
 - **Health checker** (`monitoring/health_checker.py`): Reads bot registry dynamically from `trading-ctl.sh`, detects crashes via PID files, sends Telegram alerts for live bot crashes (CRITICAL) and general failures, daily P&L digest at 20:00 UTC, stale bot detection (no trades for 6h+)
 - **Bot registry**: Single source of truth is `scripts/trading-ctl.sh` BOTS array — health checker parses it automatically, no manual sync needed
-- **Systemd timers** in `monitoring/`: health (continuous), digest (daily 20:00 UTC), reserve-rebalance (Sunday 18:00 UTC), staking (Wednesday 12:00 UTC). All installed disabled.
+- **Systemd timers** in `monitoring/`: health (continuous), digest (daily 20:00 UTC), reserve-rebalance (Sunday 18:00 UTC), staking (Wednesday 12:00 UTC), graduation (daily 06:00 UTC). All installed disabled.
+- **Graduation pipeline** (`scripts/evaluate-graduation.py`): Evaluates paper bots against tier-specific thresholds (trades, win rate, Sharpe, drawdown, consistency, time-in-paper). Verdicts: READY/BORDERLINE/NOT READY. Use `trading-ctl.sh promote <key>` to graduate with safety confirmation.
 - **Protections**: All strategies have class-level `protections` (CooldownPeriod, MaxDrawdown, StoplossGuard) — NOT in tier configs (deprecated in Freqtrade 2026.2)
 
 ## Rules

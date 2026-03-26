@@ -26,6 +26,8 @@ UNITS=(
     money-printer-reserve-rebalance.timer
     money-printer-staking.service
     money-printer-staking.timer
+    money-printer-graduation.service
+    money-printer-graduation.timer
 )
 
 ACTION="${1:-install}"
