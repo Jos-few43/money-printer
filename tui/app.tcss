@@ -1,0 +1,254 @@
+/* Money Printer TUI — Textual CSS */
+
+Screen {
+    layout: vertical;
+}
+
+/* ── Dashboard tab ── */
+#dash-top {
+    height: 14;
+    layout: horizontal;
+}
+BotStatusPanel {
+    width: 2fr;
+    border: solid $accent;
+    padding: 0 1;
+}
+#bot-table {
+    height: 1fr;
+}
+#bot-table > .datatable--cursor {
+    background: $accent 30%;
+}
+BotDetailPanel {
+    width: 1fr;
+    border: solid $secondary;
+    padding: 0 1;
+}
+PortfolioPanel {
+    width: 1fr;
+    border: solid $success;
+    padding: 0 1;
+}
+#pnl-spark {
+    height: 2;
+    margin: 0;
+}
+#dash-main {
+    layout: horizontal;
+    height: 1fr;
+}
+#feed {
+    width: 2fr;
+    border: solid $primary;
+}
+#dash-sidebar {
+    width: 24;
+    layout: vertical;
+}
+MarketRegimePanel {
+    width: 1fr;
+    border: solid $warning;
+    padding: 0 1;
+}
+ExchangePanel {
+    width: 1fr;
+    border: solid $secondary;
+    padding: 0 1;
+}
+ResourcePanel {
+    width: 1fr;
+    border: solid $warning;
+    padding: 0 1;
+}
+TimerStatusPanel {
+    width: 1fr;
+    border: solid $primary;
+    padding: 0 1;
+}
+TopStrategiesPanel {
+    width: 1fr;
+    border: solid $accent;
+    padding: 0 1;
+}
+
+/* ── Trades tab ── */
+#trades-top {
+    height: 1fr;
+    layout: horizontal;
+}
+RecentTradesTable {
+    width: 2fr;
+    border: solid $primary;
+    padding: 0 1;
+}
+#trade-filter-input {
+    dock: top;
+    height: 3;
+    margin: 0 0 1 0;
+}
+#trades-table {
+    height: 1fr;
+}
+#trades-right {
+    width: 1fr;
+    layout: vertical;
+}
+OpenTradesPanel {
+    width: 1fr;
+    border: solid $accent;
+    padding: 0 1;
+}
+ArbOpportunities {
+    width: 1fr;
+    border: solid $success;
+    padding: 0 1;
+}
+
+/* ── Balances tab ── */
+#bal-top {
+    height: 1fr;
+    layout: horizontal;
+}
+ExchangeBalancesPanel {
+    width: 1fr;
+    border: solid $success;
+    padding: 0 1;
+}
+StakingPanel {
+    width: 1fr;
+    border: solid $accent;
+    padding: 0 1;
+}
+#bal-bottom {
+    height: 12;
+    layout: horizontal;
+}
+FundFlowPanel {
+    width: 1fr;
+    border: solid $secondary;
+    padding: 0 1;
+}
+TransferHistoryPanel {
+    width: 1fr;
+    border: solid $warning;
+    padding: 0 1;
+}
+AlertsPanel {
+    width: 1fr;
+    border: solid $error;
+    padding: 0 1;
+}
+
+/* ── Backtest tab ── */
+#bt-layout {
+    layout: horizontal;
+    height: 1fr;
+}
+BacktestControls {
+    width: 32;
+    border: solid $accent;
+    padding: 0 1;
+}
+BacktestControls Select {
+    width: 100%;
+    margin: 0 0 1 0;
+}
+BacktestControls Button {
+    width: 100%;
+    margin: 1 0 0 0;
+}
+#bt-main {
+    width: 1fr;
+    layout: vertical;
+}
+BacktestOutput {
+    width: 1fr;
+    height: 1fr;
+    border: solid $primary;
+    padding: 0 1;
+}
+#bt-output {
+    height: 1fr;
+}
+BacktestResultsPanel {
+    width: 1fr;
+    height: 10;
+    border: solid $success;
+    padding: 0 1;
+}
+
+/* ── Strategy tab ── */
+#strat-layout {
+    layout: horizontal;
+    height: 1fr;
+}
+StrategyComparisonTable {
+    width: 2fr;
+    border: solid $accent;
+    padding: 0 1;
+}
+#strat-compare-table {
+    height: 1fr;
+}
+StrategyDetailPanel {
+    width: 1fr;
+    border: solid $secondary;
+    padding: 0 1;
+}
+
+/* ── Logs tab ── */
+#logs-layout {
+    layout: horizontal;
+    height: 1fr;
+}
+LogBotSelector {
+    width: 28;
+    border: solid $secondary;
+    padding: 0 1;
+}
+#log-bot-table {
+    height: 1fr;
+}
+LogViewer {
+    width: 1fr;
+    border: solid $primary;
+    padding: 0 1;
+}
+#log-output {
+    height: 1fr;
+}
+
+/* ── Arb Monitor tab ── */
+#arb-layout {
+    layout: horizontal;
+    height: 1fr;
+}
+ArbSpreadTable {
+    width: 2fr;
+    border: solid $accent;
+    padding: 0 1;
+}
+#arb-filter-input {
+    dock: top;
+    height: 3;
+    margin: 0 0 1 0;
+}
+#arb-spread-table {
+    height: 1fr;
+}
+ArbStatsPanel {
+    width: 1fr;
+    border: solid $success;
+    padding: 0 1;
+}
+#arb-spread-spark {
+    height: 3;
+    margin: 0;
+}
+
+/* ── Shared ── */
+.section-title {
+    text-style: bold;
+    color: $accent;
+}

@@ -1,12 +1,13 @@
 """Money Printer TUI — Textual dashboard for trading bot monitoring.
 
-Layout matches war-games TUI aesthetic: bordered panels with design tokens,
-fractional layout, RichLog live feed, async DB polling.
-
 Tabs:
   1 - Dashboard: bots, portfolio, feed, regime, system
-  2 - Trades: recent trades table, open positions, arb opportunities
+  2 - Trades: recent trades table (filterable), open positions, arb opportunities
   3 - Balances: exchange balances, staking, fund flow
+  4 - Logs: bot log tailing
+  5 - Backtest: strategy backtesting / hyperopt with results summary
+  6 - Strategies: comparison table with graduation status
+  7 - Arb Monitor: dedicated DEX/CEX spread dashboard
 
 Launch:  python -m tui.app
          bash scripts/tui.sh
@@ -15,27 +16,24 @@ Launch:  python -m tui.app
 from __future__ import annotations
 
 import asyncio
-from functools import partial
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
-from datetime import datetime, timedelta, UTC
+from datetime import datetime, UTC
 
 import logging
 
 import aiosqlite
 from textual.app import App, ComposeResult
-from textual.command import Hit, Hits, Provider
 from textual.containers import Horizontal, Vertical
 from textual.widgets import (
     Button,
     DataTable,
     Footer,
     Header,
-    Label,
+    Input,
     RichLog,
     Select,
     Sparkline,
@@ -49,398 +47,23 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from tui.bridge import EventBridge
+from tui.commands import MoneyPrinterCommands
+from tui.constants import STRATEGY_INFO, parse_bot_registry, PROJECT_ROOT
+from tui.panels import (
+    BotStatusPanel, BotDetailPanel, LiveFeed, PortfolioPanel,
+    MarketRegimePanel, ExchangePanel, ResourcePanel,
+    TimerStatusPanel, TopStrategiesPanel,
+    RecentTradesTable, OpenTradesPanel, ArbOpportunities,
+    ExchangeBalancesPanel, StakingPanel, FundFlowPanel,
+    TransferHistoryPanel, AlertsPanel,
+    LogBotSelector, LogViewer,
+    BacktestControls, BacktestOutput, BacktestResultsPanel,
+    StrategyComparisonTable, StrategyDetailPanel,
+    ArbSpreadTable, ArbStatsPanel,
+)
+from tui.screens.help import HelpScreen
 
 logger = logging.getLogger(__name__)
-
-
-# ---------------------------------------------------------------------------
-# Strategy descriptions — shown when a bot is highlighted
-# ---------------------------------------------------------------------------
-
-STRATEGY_INFO: dict[str, dict[str, str]] = {
-    "BollingerBounceStrategy": {
-        "desc": "Bollinger Bands mean reversion. Buys lower band touches, sells upper band.",
-        "timeframe": "15m",
-        "type": "Mean Reversion",
-    },
-    "RSIBBStrategy": {
-        "desc": "RSI + Bollinger Bands combo. RSI confirms oversold/overbought at BB extremes.",
-        "timeframe": "15m",
-        "type": "Mean Reversion",
-    },
-    "MTFStrategy": {
-        "desc": "Multi-timeframe regime detection. 4h trend + 15m entries.",
-        "timeframe": "15m+4h",
-        "type": "Multi-TF",
-    },
-    "SupertrendMomentumStrategy": {
-        "desc": "Supertrend indicator momentum following. Rides strong directional moves.",
-        "timeframe": "1h",
-        "type": "Momentum",
-    },
-    "MACDCrossStrategy": {
-        "desc": "MACD crossover momentum. Signal line crosses trigger entries.",
-        "timeframe": "1h",
-        "type": "Momentum",
-    },
-    "DonchianBreakoutStrategy": {
-        "desc": "Donchian channel breakout. Enters on new highs/lows of N-period range.",
-        "timeframe": "4h",
-        "type": "Breakout",
-    },
-    "TTMSqueezeStrategy": {
-        "desc": "TTM Squeeze volatility expansion. Enters when BB squeezes inside KC.",
-        "timeframe": "1h",
-        "type": "Volatility",
-    },
-    "SqueezeRevStrategy": {
-        "desc": "Volatility squeeze mean reversion. Fades squeeze breakout failures.",
-        "timeframe": "1h",
-        "type": "Mean Reversion",
-    },
-    "RegimeAdaptiveStrategy": {
-        "desc": "Adapts entry logic based on detected market regime (trend/range/spike).",
-        "timeframe": "1h",
-        "type": "Adaptive",
-    },
-    "ArbitrageStrategy": {
-        "desc": "Cross-exchange arb monitor. Detects CEX+DEX price spreads (monitor only).",
-        "timeframe": "1m",
-        "type": "Arbitrage",
-    },
-    "OnChainMomentumStrategy": {
-        "desc": "On-chain signals (volume, whale activity) combined with momentum.",
-        "timeframe": "15m",
-        "type": "On-Chain",
-    },
-    "SentimentMeanReversionStrategy": {
-        "desc": "Sentiment-driven mean reversion. Fades extreme fear/greed readings.",
-        "timeframe": "1h",
-        "type": "Sentiment",
-    },
-    "CrossAssetHedgeStrategy": {
-        "desc": "Cross-asset correlation hedging. Pairs correlated assets for delta-neutral.",
-        "timeframe": "1h",
-        "type": "Hedge",
-    },
-    "BrrStrategy": {
-        "desc": "RSI scalping. Quick in-and-out on RSI extremes with tight stops.",
-        "timeframe": "5m",
-        "type": "Scalping",
-    },
-    "CTIScalpStrategy": {
-        "desc": "CTI-based scalping. Uses Correlation Trend Indicator for short-term entries.",
-        "timeframe": "5m",
-        "type": "Scalping",
-    },
-    "VATSMStrategy": {
-        "desc": "Volume-Adjusted Trend Strength Model. Volume-weighted trend following.",
-        "timeframe": "4h",
-        "type": "Trend",
-    },
-}
-
-
-# ---------------------------------------------------------------------------
-# Bot registry — parsed from trading-ctl.sh (same as health_checker.py)
-# ---------------------------------------------------------------------------
-
-def _parse_bot_registry() -> list[dict[str, str]]:
-    ctl_path = PROJECT_ROOT / "scripts" / "trading-ctl.sh"
-    if not ctl_path.exists():
-        return []
-    text = ctl_path.read_text()
-    bots = []
-    pattern = re.compile(r'\[([^\]]+)\]="([^"]+)"')
-    for match in pattern.finditer(text):
-        key = match.group(1)
-        fields = match.group(2).split(":")
-        if len(fields) < 7:
-            continue
-        bots.append({
-            "key": key,
-            "strategy": fields[0],
-            "exchange": fields[1],
-            "mode": fields[2],
-            "exchange_cfg": fields[3],
-            "tier_cfg": fields[4],
-            "pairlist_cfg": fields[5],
-            "needs_keys": fields[6],
-        })
-    return bots
-
-
-# ---------------------------------------------------------------------------
-# Widgets — Dashboard Tab
-# ---------------------------------------------------------------------------
-
-class BotStatusPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("BOT STATUS  [dim]s=start/stop  g=go live[/]", classes="section-title")
-        yield DataTable(id="bot-table", cursor_type="row")
-
-
-class BotDetailPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("BOT DETAIL", classes="section-title")
-        yield Static("[dim]Select a bot to see details[/]", id="bot-detail")
-
-
-class LiveFeed(RichLog):
-    pass
-
-
-class PortfolioPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("PORTFOLIO", classes="section-title")
-        yield Static("Total P&L: --", id="total-pnl")
-        yield Static("Today: --", id="today-pnl")
-        yield Static("Live: -- | Paper: --", id="live-paper-pnl")
-        yield Static("Win rate: --", id="overall-wr")
-        yield Static("", id="pnl-sparkline-label")
-        yield Sparkline([], id="pnl-spark")
-
-
-class MarketRegimePanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("MARKET REGIME", classes="section-title")
-        yield Static("Regime: --", id="regime-type")
-        yield Static("Volatility: --", id="regime-vol")
-        yield Static("Bucket: --", id="regime-bucket")
-        yield Static("Confidence: --", id="regime-conf")
-        yield Static("Size mult: --", id="regime-mult")
-
-
-class ExchangePanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("EXCHANGES", classes="section-title")
-        yield Static("Kraken: --", id="ex-kraken")
-        yield Static("BinanceUS: --", id="ex-binanceus")
-
-
-class ResourcePanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("SYSTEM", classes="section-title")
-        yield Static("CPU: --", id="sys-cpu")
-        yield Static("Mem: --", id="sys-mem")
-        yield Static("Disk: --", id="sys-disk")
-        yield Static("Bots: --/--", id="sys-bots")
-
-
-class TimerStatusPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("TIMERS", classes="section-title")
-        yield Static("[dim]Loading...[/]", id="timer-status")
-
-
-class TopStrategiesPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("TOP STRATEGIES", classes="section-title")
-        yield Static("Loading...", id="top-strats")
-
-
-# ---------------------------------------------------------------------------
-# Widgets — Trades Tab
-# ---------------------------------------------------------------------------
-
-class RecentTradesTable(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("RECENT TRADES", classes="section-title")
-        yield DataTable(id="trades-table")
-
-
-class OpenTradesPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("OPEN POSITIONS", classes="section-title")
-        yield Static("No open trades", id="open-trades-list")
-
-
-class ArbOpportunities(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("ARB OPPORTUNITIES", classes="section-title")
-        yield Static("Loading...", id="arb-list")
-
-
-# ---------------------------------------------------------------------------
-# Widgets — Balances Tab
-# ---------------------------------------------------------------------------
-
-class ExchangeBalancesPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("EXCHANGE BALANCES", classes="section-title")
-        yield Static("  [dim]Fetching balances...[/]", id="exchange-bals")
-
-
-class StakingPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("STAKING POSITIONS", classes="section-title")
-        yield Static("Loading...", id="staking-list")
-
-
-class FundFlowPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("FUND FLOW CONFIG", classes="section-title")
-        yield Static("Loading...", id="ff-config")
-
-
-class TransferHistoryPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("TRANSFER HISTORY", classes="section-title")
-        yield Static("No transfers yet", id="transfer-history")
-
-
-class AlertsPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("ALERTS", classes="section-title")
-        yield Static("[dim]No alerts[/]", id="alerts-list")
-
-
-# ---------------------------------------------------------------------------
-# Widgets — Logs Tab
-# ---------------------------------------------------------------------------
-
-class LogBotSelector(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("SELECT BOT  [dim]↑↓ to navigate[/]", classes="section-title")
-        yield DataTable(id="log-bot-table", cursor_type="row")
-
-
-class LogViewer(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("LOG OUTPUT", classes="section-title")
-        yield RichLog(id="log-output", highlight=True, markup=True, wrap=True)
-
-
-# ---------------------------------------------------------------------------
-# Widgets — Backtest Tab
-# ---------------------------------------------------------------------------
-
-def _discover_strategies() -> list[tuple[str, str]]:
-    """Find strategy classes in strategies/crypto/."""
-    strat_dir = PROJECT_ROOT / "strategies" / "crypto"
-    strategies = []
-    if strat_dir.exists():
-        for f in sorted(strat_dir.glob("*.py")):
-            if f.name.startswith("_"):
-                continue
-            text = f.read_text()
-            for match in re.finditer(r"class (\w+Strategy)\(", text):
-                name = match.group(1)
-                strategies.append((name, name))
-    return strategies or [("BollingerBounceStrategy", "BollingerBounceStrategy")]
-
-
-def _discover_options(subdir: str, exclude_patterns: list[str] | None = None) -> list[tuple[str, str]]:
-    """Discover config options from a config subdirectory."""
-    config_dir = PROJECT_ROOT / "config" / subdir
-    options = []
-    if config_dir.exists():
-        for f in sorted(config_dir.glob("*.json")):
-            name = f.stem
-            if exclude_patterns and any(p in name for p in exclude_patterns):
-                continue
-            options.append((name, name))
-    return options or [("default", "default")]
-
-
-class BacktestControls(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("BACKTEST / HYPEROPT", classes="section-title")
-        yield Label("Strategy:")
-        yield Select(_discover_strategies(), id="bt-strategy", value=Select.BLANK)
-        yield Label("Exchange:")
-        yield Select(
-            _discover_options("exchange", exclude_patterns=["live", "paper"]),
-            id="bt-exchange",
-            value="binanceus",
-        )
-        yield Label("Tier:")
-        yield Select(
-            _discover_options("tiers", exclude_patterns=["paper", "live"]),
-            id="bt-tier",
-            value="starter",
-        )
-        yield Label("Months:")
-        yield Select(
-            [(str(m), str(m)) for m in [1, 3, 6, 9, 12]],
-            id="bt-months",
-            value="6",
-        )
-        yield Button("Run Backtest", id="btn-backtest", variant="primary")
-        yield Button("Run Hyperopt", id="btn-hyperopt", variant="warning")
-        yield Button("Stop", id="btn-bt-stop", variant="error")
-
-
-class BacktestOutput(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("OUTPUT", classes="section-title")
-        yield RichLog(id="bt-output", highlight=True, markup=True, wrap=True)
-
-
-# ---------------------------------------------------------------------------
-# Widgets — Strategy Comparison Tab
-# ---------------------------------------------------------------------------
-
-class StrategyComparisonTable(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("STRATEGY COMPARISON  [dim]r=refresh[/]", classes="section-title")
-        yield DataTable(id="strat-compare-table", cursor_type="row")
-
-
-class StrategyDetailPanel(Static):
-    def compose(self) -> ComposeResult:
-        yield Static("STRATEGY DETAIL", classes="section-title")
-        yield Static("[dim]Select a strategy to see details[/]", id="strat-detail")
-
-
-# ---------------------------------------------------------------------------
-# Command Palette
-# ---------------------------------------------------------------------------
-
-class MoneyPrinterCommands(Provider):
-    """Custom commands for the command palette (Ctrl+P)."""
-
-    async def search(self, query: str) -> Hits:
-        app = self.app
-        assert isinstance(app, MoneyPrinterTUI)
-
-        commands: list[tuple[str, str, str]] = [
-            # (name, help text, action)
-            ("Dashboard", "Switch to Dashboard tab", "tab_dashboard"),
-            ("Trades", "Switch to Trades tab", "tab_trades"),
-            ("Balances", "Switch to Balances tab", "tab_balances"),
-            ("Logs", "Switch to Logs tab", "tab_logs"),
-            ("Backtest", "Switch to Backtest tab", "tab_backtest"),
-            ("Refresh", "Refresh all data now", "refresh_now"),
-            ("Pause", "Toggle pause/resume", "toggle_pause"),
-            ("Feed", "Toggle live feed visibility", "toggle_feed"),
-            ("Start/Stop Bot", "Start or stop the selected bot", "toggle_bot"),
-            ("Go Live", "Promote selected bot to live", "go_live"),
-            ("Strategies", "Switch to Strategy Comparison tab", "tab_strategies"),
-            ("Fetch Balances", "Fetch exchange balances now", "fetch_balances_now"),
-            ("Quit", "Exit the TUI", "quit"),
-        ]
-
-        # Add per-bot start/stop commands
-        for bot in app._bots:
-            running = app._is_bot_running(bot)
-            verb = "Stop" if running else "Start"
-            commands.append((
-                f"{verb} {bot['key']}",
-                f"{verb} bot {bot['key']} ({bot['exchange']})",
-                f"toggle_bot",
-            ))
-
-        matcher = self.matcher(query)
-        for name, help_text, action in commands:
-            score = matcher.match(name)
-            if score > 0:
-                yield Hit(
-                    score,
-                    matcher.highlight(name),
-                    partial(app.action, action),
-                    help=help_text,
-                )
 
 
 # ---------------------------------------------------------------------------
@@ -449,217 +72,8 @@ class MoneyPrinterCommands(Provider):
 
 class MoneyPrinterTUI(App):
     TITLE = "Money Printer"
+    CSS_PATH = "app.tcss"
     COMMANDS = {MoneyPrinterCommands}
-    CSS = """
-    Screen {
-        layout: vertical;
-    }
-
-    /* ── Dashboard tab ── */
-    #dash-top {
-        height: 14;
-        layout: horizontal;
-    }
-    BotStatusPanel {
-        width: 2fr;
-        border: solid $accent;
-        padding: 0 1;
-    }
-    #bot-table {
-        height: 1fr;
-    }
-    #bot-table > .datatable--cursor {
-        background: $accent 30%;
-    }
-    BotDetailPanel {
-        width: 1fr;
-        border: solid $secondary;
-        padding: 0 1;
-    }
-    PortfolioPanel {
-        width: 1fr;
-        border: solid $success;
-        padding: 0 1;
-    }
-    #pnl-spark {
-        height: 2;
-        margin: 0;
-    }
-    #dash-main {
-        layout: horizontal;
-        height: 1fr;
-    }
-    #feed {
-        width: 2fr;
-        border: solid $primary;
-    }
-    #dash-sidebar {
-        width: 24;
-        layout: vertical;
-    }
-    MarketRegimePanel {
-        width: 1fr;
-        border: solid $warning;
-        padding: 0 1;
-    }
-    ExchangePanel {
-        width: 1fr;
-        border: solid $secondary;
-        padding: 0 1;
-    }
-    ResourcePanel {
-        width: 1fr;
-        border: solid $warning;
-        padding: 0 1;
-    }
-    TimerStatusPanel {
-        width: 1fr;
-        border: solid $primary;
-        padding: 0 1;
-    }
-    TopStrategiesPanel {
-        width: 1fr;
-        border: solid $accent;
-        padding: 0 1;
-    }
-
-    /* ── Trades tab ── */
-    #trades-top {
-        height: 1fr;
-        layout: horizontal;
-    }
-    RecentTradesTable {
-        width: 2fr;
-        border: solid $primary;
-        padding: 0 1;
-    }
-    #trades-table {
-        height: 1fr;
-    }
-    #trades-right {
-        width: 1fr;
-        layout: vertical;
-    }
-    OpenTradesPanel {
-        width: 1fr;
-        border: solid $accent;
-        padding: 0 1;
-    }
-    ArbOpportunities {
-        width: 1fr;
-        border: solid $success;
-        padding: 0 1;
-    }
-
-    /* ── Balances tab ── */
-    #bal-top {
-        height: 1fr;
-        layout: horizontal;
-    }
-    ExchangeBalancesPanel {
-        width: 1fr;
-        border: solid $success;
-        padding: 0 1;
-    }
-    StakingPanel {
-        width: 1fr;
-        border: solid $accent;
-        padding: 0 1;
-    }
-    #bal-bottom {
-        height: 12;
-        layout: horizontal;
-    }
-    FundFlowPanel {
-        width: 1fr;
-        border: solid $secondary;
-        padding: 0 1;
-    }
-    TransferHistoryPanel {
-        width: 1fr;
-        border: solid $warning;
-        padding: 0 1;
-    }
-    AlertsPanel {
-        width: 1fr;
-        border: solid $error;
-        padding: 0 1;
-    }
-
-    /* ── Backtest tab ── */
-    #bt-layout {
-        layout: horizontal;
-        height: 1fr;
-    }
-    BacktestControls {
-        width: 32;
-        border: solid $accent;
-        padding: 0 1;
-    }
-    BacktestControls Select {
-        width: 100%;
-        margin: 0 0 1 0;
-    }
-    BacktestControls Button {
-        width: 100%;
-        margin: 1 0 0 0;
-    }
-    BacktestOutput {
-        width: 1fr;
-        border: solid $primary;
-        padding: 0 1;
-    }
-    #bt-output {
-        height: 1fr;
-    }
-
-    /* ── Strategy tab ── */
-    #strat-layout {
-        layout: horizontal;
-        height: 1fr;
-    }
-    StrategyComparisonTable {
-        width: 2fr;
-        border: solid $accent;
-        padding: 0 1;
-    }
-    #strat-compare-table {
-        height: 1fr;
-    }
-    StrategyDetailPanel {
-        width: 1fr;
-        border: solid $secondary;
-        padding: 0 1;
-    }
-
-    /* ── Logs tab ── */
-    #logs-layout {
-        layout: horizontal;
-        height: 1fr;
-    }
-    LogBotSelector {
-        width: 28;
-        border: solid $secondary;
-        padding: 0 1;
-    }
-    #log-bot-table {
-        height: 1fr;
-    }
-    LogViewer {
-        width: 1fr;
-        border: solid $primary;
-        padding: 0 1;
-    }
-    #log-output {
-        height: 1fr;
-    }
-
-    /* ── Shared ── */
-    .section-title {
-        text-style: bold;
-        color: $accent;
-    }
-    """
 
     BINDINGS = [
         ("1", "tab_dashboard", "Dashboard"),
@@ -668,11 +82,16 @@ class MoneyPrinterTUI(App):
         ("4", "tab_logs", "Logs"),
         ("5", "tab_backtest", "Backtest"),
         ("6", "tab_strategies", "Strategies"),
+        ("7", "tab_arb", "Arb Monitor"),
         ("r", "refresh_now", "Refresh"),
         ("s", "toggle_bot", "Start/Stop"),
         ("g", "go_live", "Go Live"),
         ("f", "toggle_feed", "Feed on/off"),
         ("p", "toggle_pause", "Pause"),
+        ("n", "toggle_notifications", "Notifs on/off"),
+        ("b", "fetch_balances_now", "Balances"),
+        ("question_mark", "show_help", "Help"),
+        ("f1", "show_help", "Help"),
         ("q", "quit", "Quit"),
     ]
 
@@ -681,11 +100,12 @@ class MoneyPrinterTUI(App):
         self._bridge = bridge
         self._paused = False
         self._feed_visible = True
-        self._bots = _parse_bot_registry()
+        self._notifications_enabled = True
+        self._bots = parse_bot_registry()
         self._user_data = PROJECT_ROOT / "user_data"
         self._config_dir = PROJECT_ROOT / "config"
         self._last_trade_ids: dict[str, int] = {}
-        self._pnl_history: list[float] = [0.0] * 24  # hourly P&L for sparkline
+        self._pnl_history: list[float] = [0.0] * 24
         self._trades_table_ready = False
         self._bot_table_ready = False
         self._selected_bot_key: str | None = None
@@ -699,6 +119,9 @@ class MoneyPrinterTUI(App):
         self._bt_process: subprocess.Popen | None = None
         self._strat_table_ready = False
         self._graduation_data: dict | None = None
+        self._trade_filter: str = ""
+        self._arb_filter: str = ""
+        self._arb_table_ready = False
         self.title = "Money Printer"
 
     def compose(self) -> ComposeResult:
@@ -738,11 +161,17 @@ class MoneyPrinterTUI(App):
             with TabPane("Backtest", id="tab-backtest"):
                 with Horizontal(id="bt-layout"):
                     yield BacktestControls()
-                    yield BacktestOutput()
+                    with Vertical(id="bt-main"):
+                        yield BacktestOutput()
+                        yield BacktestResultsPanel()
             with TabPane("Strategies", id="tab-strategies"):
                 with Horizontal(id="strat-layout"):
                     yield StrategyComparisonTable()
                     yield StrategyDetailPanel()
+            with TabPane("Arb Monitor", id="tab-arb"):
+                with Horizontal(id="arb-layout"):
+                    yield ArbSpreadTable()
+                    yield ArbStatsPanel()
         yield Footer()
 
     def on_mount(self):
@@ -750,14 +179,18 @@ class MoneyPrinterTUI(App):
         self._setup_trades_table()
         self._setup_log_bot_table()
         self._setup_strat_table()
+        self._setup_arb_table()
         self.set_interval(2.0, self.refresh_data)
         self.set_interval(0.5, self.consume_events)
         self.set_interval(3.0, self.poll_new_trades)
         self.set_interval(10.0, self.refresh_secondary)
         self.set_interval(60.0, self._fetch_balances_async)
-        # Kick off first balance fetch after a short delay
         self.set_timer(2.0, self._fetch_balances_async)
         self.set_interval(1.0, self._poll_log_file)
+
+    # ------------------------------------------------------------------
+    # Table setup
+    # ------------------------------------------------------------------
 
     def _setup_bot_table(self):
         try:
@@ -785,7 +218,7 @@ class MoneyPrinterTUI(App):
             logs_dir = PROJECT_ROOT / "logs"
             for bot in self._bots:
                 log_file = logs_dir / f"bot-{bot['key']}.log"
-                exists = "●" if log_file.exists() else "○"
+                exists = "\u25cf" if log_file.exists() else "\u25cb"
                 table.add_row(exists, bot["key"], key=bot["key"])
             self._log_bot_table_ready = True
         except Exception:
@@ -803,11 +236,25 @@ class MoneyPrinterTUI(App):
         except Exception:
             pass
 
+    def _setup_arb_table(self):
+        try:
+            table = self.query_one("#arb-spread-table", DataTable)
+            table.add_columns(
+                "Time", "Type", "Pair", "Buy", "Sell",
+                "Net%", "Fees%", "Lat(ms)",
+            )
+            table.cursor_type = "row"
+            self._arb_table_ready = True
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
+    # Row highlight events
+    # ------------------------------------------------------------------
+
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
-        """Update bot detail panel when a row is highlighted in the bot table."""
         if event.row_key is None:
             return
-
         if event.data_table.id == "bot-table":
             bot_key = str(event.row_key.value)
             self._selected_bot_key = bot_key
@@ -827,6 +274,18 @@ class MoneyPrinterTUI(App):
         elif event.data_table.id == "strat-compare-table":
             strat_name = str(event.row_key.value)
             self._update_strategy_detail(strat_name)
+
+    # ------------------------------------------------------------------
+    # Input change events (trade filter, arb filter)
+    # ------------------------------------------------------------------
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        if event.input.id == "trade-filter-input":
+            self._trade_filter = event.value
+            self.run_worker(self._refresh_recent_trades())
+        elif event.input.id == "arb-filter-input":
+            self._arb_filter = event.value
+            self.run_worker(self._refresh_arb_monitor())
 
     # ------------------------------------------------------------------
     # Event bridge consumption
@@ -857,7 +316,7 @@ class MoneyPrinterTUI(App):
                 feed.write(f'[bold cyan]ARB[/] {spread:+.2f}% {route}')
 
     # ------------------------------------------------------------------
-    # Poll SQLite DBs for new trades → live feed
+    # Poll SQLite DBs for new trades → live feed + toast
     # ------------------------------------------------------------------
 
     async def poll_new_trades(self):
@@ -892,6 +351,15 @@ class MoneyPrinterTUI(App):
                             f'{mode_tag} [{color}]EXIT[/] {row["pair"]} '
                             f'| {pnl:+.2f} ({pct:+.1f}%) | {reason} | {bot["key"]}'
                         )
+                        # Toast notification
+                        if self._notifications_enabled:
+                            severity = "warning" if bot["mode"] == "live" else "information"
+                            self.notify(
+                                f'{"LIVE" if bot["mode"] == "live" else "Paper"} EXIT '
+                                f'{row["pair"]} {pnl:+.2f}',
+                                severity=severity,
+                                timeout=5,
+                            )
                         self._last_trade_ids[cache_key] = max(
                             self._last_trade_ids.get(cache_key, 0), row["id"]
                         )
@@ -908,6 +376,14 @@ class MoneyPrinterTUI(App):
                             f'| stake={row["stake_amount"]:.2f} | entry={row["open_rate"]:.6f} '
                             f'| {bot["key"]}'
                         )
+                        if self._notifications_enabled:
+                            severity = "warning" if bot["mode"] == "live" else "information"
+                            self.notify(
+                                f'{"LIVE" if bot["mode"] == "live" else "Paper"} ENTRY '
+                                f'{row["pair"]}',
+                                severity=severity,
+                                timeout=4,
+                            )
                         self._last_trade_ids[cache_key] = max(
                             self._last_trade_ids.get(cache_key, 0), row["id"]
                         )
@@ -935,7 +411,6 @@ class MoneyPrinterTUI(App):
             return
 
         table = self.query_one("#bot-table", DataTable)
-        # Preserve cursor position
         try:
             current_cursor = table.cursor_row
         except Exception:
@@ -945,7 +420,7 @@ class MoneyPrinterTUI(App):
 
         for bot in self._bots:
             running = self._is_bot_running(bot)
-            status_icon = "●" if running else "○"
+            status_icon = "\u25cf" if running else "\u25cb"
             mode_str = "LIVE" if bot["mode"] == "live" else "paper"
 
             pnl_str = "--"
@@ -966,21 +441,14 @@ class MoneyPrinterTUI(App):
                     pass
 
             table.add_row(
-                status_icon,
-                bot["key"],
-                mode_str,
-                bot["exchange"],
-                pnl_str,
-                trade_str,
-                key=bot["key"],
+                status_icon, bot["key"], mode_str, bot["exchange"],
+                pnl_str, trade_str, key=bot["key"],
             )
 
-        # Restore cursor
         if current_cursor < table.row_count:
             table.move_cursor(row=current_cursor)
 
     def _update_bot_detail(self, bot_key: str):
-        """Show detailed info for the selected bot."""
         bot = next((b for b in self._bots if b["key"] == bot_key), None)
         if not bot:
             return
@@ -1008,7 +476,6 @@ class MoneyPrinterTUI(App):
             f"  Pairlist: {bot.get('pairlist_cfg', '?')}",
         ]
 
-        # Add P&L summary
         db_path = self._user_data / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
         if db_path.exists():
             try:
@@ -1036,7 +503,6 @@ class MoneyPrinterTUI(App):
             except Exception:
                 pass
 
-        # Action hints
         if running:
             lines.append("")
             lines.append("  [dim]Press [bold]s[/bold] to stop[/]")
@@ -1055,7 +521,7 @@ class MoneyPrinterTUI(App):
         today_pnl = 0.0
         total_trades = 0
         total_wins = 0
-        hourly_pnl: dict[int, float] = {}  # hour -> pnl
+        hourly_pnl: dict[int, float] = {}
 
         today_start = datetime.now(UTC).strftime("%Y-%m-%d 00:00:00")
 
@@ -1065,7 +531,6 @@ class MoneyPrinterTUI(App):
                 continue
             try:
                 async with aiosqlite.connect(str(db_path)) as db:
-                    # All-time
                     cursor = await db.execute(
                         "SELECT COUNT(*) as cnt, "
                         "COALESCE(SUM(close_profit_abs), 0) as pnl, "
@@ -1082,7 +547,6 @@ class MoneyPrinterTUI(App):
                         else:
                             paper_pnl += row[1]
 
-                    # Today
                     cursor = await db.execute(
                         "SELECT COALESCE(SUM(close_profit_abs), 0) as pnl "
                         "FROM trades WHERE close_date IS NOT NULL AND close_date >= ?",
@@ -1092,7 +556,6 @@ class MoneyPrinterTUI(App):
                     if row:
                         today_pnl += row[0]
 
-                    # Hourly P&L for sparkline (last 24h)
                     cursor = await db.execute(
                         "SELECT strftime('%H', close_date) as hr, "
                         "COALESCE(SUM(close_profit_abs), 0) as pnl "
@@ -1125,7 +588,6 @@ class MoneyPrinterTUI(App):
             f"Win rate: {wr:.1f}% ({total_wins}/{total_trades})"
         )
 
-        # Sparkline: build 24-element list by hour
         now_hour = datetime.now(UTC).hour
         spark_data = []
         for i in range(24):
@@ -1155,10 +617,8 @@ class MoneyPrinterTUI(App):
             mult = state.get("position_size_multiplier", 1.0)
 
             regime_colors = {
-                "trending_up": "green",
-                "trending_down": "red",
-                "ranging": "yellow",
-                "volatility_spike": "bold red",
+                "trending_up": "green", "trending_down": "red",
+                "ranging": "yellow", "volatility_spike": "bold red",
             }
             color = regime_colors.get(regime, "white")
             vol_colors = {"low": "green", "normal": "yellow", "high": "red"}
@@ -1183,12 +643,12 @@ class MoneyPrinterTUI(App):
                 info = exchanges.get(ex_key, {})
                 if info.get("ok"):
                     self.query_one(f"#{display_id}", Static).update(
-                        f"{ex_key.title()}: [green]● online[/]"
+                        f"{ex_key.title()}: [green]\u25cf online[/]"
                     )
                 else:
                     err = info.get("error", "unreachable")[:20]
                     self.query_one(f"#{display_id}", Static).update(
-                        f"{ex_key.title()}: [red]○ {err}[/]"
+                        f"{ex_key.title()}: [red]\u25cb {err}[/]"
                     )
         except Exception:
             pass
@@ -1216,7 +676,6 @@ class MoneyPrinterTUI(App):
             pass
 
     def _refresh_timers(self):
-        """Show systemd timer status for money-printer units."""
         timers = [
             "money-printer-health",
             "money-printer-digest",
@@ -1235,16 +694,16 @@ class MoneyPrinterTUI(App):
                 active = result.stdout.strip()
                 if active == "active":
                     color = "green"
-                    icon = "●"
+                    icon = "\u25cf"
                 elif active == "inactive":
                     color = "dim"
-                    icon = "○"
+                    icon = "\u25cb"
                 else:
                     color = "red"
-                    icon = "○"
+                    icon = "\u25cb"
                 lines.append(f"  {icon} [{color}]{short}[/]")
             except Exception:
-                lines.append(f"  ○ [dim]{short}[/]")
+                lines.append(f"  \u25cb [dim]{short}[/]")
 
         self.query_one("#timer-status", Static).update(
             "\n".join(lines) if lines else "[dim]No timers[/]"
@@ -1286,7 +745,7 @@ class MoneyPrinterTUI(App):
             self.query_one("#top-strats", Static).update("No trades yet")
 
     # ------------------------------------------------------------------
-    # Secondary refresh (10s) — Trades & Balances tabs
+    # Secondary refresh (10s) — Trades, Balances, Arb tabs
     # ------------------------------------------------------------------
 
     async def refresh_secondary(self):
@@ -1300,6 +759,12 @@ class MoneyPrinterTUI(App):
         self._refresh_fund_flow()
         self._refresh_transfer_history()
         self._refresh_alerts()
+        # Only refresh arb monitor when tab is active
+        try:
+            if self.query_one("#tabs", TabbedContent).active == "tab-arb":
+                await self._refresh_arb_monitor()
+        except Exception:
+            pass
 
     async def _refresh_recent_trades(self):
         if not self._trades_table_ready:
@@ -1334,6 +799,14 @@ class MoneyPrinterTUI(App):
 
         all_trades.sort(key=lambda t: t["time"], reverse=True)
 
+        # Apply filter
+        if self._trade_filter:
+            f = self._trade_filter.lower()
+            all_trades = [
+                t for t in all_trades
+                if f in t["pair"].lower() or f in t["bot"].lower() or f in t["reason"].lower()
+            ]
+
         try:
             table = self.query_one("#trades-table", DataTable)
             table.clear()
@@ -1341,13 +814,8 @@ class MoneyPrinterTUI(App):
                 pnl_str = f"{trade['pnl']:+.2f}"
                 pct_str = f"{trade['pct']:+.1f}%"
                 table.add_row(
-                    trade["time"],
-                    trade["bot"][:18],
-                    trade["pair"],
-                    trade["side"],
-                    pnl_str,
-                    pct_str,
-                    trade["reason"][:12],
+                    trade["time"], trade["bot"][:18], trade["pair"],
+                    trade["side"], pnl_str, pct_str, trade["reason"][:12],
                 )
         except Exception:
             pass
@@ -1413,8 +881,8 @@ class MoneyPrinterTUI(App):
                         spread = row["net_profit_pct"]
                         color = "green" if spread > 0.5 else "yellow" if spread > 0.2 else "dim"
                         pair = row["pair_or_path"][:12]
-                        route = f"{row['buy_exchange'][:3]}→{row['sell_exchange'][:3]}"
-                        time_str = (row["timestamp"] or "")[-8:-3]  # HH:MM
+                        route = f"{row['buy_exchange'][:3]}\u2192{row['sell_exchange'][:3]}"
+                        time_str = (row["timestamp"] or "")[-8:-3]
                         lines.append(
                             f"  [{color}]{spread:+.2f}%[/] {pair} {route} {time_str}"
                         )
@@ -1464,7 +932,6 @@ class MoneyPrinterTUI(App):
             self.query_one("#staking-list", Static).update("Staking DB unavailable")
 
     async def _fetch_balances_async(self):
-        """Fetch live balances from exchanges + wallets in a background thread."""
         if self._paused or self._balance_fetching:
             return
 
@@ -1482,11 +949,9 @@ class MoneyPrinterTUI(App):
         finally:
             self._balance_fetching = False
 
-        # Update display from cache
         self._render_exchange_balances()
 
     def _render_exchange_balances(self):
-        """Render balance panel from cached data."""
         if self._cached_balances is None:
             if self._balance_fetching:
                 self.query_one("#exchange-bals", Static).update("  [dim]Fetching balances...[/]")
@@ -1500,14 +965,12 @@ class MoneyPrinterTUI(App):
         data = self._cached_balances
         lines = []
 
-        # Timestamp + status
         status = "[yellow]updating...[/]" if self._balance_fetching else "[green]live[/]"
         lines.append(f"  [dim]{self._balance_last_ts}[/] {status}")
         if self._balance_fetch_error:
             lines.append(f"  [red]Last error: {self._balance_fetch_error}[/]")
         lines.append("")
 
-        # Exchange balances
         exchanges = data.get("exchanges", {})
         for ex_name, ex_data in exchanges.items():
             error = ex_data.get("error")
@@ -1520,7 +983,6 @@ class MoneyPrinterTUI(App):
                 continue
 
             free = ex_data.get("free", {})
-            # Sort by USD value estimate (largest first), show non-zero
             assets = [(asset, amount) for asset, amount in free.items() if amount and amount > 0]
             assets.sort(key=lambda x: x[1], reverse=True)
             for asset, amount in assets[:8]:
@@ -1535,7 +997,6 @@ class MoneyPrinterTUI(App):
                 lines.append("    [dim]no balances[/]")
             lines.append("")
 
-        # Wallet balances
         wallets = data.get("wallets", {})
         if wallets:
             lines.append("  [bold]Wallets[/]")
@@ -1543,12 +1004,9 @@ class MoneyPrinterTUI(App):
                 asset = w_data.get("asset", chain.upper())
                 usdt_val = w_data.get("usdt_value", 0)
                 val_color = "green" if usdt_val > 0 else "dim"
-
-                # Different display for staking vs simple wallets
                 staked = w_data.get("staked", w_data.get("balance", 0))
                 apy = w_data.get("apy_pct", 0)
                 rewards = w_data.get("rewards", 0)
-
                 line = f"    {asset:5s} {staked:>10.4f}"
                 if apy:
                     apy_color = "green" if apy > 5 else "yellow" if apy > 2 else "dim"
@@ -1559,7 +1017,6 @@ class MoneyPrinterTUI(App):
                 lines.append(line)
             lines.append("")
 
-        # Total
         total = data.get("total_usdt", 0)
         total_color = "green" if total > 0 else "red"
         lines.append(f"  [bold]Total Portfolio: [{total_color}]${total:,.2f}[/][/]")
@@ -1567,7 +1024,6 @@ class MoneyPrinterTUI(App):
         self.query_one("#exchange-bals", Static).update("\n".join(lines))
 
     def _refresh_exchange_balances(self):
-        """Render cached balances (called from refresh_secondary)."""
         self._render_exchange_balances()
 
     def _refresh_fund_flow(self):
@@ -1637,11 +1093,9 @@ class MoneyPrinterTUI(App):
             pass
 
     async def _refresh_strategy_comparison(self):
-        """Build strategy comparison table from trade DBs."""
         if not self._strat_table_ready:
             return
 
-        # Load graduation status
         grad_path = self._user_data / "graduation_status.json"
         if grad_path.exists():
             try:
@@ -1682,7 +1136,6 @@ class MoneyPrinterTUI(App):
                         sd["pnls"].append(pnl)
                         if (row["close_profit"] or 0) > 0:
                             sd["wins"] += 1
-                        # Duration
                         if row["open_date"] and row["close_date"]:
                             try:
                                 opened = datetime.fromisoformat(
@@ -1698,7 +1151,6 @@ class MoneyPrinterTUI(App):
             except Exception:
                 continue
 
-        # Populate table
         table = self.query_one("#strat-compare-table", DataTable)
         table.clear()
 
@@ -1708,7 +1160,6 @@ class MoneyPrinterTUI(App):
             avg_pnl = (sd["pnl"] / trades) if trades > 0 else 0
             avg_dur = (sum(sd["durations"]) / len(sd["durations"])) if sd["durations"] else 0
 
-            # Max drawdown from cumulative P&L
             max_dd = 0.0
             if sd["pnls"]:
                 cumulative = 0.0
@@ -1723,7 +1174,6 @@ class MoneyPrinterTUI(App):
 
             short_name = strat.replace("Strategy", "")
 
-            # Find graduation verdict for bots running this strategy
             grad_verdict = "--"
             if self._graduation_data:
                 grad_bots = self._graduation_data.get("bots", {})
@@ -1733,27 +1183,18 @@ class MoneyPrinterTUI(App):
                         break
 
             table.add_row(
-                short_name,
-                sd["type"],
-                sd["tf"],
-                f"{sd['pnl']:+.2f}",
-                str(trades),
-                f"{wr:.0f}%",
-                f"{avg_pnl:+.2f}",
-                f"-{max_dd:.2f}",
-                f"{avg_dur:.1f}h",
-                grad_verdict,
-                key=strat,
+                short_name, sd["type"], sd["tf"],
+                f"{sd['pnl']:+.2f}", str(trades), f"{wr:.0f}%",
+                f"{avg_pnl:+.2f}", f"-{max_dd:.2f}", f"{avg_dur:.1f}h",
+                grad_verdict, key=strat,
             )
 
     def _update_strategy_detail(self, strat_name: str):
-        """Show detailed info for a strategy."""
         info = STRATEGY_INFO.get(strat_name, {})
         desc = info.get("desc", "No description available")
         stype = info.get("type", "?")
         tf = info.get("timeframe", "?")
 
-        # Find bots running this strategy
         running_bots = [b for b in self._bots if b["strategy"] == strat_name]
 
         lines = [
@@ -1766,13 +1207,12 @@ class MoneyPrinterTUI(App):
         ]
         for bot in running_bots:
             running = self._is_bot_running(bot)
-            icon = "[green]●[/]" if running else "[red]○[/]"
+            icon = "[green]\u25cf[/]" if running else "[red]\u25cb[/]"
             lines.append(f"    {icon} {bot['key']} ({bot['exchange']}, {bot['mode']})")
 
         if not running_bots:
             lines.append("    [dim]No bots configured[/]")
 
-        # Graduation criteria breakdown
         if self._graduation_data:
             grad_bots = self._graduation_data.get("bots", {})
             for bk, binfo in grad_bots.items():
@@ -1788,22 +1228,21 @@ class MoneyPrinterTUI(App):
                 ])
                 for crit in binfo.get("criteria", []):
                     if crit.get("skipped"):
-                        icon = "[dim]○[/]"
+                        icon = "[dim]\u25cb[/]"
                     elif crit.get("passed"):
-                        icon = "[green]✓[/]"
+                        icon = "[green]\u2713[/]"
                     else:
-                        icon = "[red]✗[/]"
+                        icon = "[red]\u2717[/]"
                     lines.append(
                         f"    {icon} {crit['name']}: {crit['value']} ({crit['threshold']})"
                     )
                 for rec in binfo.get("recommendations", []):
-                    lines.append(f"    [yellow]→ {rec}[/]")
+                    lines.append(f"    [yellow]\u2192 {rec}[/]")
                 break
 
         self.query_one("#strat-detail", Static).update("\n".join(lines))
 
     def _refresh_alerts(self):
-        """Show recent alerts from health_status.json and health DB."""
         health_path = self._user_data / "health_status.json"
         if not health_path.exists():
             return
@@ -1816,9 +1255,9 @@ class MoneyPrinterTUI(App):
 
             lines = []
             if healthy:
-                lines.append(f"  [green]● Healthy[/] [dim]{ts}[/]")
+                lines.append(f"  [green]\u25cf Healthy[/] [dim]{ts}[/]")
             else:
-                lines.append(f"  [red]● Unhealthy[/] [dim]{ts}[/]")
+                lines.append(f"  [red]\u25cf Unhealthy[/] [dim]{ts}[/]")
 
             if failures:
                 lines.append("")
@@ -1839,11 +1278,137 @@ class MoneyPrinterTUI(App):
             pass
 
     # ------------------------------------------------------------------
+    # Arb Monitor tab
+    # ------------------------------------------------------------------
+
+    async def _refresh_arb_monitor(self):
+        if not self._arb_table_ready:
+            return
+
+        arb_db = self._user_data / "arbitrage_scanner.db"
+        if not arb_db.exists():
+            self.query_one("#arb-stats", Static).update("[dim]No arb data[/]")
+            return
+
+        try:
+            async with aiosqlite.connect(str(arb_db)) as db:
+                db.row_factory = aiosqlite.Row
+
+                # Spread table — last 50 opportunities
+                cursor = await db.execute(
+                    "SELECT timestamp, market_type, pair_or_path, buy_exchange, "
+                    "sell_exchange, net_profit_pct, fees_pct, latency_ms "
+                    "FROM arbitrage_opportunities "
+                    "ORDER BY timestamp DESC LIMIT 50"
+                )
+                rows = await cursor.fetchall()
+
+                table = self.query_one("#arb-spread-table", DataTable)
+                table.clear()
+
+                filtered_rows = rows
+                if self._arb_filter:
+                    f = self._arb_filter.lower()
+                    filtered_rows = [
+                        r for r in rows
+                        if f in (r["pair_or_path"] or "").lower()
+                        or f in (r["buy_exchange"] or "").lower()
+                        or f in (r["sell_exchange"] or "").lower()
+                        or f in (r["market_type"] or "").lower()
+                    ]
+
+                for row in filtered_rows:
+                    time_str = (row["timestamp"] or "")[-8:]
+                    mtype = (row["market_type"] or "?")[:7]
+                    pair = (row["pair_or_path"] or "?")[:12]
+                    buy = (row["buy_exchange"] or "?")[:8]
+                    sell = (row["sell_exchange"] or "?")[:8]
+                    net = row["net_profit_pct"] or 0
+                    fees = row["fees_pct"] or 0
+                    lat = row["latency_ms"] or 0
+                    table.add_row(
+                        time_str, mtype, pair, buy, sell,
+                        f"{net:+.3f}", f"{fees:.3f}", f"{lat:.0f}",
+                    )
+
+                # Stats panel — 24h summary
+                cursor = await db.execute(
+                    "SELECT COUNT(*) as cnt, "
+                    "AVG(net_profit_pct) as avg_spread, "
+                    "MAX(net_profit_pct) as best_spread, "
+                    "SUM(CASE WHEN market_type = 'cex_cex' THEN 1 ELSE 0 END) as cex_cex, "
+                    "SUM(CASE WHEN market_type = 'cex_dex' THEN 1 ELSE 0 END) as cex_dex, "
+                    "SUM(CASE WHEN market_type = 'dex_dex' THEN 1 ELSE 0 END) as dex_dex "
+                    "FROM arbitrage_opportunities "
+                    "WHERE timestamp >= datetime('now', '-24 hours')"
+                )
+                stats = await cursor.fetchone()
+
+                if stats:
+                    cnt = stats["cnt"] or 0
+                    avg_s = stats["avg_spread"] or 0
+                    best_s = stats["best_spread"] or 0
+                    cex_cex = stats["cex_cex"] or 0
+                    cex_dex = stats["cex_dex"] or 0
+                    dex_dex = stats["dex_dex"] or 0
+
+                    stats_lines = [
+                        f"  24h opportunities: [bold]{cnt}[/]",
+                        f"  Avg spread: {avg_s:.3f}%",
+                        f"  Best spread: [green]{best_s:.3f}%[/]",
+                        "",
+                        f"  CEX-CEX: {cex_cex}",
+                        f"  CEX-DEX: {cex_dex}",
+                        f"  DEX-DEX: {dex_dex}",
+                    ]
+
+                    # Top pairs
+                    cursor = await db.execute(
+                        "SELECT pair_or_path, COUNT(*) as cnt, AVG(net_profit_pct) as avg_net "
+                        "FROM arbitrage_opportunities "
+                        "WHERE timestamp >= datetime('now', '-24 hours') "
+                        "GROUP BY pair_or_path ORDER BY cnt DESC LIMIT 5"
+                    )
+                    top_pairs = await cursor.fetchall()
+                    if top_pairs:
+                        stats_lines.append("")
+                        stats_lines.append("  [bold]Top Pairs[/]")
+                        for tp in top_pairs:
+                            pair = (tp["pair_or_path"] or "?")[:12]
+                            stats_lines.append(
+                                f"    {pair}: {tp['cnt']}x avg {tp['avg_net']:.3f}%"
+                            )
+
+                    self.query_one("#arb-stats", Static).update("\n".join(stats_lines))
+
+                # Sparkline — hourly average spread over 24h
+                cursor = await db.execute(
+                    "SELECT strftime('%H', timestamp) as hr, "
+                    "AVG(net_profit_pct) as avg_spread "
+                    "FROM arbitrage_opportunities "
+                    "WHERE timestamp >= datetime('now', '-24 hours') "
+                    "GROUP BY hr ORDER BY hr"
+                )
+                hourly = {int(r["hr"]): r["avg_spread"] for r in await cursor.fetchall()}
+                now_hour = datetime.now(UTC).hour
+                spark_data = []
+                for i in range(24):
+                    hr = (now_hour - 23 + i) % 24
+                    spark_data.append(hourly.get(hr, 0))
+
+                try:
+                    self.query_one("#arb-spread-spark", Sparkline).data = spark_data
+                except Exception:
+                    pass
+
+        except Exception as exc:
+            self.query_one("#arb-stats", Static).update(f"[red]Error: {exc}[/]")
+
+    # ------------------------------------------------------------------
     # Backtest / Hyperopt
     # ------------------------------------------------------------------
 
     def _get_bt_params(self) -> dict[str, str] | None:
-        """Read backtest form values."""
         try:
             strategy = self.query_one("#bt-strategy", Select).value
             exchange = self.query_one("#bt-exchange", Select).value
@@ -1870,9 +1435,8 @@ class MoneyPrinterTUI(App):
             self._stop_bt_process()
 
     def _run_bt_command(self, mode: str):
-        """Launch a backtest or hyperopt in a background worker."""
         if self._bt_process and self._bt_process.poll() is None:
-            self.notify("A process is already running — stop it first", severity="warning")
+            self.notify("A process is already running \u2014 stop it first", severity="warning")
             return
 
         params = self._get_bt_params()
@@ -1889,7 +1453,7 @@ class MoneyPrinterTUI(App):
         else:
             script = PROJECT_ROOT / "scripts" / "run-hyperopt.sh"
             cmd = ["bash", str(script), params["strategy"], params["exchange"],
-                   params["tier"], "500"]  # default 500 epochs
+                   params["tier"], "500"]
 
         bt_output.write(f"[bold cyan]{mode.upper()}[/] {params['strategy']} on {params['exchange']}")
         bt_output.write(f"[dim]$ {' '.join(cmd)}[/]\n")
@@ -1897,7 +1461,6 @@ class MoneyPrinterTUI(App):
         self.run_worker(self._stream_bt_output(cmd), exclusive=False)
 
     async def _stream_bt_output(self, cmd: list[str]):
-        """Stream subprocess output to the backtest RichLog."""
         try:
             self._bt_process = await asyncio.to_thread(
                 lambda: subprocess.Popen(
@@ -1921,6 +1484,10 @@ class MoneyPrinterTUI(App):
             color = "green" if rc == 0 else "red"
             bt_output.write(f"\n[{color}]Process exited with code {rc}[/]")
             self._bt_process = None
+
+            # Auto-load results on success
+            if rc == 0:
+                self._load_backtest_results()
         except Exception as exc:
             try:
                 self.query_one("#bt-output", RichLog).write(f"[red]Error: {exc}[/]")
@@ -1938,12 +1505,68 @@ class MoneyPrinterTUI(App):
         else:
             self.notify("No process running", severity="warning")
 
+    def _load_backtest_results(self):
+        """Load and display the most recent backtest results."""
+        results_dir = self._user_data / "backtest_results"
+        if not results_dir.exists():
+            return
+
+        last_result_path = results_dir / ".last_result.json"
+        if not last_result_path.exists():
+            return
+
+        try:
+            last_ref = json.loads(last_result_path.read_text())
+            latest_file = last_ref.get("latest_backtest")
+            if not latest_file:
+                return
+
+            # Try to find the .meta.json for this result
+            meta_files = sorted(results_dir.glob("*.meta.json"), key=lambda f: f.stat().st_mtime)
+            if not meta_files:
+                return
+
+            meta = json.loads(meta_files[-1].read_text())
+
+            # Extract strategy results from meta
+            lines = ["  [bold]Latest Backtest Results[/]", ""]
+
+            for strat_name, strat_data in meta.items():
+                if not isinstance(strat_data, dict):
+                    continue
+
+                trades = strat_data.get("total_trades", 0)
+                if trades == 0:
+                    lines.append(f"  {strat_name}: No trades")
+                    continue
+
+                profit = strat_data.get("profit_total_abs", 0)
+                profit_pct = strat_data.get("profit_total", 0) * 100
+                wr = strat_data.get("win_rate", 0) * 100 if strat_data.get("win_rate") else 0
+                max_dd = strat_data.get("max_drawdown", 0) * 100 if strat_data.get("max_drawdown") else 0
+                avg_dur = strat_data.get("holding_avg", "?")
+                pf = strat_data.get("profit_factor", 0)
+
+                pnl_color = "green" if profit >= 0 else "red"
+                short_name = strat_name.replace("Strategy", "")
+                lines.extend([
+                    f"  [bold]{short_name}[/]",
+                    f"    P&L: [{pnl_color}]{profit:+.2f}[/] ({profit_pct:+.1f}%)",
+                    f"    Trades: {trades}  Win rate: {wr:.0f}%",
+                    f"    Max DD: {max_dd:.1f}%  PF: {pf:.2f}",
+                    f"    Avg duration: {avg_dur}",
+                    "",
+                ])
+
+            self.query_one("#bt-results", Static).update("\n".join(lines))
+        except Exception:
+            pass
+
     # ------------------------------------------------------------------
     # Log file tailing
     # ------------------------------------------------------------------
 
     def _poll_log_file(self):
-        """Read new lines from the selected bot's log file."""
         if not self._log_bot_key or self._paused:
             return
 
@@ -1954,7 +1577,6 @@ class MoneyPrinterTUI(App):
         try:
             file_size = log_path.stat().st_size
 
-            # On first open, show last 4KB to avoid flooding
             if self._log_file_pos == 0 and file_size > 4096:
                 self._log_file_pos = file_size - 4096
 
@@ -1968,7 +1590,6 @@ class MoneyPrinterTUI(App):
                 self._log_file_pos = f.tell()
 
             for line in new_data.splitlines():
-                # Colorize log levels
                 if " ERROR " in line or "ERROR:" in line:
                     log_output.write(f"[red]{line}[/]")
                 elif " WARNING " in line or "WARNING:" in line:
@@ -2022,6 +1643,14 @@ class MoneyPrinterTUI(App):
             feed.write("[bold yellow]PAUSED[/]")
             self.sub_title = "PAUSED"
 
+    def action_toggle_notifications(self):
+        self._notifications_enabled = not self._notifications_enabled
+        state = "ON" if self._notifications_enabled else "OFF"
+        self.notify(f"Trade notifications: {state}", severity="information")
+
+    def action_show_help(self):
+        self.push_screen(HelpScreen())
+
     def action_tab_dashboard(self):
         self.query_one("#tabs", TabbedContent).active = "tab-dash"
 
@@ -2040,6 +1669,10 @@ class MoneyPrinterTUI(App):
     def action_tab_strategies(self):
         self.query_one("#tabs", TabbedContent).active = "tab-strategies"
         self.run_worker(self._refresh_strategy_comparison())
+
+    def action_tab_arb(self):
+        self.query_one("#tabs", TabbedContent).active = "tab-arb"
+        self.run_worker(self._refresh_arb_monitor())
 
     def action_fetch_balances_now(self):
         self.run_worker(self._fetch_balances_async())
@@ -2064,7 +1697,6 @@ class MoneyPrinterTUI(App):
         return next((b for b in self._bots if b["key"] == self._selected_bot_key), None)
 
     def _run_trading_ctl(self, *args: str) -> tuple[bool, str]:
-        """Run trading-ctl.sh command synchronously."""
         ctl_path = PROJECT_ROOT / "scripts" / "trading-ctl.sh"
         try:
             result = subprocess.run(
@@ -2080,10 +1712,9 @@ class MoneyPrinterTUI(App):
             return False, str(exc)
 
     def action_toggle_bot(self):
-        """Start or stop the selected bot."""
         bot = self._get_selected_bot()
         if not bot:
-            self.notify("No bot selected — highlight a bot first", severity="warning")
+            self.notify("No bot selected \u2014 highlight a bot first", severity="warning")
             return
 
         feed = self.query_one("#feed", LiveFeed)
@@ -2100,9 +1731,8 @@ class MoneyPrinterTUI(App):
                 self.notify(f'Failed to stop {bot["key"]}', severity="error")
         else:
             if bot["mode"] == "live":
-                # Live bots need confirmation
                 self.notify(
-                    f'Live bot {bot["key"]} — use terminal: trading-ctl.sh start {bot["key"]}',
+                    f'Live bot {bot["key"]} \u2014 use terminal: trading-ctl.sh start {bot["key"]}',
                     severity="warning",
                     timeout=8,
                 )
@@ -2121,14 +1751,12 @@ class MoneyPrinterTUI(App):
                 feed.write(f'[bold red]START FAILED[/] {bot["key"]}: {output}')
                 self.notify(f'Failed to start {bot["key"]}', severity="error")
 
-        # Refresh detail panel
         self._update_bot_detail(bot["key"])
 
     def action_go_live(self):
-        """Promote selected paper bot to live (requires terminal confirmation)."""
         bot = self._get_selected_bot()
         if not bot:
-            self.notify("No bot selected — highlight a bot first", severity="warning")
+            self.notify("No bot selected \u2014 highlight a bot first", severity="warning")
             return
 
         feed = self.query_one("#feed", LiveFeed)
@@ -2137,9 +1765,8 @@ class MoneyPrinterTUI(App):
             self.notify(f'{bot["key"]} is already live', severity="warning")
             return
 
-        # Going live is dangerous — never auto-execute from TUI
         feed.write(
-            f'[bold yellow]GO LIVE[/] {bot["key"]} — '
+            f'[bold yellow]GO LIVE[/] {bot["key"]} \u2014 '
             f'requires terminal confirmation for safety.'
         )
         feed.write(
