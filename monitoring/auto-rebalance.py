@@ -620,66 +620,77 @@ def run_auto_rebalance(
                     )  # Keep 10% buffer
 
                     if suggested_usdt >= min_trade:
-                         log.info(
-                             f"Placing buy order for {pair}: ${suggested_usdt:.2f} USDT"
-                         )
+                        log.info(
+                            f"Placing buy order for {pair}: ${suggested_usdt:.2f} USDT"
+                        )
 
-                         if live:
-                             try:
-                                 # Execute market buy
-                                 amount = suggested_usdt / market_data.close
-                                 order = kraken_client.create_market_buy_order(
-                                     pair, amount
-                                 )
-                                 filled_amount = float(order.get("filled") or amount)
-                                 
-                                  # Extract fee information from order
-                                  fee_info = order.get('fee', {})
-                                  fee_cost = float(fee_info.get('cost', 0)) if fee_info else 0
-                                  fee_currency = fee_info.get('currency', 'USDT') if fee_info else 'USDT'
-                                  
-                                  log.info(
-                                      f"BOUGHT {pair}: {filled_amount:.6f} for ${suggested_usdt:.2f} USDT"
-                                      f"{f' | Fee: {fee_cost:.6f} {fee_currency}' if fee_cost > 0 else ''}"
-                                  )
-                                  
-                                  # Record trade for performance metrics
-                                  _record_trade("BUY", pair, filled_amount, market_data.close, fee_cost, fee_currency)
-                                  _update_balances(kraken_client)
+                        if live:
+                            try:
+                                # Execute market buy
+                                amount = suggested_usdt / market_data.close
+                                order = kraken_client.create_market_buy_order(
+                                    pair, amount
+                                )
+                                filled_amount = float(order.get("filled") or amount)
 
-                                 # Optionally stake immediately
-                                 if config.get("stake_after_buy", True):
-                                     # Extract base asset (e.g., BTC from BTC/USDT)
-                                     base_asset = pair.split("/")[0]
-                                     stake_asset(
-                                         kraken_client,
-                                         base_asset,
-                                         filled_amount,
-                                         config,
-                                         log,
-                                         live=True,
-                                     )
+                                # Extract fee information from order
+                                fee_info = order.get("fee", {})
+                                fee_cost = (
+                                    float(fee_info.get("cost", 0)) if fee_info else 0
+                                )
+                                fee_currency = (
+                                    fee_info.get("currency", "USDT")
+                                    if fee_info
+                                    else "USDT"
+                                )
 
-                             except Exception as e:
-                                 log.error(
-                                     f"Failed to execute buy order for {pair}: {e}"
-                                 )
-                         else:
-                             log.info(
-                                 f"[DRY RUN] Would buy {pair}: ${suggested_usdt:.2f} USDT (~{suggested_usdt / market_data.close:.6f} {pair.split('/')[0]})"
-                             )
+                                log.info(
+                                    f"BOUGHT {pair}: {filled_amount:.6f} for ${suggested_usdt:.2f} USDT"
+                                    f"{f' | Fee: {fee_cost:.6f} {fee_currency}' if fee_cost > 0 else ''}"
+                                )
 
-                             # Optionally stake immediately (dry run)
-                             if config.get("stake_after_buy", True):
-                                 base_asset = pair.split("/")[0]
-                                 stake_asset(
-                                     kraken_client,
-                                     base_asset,
-                                     suggested_usdt / market_data.close,
-                                     config,
-                                     log,
-                                     live=False,
-                                 )
+                                # Record trade for performance metrics
+                                _record_trade(
+                                    "BUY",
+                                    pair,
+                                    filled_amount,
+                                    market_data.close,
+                                    fee_cost,
+                                    fee_currency,
+                                )
+                                _update_balances(kraken_client)
+
+                                # Optionally stake immediately
+                                if config.get("stake_after_buy", True):
+                                    # Extract base asset (e.g., BTC from BTC/USDT)
+                                    base_asset = pair.split("/")[0]
+                                    stake_asset(
+                                        kraken_client,
+                                        base_asset,
+                                        filled_amount,
+                                        config,
+                                        log,
+                                        live=True,
+                                    )
+
+                            except Exception as e:
+                                log.error(f"Failed to execute buy order for {pair}: {e}")
+                        else:
+                            log.info(
+                                f"[DRY RUN] Would buy {pair}: ${suggested_usdt:.2f} USDT (~{suggested_usdt / market_data.close:.6f} {pair.split('/')[0]})"
+                            )
+
+                            # Optionally stake immediately (dry run)
+                            if config.get("stake_after_buy", True):
+                                base_asset = pair.split("/")[0]
+                                stake_asset(
+                                    kraken_client,
+                                    base_asset,
+                                    suggested_usdt / market_data.close,
+                                    config,
+                                    log,
+                                    live=False,
+                                )
 
                         last_signal_time[pair] = now
                         actions_taken += 1
@@ -710,26 +721,32 @@ def run_auto_rebalance(
                                 f"Placing sell order for {pair}: {suggested_amount:.6f} ({suggested_usdt:.2f} USDT)"
                             )
 
-                             if live:
-                                 try:
-                                     # Execute market sell
-                                     order = kraken_client.create_market_sell_order(
-                                         pair, suggested_amount
-                                     )
-                                     filled_amount = float(
-                                         order.get("filled") or suggested_amount
-                                     )
-                                     received_usdt = filled_amount * market_data.close
-                                     
-                                     # Extract fee information from order
-                                     fee_info = order.get('fee', {})
-                                     fee_cost = float(fee_info.get('cost', 0)) if fee_info else 0
-                                     fee_currency = fee_info.get('currency', 'USDT') if fee_info else 'USDT'
-                                     
-                                     log.info(
-                                         f"SOLD {pair}: {filled_amount:.6f} for ${received_usdt:.2f} USDT"
-                                         f"{f' | Fee: {fee_cost:.6f} {fee_currency}' if fee_cost > 0 else ''}"
-                                     )
+                            if live:
+                                try:
+                                    # Execute market sell
+                                    order = kraken_client.create_market_sell_order(
+                                        pair, suggested_amount
+                                    )
+                                    filled_amount = float(
+                                        order.get("filled") or suggested_amount
+                                    )
+                                    received_usdt = filled_amount * market_data.close
+
+                                    # Extract fee information from order
+                                    fee_info = order.get("fee", {})
+                                    fee_cost = (
+                                        float(fee_info.get("cost", 0)) if fee_info else 0
+                                    )
+                                    fee_currency = (
+                                        fee_info.get("currency", "USDT")
+                                        if fee_info
+                                        else "USDT"
+                                    )
+
+                                    log.info(
+                                        f"SOLD {pair}: {filled_amount:.6f} for ${received_usdt:.2f} USDT"
+                                        f"{f' | Fee: {fee_cost:.6f} {fee_currency}' if fee_cost > 0 else ''}"
+                                    )
 
                                     # Optionally rebalance profits to high-yield assets
                                     if config.get(
@@ -742,9 +759,7 @@ def run_auto_rebalance(
                                         )
 
                                 except Exception as e:
-                                    log.error(
-                                        f"Failed to execute sell order for {pair}: {e}"
-                                    )
+                                    log.error(f"Failed to execute sell order for {pair}: {e}")
                             else:
                                 log.info(
                                     f"[DRY RUN] Would sell {pair}: {suggested_amount:.6f} ({suggested_usdt:.2f} USDT)"
@@ -767,17 +782,17 @@ def run_auto_rebalance(
                 log.error(f"Error processing pair {pair}: {e}")
                 continue
 
-         if actions_taken == 0:
-             log.info("No actionable signals detected in this cycle")
-         else:
-             log.info(f"Completed cycle with {actions_taken} action(s)")
-         
-         # Check for emergency stop conditions
-         if _check_emergency_stop():
-             log.warning("Emergency stop conditions met - halting auto-rebalancing")
-             return 1  # Return error code to indicate emergency stop
+        if actions_taken == 0:
+            log.info("No actionable signals detected in this cycle")
+        else:
+            log.info(f"Completed cycle with {actions_taken} action(s)")
 
-         return 0
+        # Check for emergency stop conditions
+        if _check_emergency_stop():
+            log.warning("Emergency stop conditions met - halting auto-rebalancing")
+            return 1  # Return error code to indicate emergency stop
+
+        return 0
 
     except Exception as e:
         log.error(f"Auto-rebalance failed: {e}")
