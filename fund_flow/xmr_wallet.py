@@ -56,7 +56,9 @@ class XMRWalletClient:
             payload["params"] = params
 
         try:
-            resp = requests.post(self.url, json=payload, auth=self.auth, timeout=30)
+            resp = requests.post(
+                self.url, json=payload, auth=self.auth, timeout=30
+            )
             resp.raise_for_status()
         except requests.ConnectionError:
             raise XMRWalletError(
@@ -69,7 +71,9 @@ class XMRWalletClient:
         data = resp.json()
         if "error" in data:
             err = data["error"]
-            raise XMRWalletError(f"RPC error {err.get('code')}: {err.get('message')}")
+            raise XMRWalletError(
+                f"RPC error {err.get('code')}: {err.get('message')}"
+            )
         return data.get("result", {})
 
     def get_balance(self) -> dict:
@@ -118,15 +122,12 @@ class XMRWalletClient:
         Returns: {"tx_hash": str, "fee": int (piconero), "amount": int (piconero)}
         """
         amount_pico = int(amount_xmr * PICONERO)
-        result = self._rpc(
-            "transfer",
-            {
-                "destinations": [{"amount": amount_pico, "address": address}],
-                "priority": priority,
-                "get_tx_key": True,
-                "get_tx_hex": False,
-            },
-        )
+        result = self._rpc("transfer", {
+            "destinations": [{"amount": amount_pico, "address": address}],
+            "priority": priority,
+            "get_tx_key": True,
+            "get_tx_hex": False,
+        })
         return {
             "tx_hash": result.get("tx_hash", ""),
             "tx_key": result.get("tx_key", ""),
@@ -141,17 +142,15 @@ class XMRWalletClient:
         transfers = []
         for direction in ("in", "out"):
             for tx in result.get(direction, []):
-                transfers.append(
-                    {
-                        "direction": direction,
-                        "tx_hash": tx.get("txid", ""),
-                        "amount_xmr": tx.get("amount", 0) / PICONERO,
-                        "fee_xmr": tx.get("fee", 0) / PICONERO,
-                        "height": tx.get("height", 0),
-                        "timestamp": tx.get("timestamp", 0),
-                        "confirmations": tx.get("confirmations", 0),
-                    }
-                )
+                transfers.append({
+                    "direction": direction,
+                    "tx_hash": tx.get("txid", ""),
+                    "amount_xmr": tx.get("amount", 0) / PICONERO,
+                    "fee_xmr": tx.get("fee", 0) / PICONERO,
+                    "height": tx.get("height", 0),
+                    "timestamp": tx.get("timestamp", 0),
+                    "confirmations": tx.get("confirmations", 0),
+                })
         return sorted(transfers, key=lambda t: t["timestamp"], reverse=True)
 
     def is_available(self) -> bool:

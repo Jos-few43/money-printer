@@ -6,6 +6,7 @@ import sys
 from dataclasses import dataclass
 from .coinbase_data import CoinbaseDataFetcher
 
+
 logger = logging.getLogger(__name__)
 
 

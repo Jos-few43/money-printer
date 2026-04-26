@@ -73,18 +73,8 @@ class MTFStrategy(IStrategy):
 
     protections = [
         {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {
-            "method": "MaxDrawdown",
-            "lookback_period": 60,
-            "max_allowed_drawdown": 0.08,
-            "trade_limit": 3,
-        },
-        {
-            "method": "StoplossGuard",
-            "lookback_period": 24,
-            "trade_limit": 3,
-            "stop_duration": 60,
-        },
+        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
+        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
     ]
 
     def informative_pairs(self):
@@ -115,8 +105,9 @@ class MTFStrategy(IStrategy):
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
         # 4h regime: EMA(21) rising AND price above EMA(50)
         # @informative columns are prefixed with "{col}_4h"
-        regime_bullish = (dataframe["ema_21_4h"] > dataframe["ema_21_4h"].shift(3)) & (
-            dataframe["close"] > dataframe["ema_50_4h"]
+        regime_bullish = (
+            (dataframe["ema_21_4h"] > dataframe["ema_21_4h"].shift(3))
+            & (dataframe["close"] > dataframe["ema_50_4h"])
         )
 
         # 15m mean-reversion entry
@@ -135,8 +126,9 @@ class MTFStrategy(IStrategy):
 
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
         # 4h trend flipped bearish
-        regime_bearish = (dataframe["ema_21_4h"] < dataframe["ema_21_4h"].shift(3)) | (
-            dataframe["close"] < dataframe["ema_50_4h"]
+        regime_bearish = (
+            (dataframe["ema_21_4h"] < dataframe["ema_21_4h"].shift(3))
+            | (dataframe["close"] < dataframe["ema_50_4h"])
         )
 
         dataframe.loc[

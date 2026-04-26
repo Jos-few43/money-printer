@@ -20,7 +20,6 @@ CONFIG_PATH = os.path.join(
 @dataclass
 class RateComparison:
     """A rate from any source (swap service or CEX)."""
-
     source: str  # "changenow", "sideshift", "trocador:provider", "kraken", etc.
     source_type: str  # "swap" or "cex"
     from_currency: str
@@ -53,18 +52,14 @@ def create_services(config: dict = None) -> list[SwapService]:
         services.append(ChangeNowService())
     if "sideshift" in enabled:
         sscfg = config.get("sideshift", {})
-        services.append(
-            SideShiftService(
-                affiliate_id=sscfg.get("affiliate_id", ""),
-            )
-        )
+        services.append(SideShiftService(
+            affiliate_id=sscfg.get("affiliate_id", ""),
+        ))
     if "trocador" in enabled:
         tcfg = config.get("trocador", {})
-        services.append(
-            TrocadorService(
-                affiliate_id=tcfg.get("affiliate_id", ""),
-            )
-        )
+        services.append(TrocadorService(
+            affiliate_id=tcfg.get("affiliate_id", ""),
+        ))
 
     return services
 
@@ -96,25 +91,8 @@ class SwapRateComparator:
                     # Trocador returns multiple quotes from sub-services
                     quotes = svc.get_all_estimates(from_cur, to_cur, amount)
                     for q in quotes[:5]:  # top 5 from trocador
-                        results.append(
-                            RateComparison(
-                                source=q.service,
-                                source_type="swap",
-                                from_currency=from_cur.upper(),
-                                to_currency=to_cur.upper(),
-                                rate=q.rate,
-                                net_amount=q.to_amount,
-                                fee_estimate=q.network_fee,
-                                estimated_minutes=q.estimated_minutes,
-                                min_amount=q.min_amount,
-                                max_amount=q.max_amount,
-                            )
-                        )
-                else:
-                    q = svc.get_estimate(from_cur, to_cur, amount)
-                    results.append(
-                        RateComparison(
-                            source=svc.service_name,
+                        results.append(RateComparison(
+                            source=q.service,
                             source_type="swap",
                             from_currency=from_cur.upper(),
                             to_currency=to_cur.upper(),
@@ -124,34 +102,41 @@ class SwapRateComparator:
                             estimated_minutes=q.estimated_minutes,
                             min_amount=q.min_amount,
                             max_amount=q.max_amount,
-                        )
-                    )
+                        ))
+                else:
+                    q = svc.get_estimate(from_cur, to_cur, amount)
+                    results.append(RateComparison(
+                        source=svc.service_name,
+                        source_type="swap",
+                        from_currency=from_cur.upper(),
+                        to_currency=to_cur.upper(),
+                        rate=q.rate,
+                        net_amount=q.to_amount,
+                        fee_estimate=q.network_fee,
+                        estimated_minutes=q.estimated_minutes,
+                        min_amount=q.min_amount,
+                        max_amount=q.max_amount,
+                    ))
             except Exception as e:
-                logger.warning(
-                    "Failed to get %s rate from %s: %s",
-                    f"{from_cur}/{to_cur}",
-                    svc.service_name,
-                    e,
-                )
+                logger.warning("Failed to get %s rate from %s: %s",
+                             f"{from_cur}/{to_cur}", svc.service_name, e)
 
         # CEX spot prices for comparison
         cex_rate = self._get_cex_rate(from_cur, to_cur)
         if cex_rate:
             for exchange, rate in cex_rate.items():
-                results.append(
-                    RateComparison(
-                        source=exchange,
-                        source_type="cex",
-                        from_currency=from_cur.upper(),
-                        to_currency=to_cur.upper(),
-                        rate=rate,
-                        net_amount=amount * rate,  # before trading fees
-                        fee_estimate=0,  # CEX fees vary
-                        estimated_minutes=0,
-                        min_amount=0,
-                        max_amount=999999,
-                    )
-                )
+                results.append(RateComparison(
+                    source=exchange,
+                    source_type="cex",
+                    from_currency=from_cur.upper(),
+                    to_currency=to_cur.upper(),
+                    rate=rate,
+                    net_amount=amount * rate,  # before trading fees
+                    fee_estimate=0,  # CEX fees vary
+                    estimated_minutes=0,
+                    min_amount=0,
+                    max_amount=999999,
+                ))
 
         return sorted(results, key=lambda r: -r.net_amount)
 
@@ -181,20 +166,18 @@ class SwapRateComparator:
             if best_cex.rate > 0:
                 spread_pct = (swap.rate - best_cex.rate) / best_cex.rate * 100
                 if abs(spread_pct) >= min_spread_pct:
-                    opportunities.append(
-                        {
-                            "swap_source": swap.source,
-                            "cex_source": best_cex.source,
-                            "swap_rate": swap.rate,
-                            "cex_rate": best_cex.rate,
-                            "spread_pct": round(spread_pct, 3),
-                            "profit_estimate": round(
-                                abs(swap.net_amount - best_cex.net_amount), 4
-                            ),
-                            "pair": f"{from_cur}/{to_cur}",
-                            "amount": amount,
-                        }
-                    )
+                    opportunities.append({
+                        "swap_source": swap.source,
+                        "cex_source": best_cex.source,
+                        "swap_rate": swap.rate,
+                        "cex_rate": best_cex.rate,
+                        "spread_pct": round(spread_pct, 3),
+                        "profit_estimate": round(
+                            abs(swap.net_amount - best_cex.net_amount), 4
+                        ),
+                        "pair": f"{from_cur}/{to_cur}",
+                        "amount": amount,
+                    })
 
         return sorted(opportunities, key=lambda o: -abs(o["spread_pct"]))
 
@@ -204,7 +187,6 @@ class SwapRateComparator:
         rates = {}
         try:
             import ccxt
-
             # Only check exchanges we have configured
             for name in ["kraken", "binanceus"]:
                 try:

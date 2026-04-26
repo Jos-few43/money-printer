@@ -36,9 +36,7 @@ class DexPriceFetcher:
             cfg = rpc_config.get(chain, {})
 
             if chain == "solana":
-                api_key = cfg.get("api_key", "") or os.environ.get(
-                    "JUPITER_API_KEY", ""
-                )
+                api_key = cfg.get("api_key", "") or os.environ.get("JUPITER_API_KEY", "")
                 jup = JupiterFetcher(
                     api_url=cfg.get("jupiter_api_url", "https://api.jup.ag/price/v3"),
                     api_key=api_key,

@@ -208,7 +208,8 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
             )
             &
             # ADX confirms trend is present (not sideways chop)
-            (dataframe["adx"] > self.buy_adx_threshold.value) &
+            (dataframe["adx"] > self.buy_adx_threshold.value)
+            &
             # Volume confirms the move
             (dataframe["volume"] > 0),
             "enter_long",
@@ -240,8 +241,9 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
             | (
                 # MACD bearish crossover (momentum shifting down)
                 qtpylib.crossed_below(dataframe["macd"], dataframe["macd_signal"])
-            )  # ADX drops — trend losing strength
-            | (dataframe["adx"] < 15) & (dataframe["volume"] > 0),
+            )
+            |  # ADX drops — trend losing strength
+            (dataframe["adx"] < 15) & (dataframe["volume"] > 0),
             "exit_long",
         ] = 1
 

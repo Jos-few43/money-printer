@@ -10,7 +10,6 @@ Usage:
     python scripts/evaluate-graduation.py --json       # JSON output
     python scripts/evaluate-graduation.py --notify     # send Telegram for READY bots
 """
-
 from __future__ import annotations
 
 import argparse
@@ -25,9 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime, UTC
 from pathlib import Path
 
-PROJECT_ROOT = (
-    Path(__file__).resolve().parents[1] if "__file__" in dir() else Path.cwd()
-)
+PROJECT_ROOT = Path(__file__).resolve().parents[1] if "__file__" in dir() else Path.cwd()
 USER_DATA = PROJECT_ROOT / "user_data"
 
 # ---------------------------------------------------------------------------
@@ -80,7 +77,6 @@ DEFAULT_TIER = "starter"
 # Bot registry parsing (same pattern as health_checker.py)
 # ---------------------------------------------------------------------------
 
-
 def parse_bot_registry() -> list[dict[str, str]]:
     ctl_path = PROJECT_ROOT / "scripts" / "trading-ctl.sh"
     if not ctl_path.exists():
@@ -93,18 +89,16 @@ def parse_bot_registry() -> list[dict[str, str]]:
         fields = match.group(2).split(":")
         if len(fields) < 7:
             continue
-        bots.append(
-            {
-                "key": key,
-                "strategy": fields[0],
-                "exchange": fields[1],
-                "mode": fields[2],
-                "exchange_cfg": fields[3],
-                "tier_cfg": fields[4],
-                "pairlist_cfg": fields[5],
-                "needs_keys": fields[6],
-            }
-        )
+        bots.append({
+            "key": key,
+            "strategy": fields[0],
+            "exchange": fields[1],
+            "mode": fields[2],
+            "exchange_cfg": fields[3],
+            "tier_cfg": fields[4],
+            "pairlist_cfg": fields[5],
+            "needs_keys": fields[6],
+        })
     return bots
 
 
@@ -119,7 +113,6 @@ def resolve_tier(tier_cfg: str) -> str:
 # ---------------------------------------------------------------------------
 # Data model
 # ---------------------------------------------------------------------------
-
 
 @dataclass
 class CriterionResult:
@@ -153,7 +146,6 @@ class GraduationResult:
 # Evaluation logic
 # ---------------------------------------------------------------------------
 
-
 def safe_pct(value: float) -> str:
     return f"{value * 100:.2f}%"
 
@@ -166,20 +158,11 @@ def evaluate_bot(bot: dict[str, str]) -> GraduationResult:
     db_path = USER_DATA / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
 
     empty = GraduationResult(
-        bot_key=bot["key"],
-        strategy=bot["strategy"],
-        exchange=bot["exchange"],
-        tier=tier,
-        db_path=str(db_path),
-        criteria=[],
-        verdict="NOT READY",
-        passed_count=0,
-        total_count=0,
-        recommendations=[],
-        exit_reasons={},
-        total_trades=0,
-        total_pnl=0.0,
-        days_active=0,
+        bot_key=bot["key"], strategy=bot["strategy"],
+        exchange=bot["exchange"], tier=tier, db_path=str(db_path),
+        criteria=[], verdict="NOT READY", passed_count=0, total_count=0,
+        recommendations=[], exit_reasons={},
+        total_trades=0, total_pnl=0.0, days_active=0,
     )
 
     if not db_path.exists():
@@ -358,40 +341,25 @@ def evaluate_bot(bot: dict[str, str]) -> GraduationResult:
         elif c.name == "Win rate":
             recs.append("Review entry filters and market conditions.")
         elif c.name == "Net profit":
-            recs.append(
-                "Strategy has negative expectancy — check fees, stoploss, sizing."
-            )
+            recs.append("Strategy has negative expectancy — check fees, stoploss, sizing.")
         elif c.name == "Sharpe ratio":
-            recs.append(
-                "Reduce return variance — tighten stops or filter volatile conditions."
-            )
+            recs.append("Reduce return variance — tighten stops or filter volatile conditions.")
         elif c.name == "Max drawdown":
-            recs.append(
-                "Tighten risk: smaller stake, stricter stoploss, stronger protections."
-            )
+            recs.append("Tighten risk: smaller stake, stricter stoploss, stronger protections.")
         elif c.name == "Consistency":
             recs.append("Aim for steadier weekly P&L — fewer all-or-nothing trades.")
         elif c.name == "Min time in paper":
-            recs.append(
-                f"Need {t['min_days'] - days_active} more days of paper trading."
-            )
+            recs.append(f"Need {t['min_days'] - days_active} more days of paper trading.")
         elif c.name == "No catastrophic loss":
             recs.append("Investigate large loss days — cap downside with protections.")
 
     return GraduationResult(
-        bot_key=bot["key"],
-        strategy=bot["strategy"],
-        exchange=bot["exchange"],
-        tier=tier,
-        db_path=str(db_path),
-        criteria=criteria,
-        verdict=verdict,
-        passed_count=len(passed),
-        total_count=len(non_skipped),
-        recommendations=recs,
-        exit_reasons=dict(sorted(exit_reasons.items())),
-        total_trades=total_closed,
-        total_pnl=total_profit_abs,
+        bot_key=bot["key"], strategy=bot["strategy"],
+        exchange=bot["exchange"], tier=tier, db_path=str(db_path),
+        criteria=criteria, verdict=verdict,
+        passed_count=len(passed), total_count=len(non_skipped),
+        recommendations=recs, exit_reasons=dict(sorted(exit_reasons.items())),
+        total_trades=total_closed, total_pnl=total_profit_abs,
         days_active=days_active,
     )
 
@@ -399,7 +367,6 @@ def evaluate_bot(bot: dict[str, str]) -> GraduationResult:
 # ---------------------------------------------------------------------------
 # Output formatting
 # ---------------------------------------------------------------------------
-
 
 def render_result(result: GraduationResult) -> str:
     lines = [
@@ -419,9 +386,7 @@ def render_result(result: GraduationResult) -> str:
 
     lines.append("")
     markers = {"READY": "✓", "BORDERLINE": "~", "NOT READY": "✗"}
-    lines.append(
-        f"Verdict: {markers.get(result.verdict, '?')} {result.verdict} ({result.passed_count}/{result.total_count})"
-    )
+    lines.append(f"Verdict: {markers.get(result.verdict, '?')} {result.verdict} ({result.passed_count}/{result.total_count})")
 
     if result.recommendations:
         lines.append("")
@@ -452,12 +417,8 @@ def result_to_dict(result: GraduationResult) -> dict:
         "days_active": result.days_active,
         "criteria": [
             {
-                "name": c.name,
-                "passed": c.passed,
-                "skipped": c.skipped,
-                "value": c.value,
-                "threshold": c.threshold,
-                "details": c.details,
+                "name": c.name, "passed": c.passed, "skipped": c.skipped,
+                "value": c.value, "threshold": c.threshold, "details": c.details,
             }
             for c in result.criteria
         ],
@@ -469,7 +430,6 @@ def result_to_dict(result: GraduationResult) -> dict:
 # ---------------------------------------------------------------------------
 # Telegram notification
 # ---------------------------------------------------------------------------
-
 
 def notify_ready_bots(results: list[GraduationResult]) -> None:
     """Send Telegram alerts for bots that are READY to graduate."""
@@ -489,7 +449,6 @@ def notify_ready_bots(results: list[GraduationResult]) -> None:
 
         sys.path.insert(0, str(PROJECT_ROOT))
         from notifications.telegram_alerts import TelegramAlerter
-
         alerter = TelegramAlerter()
 
         lines = ["<b>🎓 Strategy Graduation Report</b>", ""]
@@ -500,7 +459,9 @@ def notify_ready_bots(results: list[GraduationResult]) -> None:
                 f"  {r.total_trades} trades, ${r.total_pnl:.2f} P&L, {r.days_active}d\n"
                 f"  Passed: {r.passed_count}/{r.total_count}\n"
             )
-        lines.append(f"Run: <code>trading-ctl.sh promote &lt;bot-key&gt;</code>")
+        lines.append(
+            f"Run: <code>trading-ctl.sh promote &lt;bot-key&gt;</code>"
+        )
         alerter._send_message("\n".join(lines))
     except Exception as exc:
         print(f"Warning: Telegram notification failed: {exc}", file=sys.stderr)
@@ -510,14 +471,11 @@ def notify_ready_bots(results: list[GraduationResult]) -> None:
 # Main
 # ---------------------------------------------------------------------------
 
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate bot graduation readiness")
     parser.add_argument("--bot", help="Evaluate a specific bot by key")
     parser.add_argument("--json", action="store_true", help="JSON output")
-    parser.add_argument(
-        "--notify", action="store_true", help="Telegram alert for READY bots"
-    )
+    parser.add_argument("--notify", action="store_true", help="Telegram alert for READY bots")
     args = parser.parse_args()
 
     bots = parse_bot_registry()

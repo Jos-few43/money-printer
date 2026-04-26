@@ -13,7 +13,6 @@ Launch:  python -m tui.app
          bash scripts/tui.sh
          mp
 """
-
 from __future__ import annotations
 
 import asyncio
@@ -51,32 +50,16 @@ from tui.bridge import EventBridge
 from tui.commands import MoneyPrinterCommands
 from tui.constants import STRATEGY_INFO, parse_bot_registry, PROJECT_ROOT
 from tui.panels import (
-    BotStatusPanel,
-    BotDetailPanel,
-    LiveFeed,
-    PortfolioPanel,
-    MarketRegimePanel,
-    ExchangePanel,
-    ResourcePanel,
-    TimerStatusPanel,
-    TopStrategiesPanel,
-    RecentTradesTable,
-    OpenTradesPanel,
-    ArbOpportunities,
-    ExchangeBalancesPanel,
-    StakingPanel,
-    FundFlowPanel,
-    TransferHistoryPanel,
-    AlertsPanel,
-    LogBotSelector,
-    LogViewer,
-    BacktestControls,
-    BacktestOutput,
-    BacktestResultsPanel,
-    StrategyComparisonTable,
-    StrategyDetailPanel,
-    ArbSpreadTable,
-    ArbStatsPanel,
+    BotStatusPanel, BotDetailPanel, LiveFeed, PortfolioPanel,
+    MarketRegimePanel, ExchangePanel, ResourcePanel,
+    TimerStatusPanel, TopStrategiesPanel,
+    RecentTradesTable, OpenTradesPanel, ArbOpportunities,
+    ExchangeBalancesPanel, StakingPanel, FundFlowPanel,
+    TransferHistoryPanel, AlertsPanel,
+    LogBotSelector, LogViewer,
+    BacktestControls, BacktestOutput, BacktestResultsPanel,
+    StrategyComparisonTable, StrategyDetailPanel,
+    ArbSpreadTable, ArbStatsPanel,
 )
 from tui.screens.help import HelpScreen
 
@@ -86,7 +69,6 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Main App
 # ---------------------------------------------------------------------------
-
 
 class MoneyPrinterTUI(App):
     TITLE = "Money Printer"
@@ -246,16 +228,8 @@ class MoneyPrinterTUI(App):
         try:
             table = self.query_one("#strat-compare-table", DataTable)
             table.add_columns(
-                "Strategy",
-                "Type",
-                "TF",
-                "P&L",
-                "Trades",
-                "Win%",
-                "Avg P&L",
-                "Max DD",
-                "Avg Dur",
-                "Grad",
+                "Strategy", "Type", "TF", "P&L", "Trades", "Win%",
+                "Avg P&L", "Max DD", "Avg Dur", "Grad",
             )
             table.cursor_type = "row"
             self._strat_table_ready = True
@@ -266,14 +240,8 @@ class MoneyPrinterTUI(App):
         try:
             table = self.query_one("#arb-spread-table", DataTable)
             table.add_columns(
-                "Time",
-                "Type",
-                "Pair",
-                "Buy",
-                "Sell",
-                "Net%",
-                "Fees%",
-                "Lat(ms)",
+                "Time", "Type", "Pair", "Buy", "Sell",
+                "Net%", "Fees%", "Lat(ms)",
             )
             table.cursor_type = "row"
             self._arb_table_ready = True
@@ -332,12 +300,12 @@ class MoneyPrinterTUI(App):
                 pair = data.get("pair", "?")
                 strategy = data.get("strategy", "?")
                 stake = data.get("stake", 0)
-                feed.write(f"[green]OPEN[/] {pair} | {strategy} | stake={stake:.2f}")
+                feed.write(f'[green]OPEN[/] {pair} | {strategy} | stake={stake:.2f}')
             elif event_type == "trade_close":
                 pair = data.get("pair", "?")
                 pnl = data.get("pnl", 0)
                 color = "green" if pnl >= 0 else "red"
-                feed.write(f"[{color}]CLOSE[/] {pair} | P&L: {pnl:+.2f}")
+                feed.write(f'[{color}]CLOSE[/] {pair} | P&L: {pnl:+.2f}')
             elif event_type == "alert":
                 feed.write(f'[bold yellow]ALERT[/] {data.get("message", "")}')
             elif event_type == "error":
@@ -345,7 +313,7 @@ class MoneyPrinterTUI(App):
             elif event_type == "arb":
                 spread = data.get("spread", 0)
                 route = data.get("route", "?")
-                feed.write(f"[bold cyan]ARB[/] {spread:+.2f}% {route}")
+                feed.write(f'[bold cyan]ARB[/] {spread:+.2f}% {route}')
 
     # ------------------------------------------------------------------
     # Poll SQLite DBs for new trades → live feed + toast
@@ -357,10 +325,7 @@ class MoneyPrinterTUI(App):
         feed = self.query_one("#feed", LiveFeed)
 
         for bot in self._bots:
-            db_path = (
-                self._user_data
-                / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
-            )
+            db_path = self._user_data / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
             if not db_path.exists():
                 continue
 
@@ -381,20 +346,14 @@ class MoneyPrinterTUI(App):
                         pct = (row["close_profit"] or 0) * 100
                         color = "green" if pnl >= 0 else "red"
                         reason = row["exit_reason"] or "?"
-                        mode_tag = (
-                            "[bold red]LIVE[/]"
-                            if bot["mode"] == "live"
-                            else "[dim]paper[/]"
-                        )
+                        mode_tag = "[bold red]LIVE[/]" if bot["mode"] == "live" else "[dim]paper[/]"
                         feed.write(
                             f'{mode_tag} [{color}]EXIT[/] {row["pair"]} '
                             f'| {pnl:+.2f} ({pct:+.1f}%) | {reason} | {bot["key"]}'
                         )
                         # Toast notification
                         if self._notifications_enabled:
-                            severity = (
-                                "warning" if bot["mode"] == "live" else "information"
-                            )
+                            severity = "warning" if bot["mode"] == "live" else "information"
                             self.notify(
                                 f'{"LIVE" if bot["mode"] == "live" else "Paper"} EXIT '
                                 f'{row["pair"]} {pnl:+.2f}',
@@ -411,20 +370,14 @@ class MoneyPrinterTUI(App):
                         (last_id,),
                     )
                     for row in await cursor.fetchall():
-                        mode_tag = (
-                            "[bold red]LIVE[/]"
-                            if bot["mode"] == "live"
-                            else "[dim]paper[/]"
-                        )
+                        mode_tag = "[bold red]LIVE[/]" if bot["mode"] == "live" else "[dim]paper[/]"
                         feed.write(
                             f'{mode_tag} [green]ENTRY[/] {row["pair"]} '
                             f'| stake={row["stake_amount"]:.2f} | entry={row["open_rate"]:.6f} '
                             f'| {bot["key"]}'
                         )
                         if self._notifications_enabled:
-                            severity = (
-                                "warning" if bot["mode"] == "live" else "information"
-                            )
+                            severity = "warning" if bot["mode"] == "live" else "information"
                             self.notify(
                                 f'{"LIVE" if bot["mode"] == "live" else "Paper"} ENTRY '
                                 f'{row["pair"]}',
@@ -472,10 +425,7 @@ class MoneyPrinterTUI(App):
 
             pnl_str = "--"
             trade_str = "0"
-            db_path = (
-                self._user_data
-                / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
-            )
+            db_path = self._user_data / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
             if db_path.exists():
                 try:
                     async with aiosqlite.connect(str(db_path)) as db:
@@ -491,13 +441,8 @@ class MoneyPrinterTUI(App):
                     pass
 
             table.add_row(
-                status_icon,
-                bot["key"],
-                mode_str,
-                bot["exchange"],
-                pnl_str,
-                trade_str,
-                key=bot["key"],
+                status_icon, bot["key"], mode_str, bot["exchange"],
+                pnl_str, trade_str, key=bot["key"],
             )
 
         if current_cursor < table.row_count:
@@ -531,14 +476,10 @@ class MoneyPrinterTUI(App):
             f"  Pairlist: {bot.get('pairlist_cfg', '?')}",
         ]
 
-        db_path = (
-            self._user_data
-            / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
-        )
+        db_path = self._user_data / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
         if db_path.exists():
             try:
                 import sqlite3
-
                 conn = sqlite3.connect(str(db_path))
                 row = conn.execute(
                     "SELECT COUNT(*) as cnt, "
@@ -553,14 +494,12 @@ class MoneyPrinterTUI(App):
                     wins = wins or 0
                     wr = (wins / cnt * 100) if cnt > 0 else 0
                     pnl_color = "green" if pnl >= 0 else "red"
-                    lines.extend(
-                        [
-                            "",
-                            f"  [{pnl_color}]P&L: {pnl:+.2f}[/]  Trades: {cnt}",
-                            f"  Win rate: {wr:.0f}% ({wins}W/{cnt - wins}L)",
-                            f"  Open: {open_cnt}",
-                        ]
-                    )
+                    lines.extend([
+                        "",
+                        f"  [{pnl_color}]P&L: {pnl:+.2f}[/]  Trades: {cnt}",
+                        f"  Win rate: {wr:.0f}% ({wins}W/{cnt - wins}L)",
+                        f"  Open: {open_cnt}",
+                    ])
             except Exception:
                 pass
 
@@ -587,10 +526,7 @@ class MoneyPrinterTUI(App):
         today_start = datetime.now(UTC).strftime("%Y-%m-%d 00:00:00")
 
         for bot in self._bots:
-            db_path = (
-                self._user_data
-                / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
-            )
+            db_path = self._user_data / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
             if not db_path.exists():
                 continue
             try:
@@ -681,21 +617,15 @@ class MoneyPrinterTUI(App):
             mult = state.get("position_size_multiplier", 1.0)
 
             regime_colors = {
-                "trending_up": "green",
-                "trending_down": "red",
-                "ranging": "yellow",
-                "volatility_spike": "bold red",
+                "trending_up": "green", "trending_down": "red",
+                "ranging": "yellow", "volatility_spike": "bold red",
             }
             color = regime_colors.get(regime, "white")
             vol_colors = {"low": "green", "normal": "yellow", "high": "red"}
             vol_color = vol_colors.get(vol, "white")
 
-            self.query_one("#regime-type", Static).update(
-                f"Regime: [{color}]{regime}[/]"
-            )
-            self.query_one("#regime-vol", Static).update(
-                f"Vol:    [{vol_color}]{vol}[/]"
-            )
+            self.query_one("#regime-type", Static).update(f"Regime: [{color}]{regime}[/]")
+            self.query_one("#regime-vol", Static).update(f"Vol:    [{vol_color}]{vol}[/]")
             self.query_one("#regime-bucket", Static).update(f"Bucket: {bucket}")
             self.query_one("#regime-conf", Static).update(f"Conf:   {conf:.0%}")
             self.query_one("#regime-mult", Static).update(f"Size:   {mult:.1f}x")
@@ -709,10 +639,7 @@ class MoneyPrinterTUI(App):
         try:
             data = json.loads(health_path.read_text())
             exchanges = data.get("exchanges", {})
-            for ex_key, display_id in [
-                ("kraken", "ex-kraken"),
-                ("binance-us", "ex-binanceus"),
-            ]:
+            for ex_key, display_id in [("kraken", "ex-kraken"), ("binance-us", "ex-binanceus")]:
                 info = exchanges.get(ex_key, {})
                 if info.get("ok"):
                     self.query_one(f"#{display_id}", Static).update(
@@ -729,39 +656,22 @@ class MoneyPrinterTUI(App):
     def _refresh_resources(self):
         try:
             import psutil
-
             cpu = psutil.cpu_percent(interval=0)
             mem = psutil.virtual_memory()
             disk = psutil.disk_usage(str(PROJECT_ROOT))
 
             cpu_color = "red" if cpu > 90 else "yellow" if cpu > 70 else "green"
-            mem_color = (
-                "red" if mem.percent > 90 else "yellow" if mem.percent > 70 else "green"
-            )
-            disk_color = (
-                "red"
-                if disk.percent > 90
-                else "yellow" if disk.percent > 80 else "green"
-            )
+            mem_color = "red" if mem.percent > 90 else "yellow" if mem.percent > 70 else "green"
+            disk_color = "red" if disk.percent > 90 else "yellow" if disk.percent > 80 else "green"
 
-            self.query_one("#sys-cpu", Static).update(
-                f"CPU:  [{cpu_color}]{cpu:.0f}%[/]"
-            )
-            self.query_one("#sys-mem", Static).update(
-                f"Mem:  [{mem_color}]{mem.percent:.0f}%[/]"
-            )
-            self.query_one("#sys-disk", Static).update(
-                f"Disk: [{disk_color}]{disk.percent:.0f}%[/]"
-            )
+            self.query_one("#sys-cpu", Static).update(f"CPU:  [{cpu_color}]{cpu:.0f}%[/]")
+            self.query_one("#sys-mem", Static).update(f"Mem:  [{mem_color}]{mem.percent:.0f}%[/]")
+            self.query_one("#sys-disk", Static).update(f"Disk: [{disk_color}]{disk.percent:.0f}%[/]")
 
             running = sum(1 for b in self._bots if self._is_bot_running(b))
             total = len(self._bots)
-            bot_color = (
-                "green" if running == total else "yellow" if running > 0 else "red"
-            )
-            self.query_one("#sys-bots", Static).update(
-                f"Bots: [{bot_color}]{running}/{total}[/]"
-            )
+            bot_color = "green" if running == total else "yellow" if running > 0 else "red"
+            self.query_one("#sys-bots", Static).update(f"Bots: [{bot_color}]{running}/{total}[/]")
         except ImportError:
             pass
 
@@ -779,9 +689,7 @@ class MoneyPrinterTUI(App):
             try:
                 result = subprocess.run(
                     ["systemctl", "--user", "is-active", f"{timer}.timer"],
-                    capture_output=True,
-                    text=True,
-                    timeout=2,
+                    capture_output=True, text=True, timeout=2,
                 )
                 active = result.stdout.strip()
                 if active == "active":
@@ -805,10 +713,7 @@ class MoneyPrinterTUI(App):
         strat_pnl: dict[str, tuple[float, int, int]] = {}
 
         for bot in self._bots:
-            db_path = (
-                self._user_data
-                / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
-            )
+            db_path = self._user_data / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
             if not db_path.exists():
                 continue
             try:
@@ -823,18 +728,12 @@ class MoneyPrinterTUI(App):
                     if row and row[0] > 0:
                         strat = bot["strategy"]
                         prev = strat_pnl.get(strat, (0.0, 0, 0))
-                        strat_pnl[strat] = (
-                            prev[0] + row[1],
-                            prev[1] + row[0],
-                            prev[2] + (row[2] or 0),
-                        )
+                        strat_pnl[strat] = (prev[0] + row[1], prev[1] + row[0], prev[2] + (row[2] or 0))
             except Exception:
                 continue
 
         if strat_pnl:
-            sorted_strats = sorted(
-                strat_pnl.items(), key=lambda x: x[1][0], reverse=True
-            )
+            sorted_strats = sorted(strat_pnl.items(), key=lambda x: x[1][0], reverse=True)
             lines = []
             for strat, (pnl, trades, wins) in sorted_strats[:5]:
                 color = "green" if pnl >= 0 else "red"
@@ -873,10 +772,7 @@ class MoneyPrinterTUI(App):
 
         all_trades = []
         for bot in self._bots:
-            db_path = (
-                self._user_data
-                / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
-            )
+            db_path = self._user_data / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
             if not db_path.exists():
                 continue
             try:
@@ -889,17 +785,15 @@ class MoneyPrinterTUI(App):
                         "ORDER BY close_date DESC LIMIT 10"
                     )
                     for row in await cursor.fetchall():
-                        all_trades.append(
-                            {
-                                "bot": bot["key"],
-                                "pair": row["pair"],
-                                "pnl": row["close_profit_abs"] or 0,
-                                "pct": (row["close_profit"] or 0) * 100,
-                                "time": (row["close_date"] or "")[:16],
-                                "reason": row["exit_reason"] or "?",
-                                "side": "short" if row["is_short"] else "long",
-                            }
-                        )
+                        all_trades.append({
+                            "bot": bot["key"],
+                            "pair": row["pair"],
+                            "pnl": row["close_profit_abs"] or 0,
+                            "pct": (row["close_profit"] or 0) * 100,
+                            "time": (row["close_date"] or "")[:16],
+                            "reason": row["exit_reason"] or "?",
+                            "side": "short" if row["is_short"] else "long",
+                        })
             except Exception:
                 continue
 
@@ -909,11 +803,8 @@ class MoneyPrinterTUI(App):
         if self._trade_filter:
             f = self._trade_filter.lower()
             all_trades = [
-                t
-                for t in all_trades
-                if f in t["pair"].lower()
-                or f in t["bot"].lower()
-                or f in t["reason"].lower()
+                t for t in all_trades
+                if f in t["pair"].lower() or f in t["bot"].lower() or f in t["reason"].lower()
             ]
 
         try:
@@ -923,13 +814,8 @@ class MoneyPrinterTUI(App):
                 pnl_str = f"{trade['pnl']:+.2f}"
                 pct_str = f"{trade['pct']:+.1f}%"
                 table.add_row(
-                    trade["time"],
-                    trade["bot"][:18],
-                    trade["pair"],
-                    trade["side"],
-                    pnl_str,
-                    pct_str,
-                    trade["reason"][:12],
+                    trade["time"], trade["bot"][:18], trade["pair"],
+                    trade["side"], pnl_str, pct_str, trade["reason"][:12],
                 )
         except Exception:
             pass
@@ -937,10 +823,7 @@ class MoneyPrinterTUI(App):
     async def _refresh_open_trades(self):
         open_lines = []
         for bot in self._bots:
-            db_path = (
-                self._user_data
-                / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
-            )
+            db_path = self._user_data / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
             if not db_path.exists():
                 continue
             try:
@@ -958,9 +841,7 @@ class MoneyPrinterTUI(App):
                                 opened = datetime.fromisoformat(
                                     row["open_date"].replace("Z", "+00:00")
                                 )
-                                hours = (
-                                    datetime.now(UTC) - opened
-                                ).total_seconds() / 3600
+                                hours = (datetime.now(UTC) - opened).total_seconds() / 3600
                                 age = f" ({hours:.0f}h)"
                             except Exception:
                                 pass
@@ -998,24 +879,16 @@ class MoneyPrinterTUI(App):
                     lines = []
                     for row in rows:
                         spread = row["net_profit_pct"]
-                        color = (
-                            "green"
-                            if spread > 0.5
-                            else "yellow" if spread > 0.2 else "dim"
-                        )
+                        color = "green" if spread > 0.5 else "yellow" if spread > 0.2 else "dim"
                         pair = row["pair_or_path"][:12]
-                        route = (
-                            f"{row['buy_exchange'][:3]}\u2192{row['sell_exchange'][:3]}"
-                        )
+                        route = f"{row['buy_exchange'][:3]}\u2192{row['sell_exchange'][:3]}"
                         time_str = (row["timestamp"] or "")[-8:-3]
                         lines.append(
                             f"  [{color}]{spread:+.2f}%[/] {pair} {route} {time_str}"
                         )
                     self.query_one("#arb-list", Static).update("\n".join(lines))
                 else:
-                    self.query_one("#arb-list", Static).update(
-                        "No recent opportunities"
-                    )
+                    self.query_one("#arb-list", Static).update("No recent opportunities")
         except Exception:
             self.query_one("#arb-list", Static).update("Arb DB unavailable")
 
@@ -1027,7 +900,6 @@ class MoneyPrinterTUI(App):
 
         try:
             import sqlite3
-
             conn = sqlite3.connect(str(staking_db))
             conn.row_factory = sqlite3.Row
             rows = conn.execute(
@@ -1044,9 +916,7 @@ class MoneyPrinterTUI(App):
                     amount = float(row["amount"]) if row["amount"] else 0
                     apy = row["rewards_apy"] or 0
                     usd = row["usd_value"] or 0
-                    rewards = (
-                        float(row["rewards_accrued"]) if row["rewards_accrued"] else 0
-                    )
+                    rewards = float(row["rewards_accrued"]) if row["rewards_accrued"] else 0
                     total_usd += usd
                     apy_color = "green" if apy > 5 else "yellow" if apy > 2 else "dim"
                     lines.append(
@@ -1084,9 +954,7 @@ class MoneyPrinterTUI(App):
     def _render_exchange_balances(self):
         if self._cached_balances is None:
             if self._balance_fetching:
-                self.query_one("#exchange-bals", Static).update(
-                    "  [dim]Fetching balances...[/]"
-                )
+                self.query_one("#exchange-bals", Static).update("  [dim]Fetching balances...[/]")
             elif self._balance_fetch_error:
                 self.query_one("#exchange-bals", Static).update(
                     f"  [red]Error: {self._balance_fetch_error}[/]\n"
@@ -1097,9 +965,7 @@ class MoneyPrinterTUI(App):
         data = self._cached_balances
         lines = []
 
-        status = (
-            "[yellow]updating...[/]" if self._balance_fetching else "[green]live[/]"
-        )
+        status = "[yellow]updating...[/]" if self._balance_fetching else "[green]live[/]"
         lines.append(f"  [dim]{self._balance_last_ts}[/] {status}")
         if self._balance_fetch_error:
             lines.append(f"  [red]Last error: {self._balance_fetch_error}[/]")
@@ -1117,22 +983,14 @@ class MoneyPrinterTUI(App):
                 continue
 
             free = ex_data.get("free", {})
-            assets = [
-                (asset, amount)
-                for asset, amount in free.items()
-                if amount and amount > 0
-            ]
+            assets = [(asset, amount) for asset, amount in free.items() if amount and amount > 0]
             assets.sort(key=lambda x: x[1], reverse=True)
             for asset, amount in assets[:8]:
                 total_amt = ex_data.get("total", {}).get(asset, amount)
                 if amount >= 1:
-                    lines.append(
-                        f"    {asset:6s} {amount:>12.4f}  (total: {total_amt:.4f})"
-                    )
+                    lines.append(f"    {asset:6s} {amount:>12.4f}  (total: {total_amt:.4f})")
                 else:
-                    lines.append(
-                        f"    {asset:6s} {amount:>12.8f}  (total: {total_amt:.8f})"
-                    )
+                    lines.append(f"    {asset:6s} {amount:>12.8f}  (total: {total_amt:.8f})")
             if len(assets) > 8:
                 lines.append(f"    [dim]+{len(assets) - 8} more[/]")
             if not assets:
@@ -1200,10 +1058,7 @@ class MoneyPrinterTUI(App):
             enabled = data.get("enabled", False)
             mode = data.get("mode", "suggest")
             status_color = "green" if enabled else "red"
-            lines.insert(
-                0,
-                f"  [{status_color}]{'ENABLED' if enabled else 'DISABLED'}[/] mode={mode}",
-            )
+            lines.insert(0, f"  [{status_color}]{'ENABLED' if enabled else 'DISABLED'}[/] mode={mode}")
 
             self.query_one("#ff-config", Static).update("\n".join(lines))
         except Exception:
@@ -1251,10 +1106,7 @@ class MoneyPrinterTUI(App):
         strat_data: dict[str, dict] = {}
 
         for bot in self._bots:
-            db_path = (
-                self._user_data
-                / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
-            )
+            db_path = self._user_data / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
             if not db_path.exists():
                 continue
 
@@ -1264,12 +1116,8 @@ class MoneyPrinterTUI(App):
                 strat_data[strat] = {
                     "type": info.get("type", "?"),
                     "tf": info.get("timeframe", "?"),
-                    "pnl": 0.0,
-                    "trades": 0,
-                    "wins": 0,
-                    "durations": [],
-                    "drawdowns": [],
-                    "pnls": [],
+                    "pnl": 0.0, "trades": 0, "wins": 0,
+                    "durations": [], "drawdowns": [], "pnls": [],
                 }
 
             try:
@@ -1306,15 +1154,11 @@ class MoneyPrinterTUI(App):
         table = self.query_one("#strat-compare-table", DataTable)
         table.clear()
 
-        for strat, sd in sorted(
-            strat_data.items(), key=lambda x: x[1]["pnl"], reverse=True
-        ):
+        for strat, sd in sorted(strat_data.items(), key=lambda x: x[1]["pnl"], reverse=True):
             trades = sd["trades"]
             wr = (sd["wins"] / trades * 100) if trades > 0 else 0
             avg_pnl = (sd["pnl"] / trades) if trades > 0 else 0
-            avg_dur = (
-                (sum(sd["durations"]) / len(sd["durations"])) if sd["durations"] else 0
-            )
+            avg_dur = (sum(sd["durations"]) / len(sd["durations"])) if sd["durations"] else 0
 
             max_dd = 0.0
             if sd["pnls"]:
@@ -1339,17 +1183,10 @@ class MoneyPrinterTUI(App):
                         break
 
             table.add_row(
-                short_name,
-                sd["type"],
-                sd["tf"],
-                f"{sd['pnl']:+.2f}",
-                str(trades),
-                f"{wr:.0f}%",
-                f"{avg_pnl:+.2f}",
-                f"-{max_dd:.2f}",
-                f"{avg_dur:.1f}h",
-                grad_verdict,
-                key=strat,
+                short_name, sd["type"], sd["tf"],
+                f"{sd['pnl']:+.2f}", str(trades), f"{wr:.0f}%",
+                f"{avg_pnl:+.2f}", f"-{max_dd:.2f}", f"{avg_dur:.1f}h",
+                grad_verdict, key=strat,
             )
 
     def _update_strategy_detail(self, strat_name: str):
@@ -1382,19 +1219,13 @@ class MoneyPrinterTUI(App):
                 if binfo.get("strategy") != strat_name:
                     continue
                 verdict = binfo.get("verdict", "?")
-                v_colors = {
-                    "READY": "green",
-                    "BORDERLINE": "yellow",
-                    "NOT READY": "red",
-                }
+                v_colors = {"READY": "green", "BORDERLINE": "yellow", "NOT READY": "red"}
                 v_color = v_colors.get(verdict, "dim")
-                lines.extend(
-                    [
-                        "",
-                        f"  [bold]Graduation ({bk}):[/] [{v_color}]{verdict}[/]"
-                        f" ({binfo.get('passed', 0)}/{binfo.get('total', 0)})",
-                    ]
-                )
+                lines.extend([
+                    "",
+                    f"  [bold]Graduation ({bk}):[/] [{v_color}]{verdict}[/]"
+                    f" ({binfo.get('passed', 0)}/{binfo.get('total', 0)})",
+                ])
                 for crit in binfo.get("criteria", []):
                     if crit.get("skipped"):
                         icon = "[dim]\u25cb[/]"
@@ -1479,8 +1310,7 @@ class MoneyPrinterTUI(App):
                 if self._arb_filter:
                     f = self._arb_filter.lower()
                     filtered_rows = [
-                        r
-                        for r in rows
+                        r for r in rows
                         if f in (r["pair_or_path"] or "").lower()
                         or f in (r["buy_exchange"] or "").lower()
                         or f in (r["sell_exchange"] or "").lower()
@@ -1497,14 +1327,8 @@ class MoneyPrinterTUI(App):
                     fees = row["fees_pct"] or 0
                     lat = row["latency_ms"] or 0
                     table.add_row(
-                        time_str,
-                        mtype,
-                        pair,
-                        buy,
-                        sell,
-                        f"{net:+.3f}",
-                        f"{fees:.3f}",
-                        f"{lat:.0f}",
+                        time_str, mtype, pair, buy, sell,
+                        f"{net:+.3f}", f"{fees:.3f}", f"{lat:.0f}",
                     )
 
                 # Stats panel — 24h summary
@@ -1565,9 +1389,7 @@ class MoneyPrinterTUI(App):
                     "WHERE timestamp >= datetime('now', '-24 hours') "
                     "GROUP BY hr ORDER BY hr"
                 )
-                hourly = {
-                    int(r["hr"]): r["avg_spread"] for r in await cursor.fetchall()
-                }
+                hourly = {int(r["hr"]): r["avg_spread"] for r in await cursor.fetchall()}
                 now_hour = datetime.now(UTC).hour
                 spark_data = []
                 for i in range(24):
@@ -1614,9 +1436,7 @@ class MoneyPrinterTUI(App):
 
     def _run_bt_command(self, mode: str):
         if self._bt_process and self._bt_process.poll() is None:
-            self.notify(
-                "A process is already running \u2014 stop it first", severity="warning"
-            )
+            self.notify("A process is already running \u2014 stop it first", severity="warning")
             return
 
         params = self._get_bt_params()
@@ -1628,28 +1448,14 @@ class MoneyPrinterTUI(App):
 
         if mode == "backtest":
             script = PROJECT_ROOT / "scripts" / "run-backtest.sh"
-            cmd = [
-                "bash",
-                str(script),
-                params["strategy"],
-                params["exchange"],
-                params["tier"],
-                params["months"],
-            ]
+            cmd = ["bash", str(script), params["strategy"], params["exchange"],
+                   params["tier"], params["months"]]
         else:
             script = PROJECT_ROOT / "scripts" / "run-hyperopt.sh"
-            cmd = [
-                "bash",
-                str(script),
-                params["strategy"],
-                params["exchange"],
-                params["tier"],
-                "500",
-            ]
+            cmd = ["bash", str(script), params["strategy"], params["exchange"],
+                   params["tier"], "500"]
 
-        bt_output.write(
-            f"[bold cyan]{mode.upper()}[/] {params['strategy']} on {params['exchange']}"
-        )
+        bt_output.write(f"[bold cyan]{mode.upper()}[/] {params['strategy']} on {params['exchange']}")
         bt_output.write(f"[dim]$ {' '.join(cmd)}[/]\n")
 
         self.run_worker(self._stream_bt_output(cmd), exclusive=False)
@@ -1716,9 +1522,7 @@ class MoneyPrinterTUI(App):
                 return
 
             # Try to find the .meta.json for this result
-            meta_files = sorted(
-                results_dir.glob("*.meta.json"), key=lambda f: f.stat().st_mtime
-            )
+            meta_files = sorted(results_dir.glob("*.meta.json"), key=lambda f: f.stat().st_mtime)
             if not meta_files:
                 return
 
@@ -1738,31 +1542,21 @@ class MoneyPrinterTUI(App):
 
                 profit = strat_data.get("profit_total_abs", 0)
                 profit_pct = strat_data.get("profit_total", 0) * 100
-                wr = (
-                    strat_data.get("win_rate", 0) * 100
-                    if strat_data.get("win_rate")
-                    else 0
-                )
-                max_dd = (
-                    strat_data.get("max_drawdown", 0) * 100
-                    if strat_data.get("max_drawdown")
-                    else 0
-                )
+                wr = strat_data.get("win_rate", 0) * 100 if strat_data.get("win_rate") else 0
+                max_dd = strat_data.get("max_drawdown", 0) * 100 if strat_data.get("max_drawdown") else 0
                 avg_dur = strat_data.get("holding_avg", "?")
                 pf = strat_data.get("profit_factor", 0)
 
                 pnl_color = "green" if profit >= 0 else "red"
                 short_name = strat_name.replace("Strategy", "")
-                lines.extend(
-                    [
-                        f"  [bold]{short_name}[/]",
-                        f"    P&L: [{pnl_color}]{profit:+.2f}[/] ({profit_pct:+.1f}%)",
-                        f"    Trades: {trades}  Win rate: {wr:.0f}%",
-                        f"    Max DD: {max_dd:.1f}%  PF: {pf:.2f}",
-                        f"    Avg duration: {avg_dur}",
-                        "",
-                    ]
-                )
+                lines.extend([
+                    f"  [bold]{short_name}[/]",
+                    f"    P&L: [{pnl_color}]{profit:+.2f}[/] ({profit_pct:+.1f}%)",
+                    f"    Trades: {trades}  Win rate: {wr:.0f}%",
+                    f"    Max DD: {max_dd:.1f}%  PF: {pf:.2f}",
+                    f"    Avg duration: {avg_dur}",
+                    "",
+                ])
 
             self.query_one("#bt-results", Static).update("\n".join(lines))
         except Exception:
@@ -1920,9 +1714,7 @@ class MoneyPrinterTUI(App):
     def action_toggle_bot(self):
         bot = self._get_selected_bot()
         if not bot:
-            self.notify(
-                "No bot selected \u2014 highlight a bot first", severity="warning"
-            )
+            self.notify("No bot selected \u2014 highlight a bot first", severity="warning")
             return
 
         feed = self.query_one("#feed", LiveFeed)
@@ -1946,7 +1738,7 @@ class MoneyPrinterTUI(App):
                 )
                 feed.write(
                     f'[bold yellow]BLOCKED[/] {bot["key"]} is a live bot. '
-                    f"Start from terminal for safety confirmation."
+                    f'Start from terminal for safety confirmation.'
                 )
                 return
 
@@ -1964,9 +1756,7 @@ class MoneyPrinterTUI(App):
     def action_go_live(self):
         bot = self._get_selected_bot()
         if not bot:
-            self.notify(
-                "No bot selected \u2014 highlight a bot first", severity="warning"
-            )
+            self.notify("No bot selected \u2014 highlight a bot first", severity="warning")
             return
 
         feed = self.query_one("#feed", LiveFeed)
@@ -1977,7 +1767,7 @@ class MoneyPrinterTUI(App):
 
         feed.write(
             f'[bold yellow]GO LIVE[/] {bot["key"]} \u2014 '
-            f"requires terminal confirmation for safety."
+            f'requires terminal confirmation for safety.'
         )
         feed.write(
             f'[dim]Run: bash scripts/trading-ctl.sh stop {bot["key"]} && '
@@ -1985,7 +1775,7 @@ class MoneyPrinterTUI(App):
             f'{bot.get("tier_cfg", "starter")} {bot.get("pairlist_cfg", "spot-btc-eth")}[/]'
         )
         self.notify(
-            f"Go live: see feed for command to run in terminal",
+            f'Go live: see feed for command to run in terminal',
             severity="warning",
             timeout=10,
         )
@@ -1994,7 +1784,6 @@ class MoneyPrinterTUI(App):
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
-
 
 def main():
     app = MoneyPrinterTUI()

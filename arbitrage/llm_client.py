@@ -20,7 +20,6 @@ DEFAULT_MODEL = "mistral-nemo"
 @dataclass
 class LLMMResponse:
     """Response from LLM analysis."""
-
     success: bool
     content: Optional[str] = None
     error: Optional[str] = None
@@ -36,7 +35,6 @@ def _call_llm(
     """Make a call to the LiteLLM server."""
     try:
         import litellm
-
         # Use litellm to call local LiteLLM server
         # LiteLLM server exposes OpenAI-compatible /v1/chat/completions endpoint
         response = litellm.completion(
@@ -166,7 +164,6 @@ def health_check() -> bool:
     """Check if LiteLLM server is available."""
     try:
         import litellm
-
         # Quick health check - try a minimal completion
         litellm.completion(
             model=f"openai/{DEFAULT_MODEL}",

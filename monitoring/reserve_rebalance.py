@@ -81,8 +81,8 @@ def query_weekly_profit(
     to_str: Optional[str] = None,
 ) -> WeeklyProfit:
     """
-    Aggregate closed-trade P&L from all Freqtrade SQLite databases.
-    If dates are not provided, defaults to the current calendar week (Mon-Sun).
+    Aggregate closed-trade P&L from all Freqtrade SQLite databases
+    over the past WEEK_DAYS days.
 
     Returns:
         WeeklyProfit with totals and metadata.
@@ -245,7 +245,10 @@ def kraken_spot_market_buy(
             xmr_price=float(avg_price),
             reserve_usd=spend,
             weekly_profit=0.0,
-            message=f"XMR market buy placed — {float(filled):.6f} XMR @ {float(avg_price):.4f} USDT",
+            message=(
+                f"XMR market buy placed — {float(filled):.6f} XMR "
+                f"@ {float(avg_price):.4f} USDT"
+            ),
         )
     except Exception as e:
         return ReserveResult(
@@ -279,8 +282,12 @@ def build_log_entry(
         "from": weekly.from_date,
         "to": weekly.to_date,
         "reserve_pct": reserve_pct,
-        "reserve_usd": round(result.reserve_usd, 2) if result.reserve_usd else 0.0,
-        "xmr_amount": round(result.xmr_amount, 6) if result.xmr_amount else None,
+        "reserve_usd": (
+            round(result.reserve_usd, 2) if result.reserve_usd else 0.0
+        ),
+        "xmr_amount": (
+            round(result.xmr_amount, 6) if result.xmr_amount else None
+        ),
         "xmr_price": round(result.xmr_price, 4) if result.xmr_price else None,
         "message": result.message,
         "db_files": weekly.db_files,
@@ -303,7 +310,9 @@ def run(
 
     dbs = find_trade_dbs(base_dir)
     if not dbs:
-        log.warning("No Freqtrade SQLite databases found under %s/user_data/", base_dir)
+        log.warning(
+            "No Freqtrade SQLite databases found under %s/user_data/", base_dir
+        )
         return ReserveResult(
             action="skipped",
             xmr_amount=None,
@@ -339,7 +348,9 @@ def run(
             message=msg,
         )
         log_entry = build_log_entry(result.action, weekly, result, RESERVE_PCT)
-        log_to_file(base_dir / "user_data/logs/reserve-rebalance.log", log_entry)
+        log_to_file(
+            base_dir / "user_data/logs/reserve-rebalance.log", log_entry
+        )
         return result
 
     reserve_usd = weekly.total_profit_abs * (RESERVE_PCT / 100.0)
@@ -368,7 +379,9 @@ def run(
             message=msg,
         )
         log_entry = build_log_entry(result.action, weekly, result, RESERVE_PCT)
-        log_to_file(base_dir / "user_data/logs/reserve-rebalance.log", log_entry)
+        log_to_file(
+            base_dir / "user_data/logs/reserve-rebalance.log", log_entry
+        )
         return result
 
     if dry_run:
@@ -386,7 +399,9 @@ def run(
             message=msg,
         )
         log_entry = build_log_entry(result.action, weekly, result, RESERVE_PCT)
-        log_to_file(base_dir / "user_data/logs/reserve-rebalance.log", log_entry)
+        log_to_file(
+            base_dir / "user_data/logs/reserve-rebalance.log", log_entry
+        )
         return result
 
     # Live execution
@@ -405,7 +420,9 @@ def run(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="XMR Reserve Rebalancing — convert weekly trading profits to XMR",
+        description=(
+            "XMR Reserve Rebalancing — convert weekly trading profits to XMR"
+        ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Environment variables:\n"
@@ -419,15 +436,9 @@ def main() -> int:
         ),
     )
     parser.add_argument(
-        "--dry-run", action="store_true", help="Simulate without placing an order"
-    )
-    parser.add_argument(
-        "--from",
-        dest="from_date",
-        help="Start date (ISO 8601, e.g. 2026-03-23T00:00:00Z)",
-    )
-    parser.add_argument(
-        "--to", dest="to_date", help="End date (ISO 8601, e.g. 2026-03-29T23:59:59Z)"
+        "--dry-run",
+        action="store_true",
+        help="Simulate without placing an order",
     )
     parser.add_argument(
         "-v", "--verbose", action="store_true", help="Enable debug logging"

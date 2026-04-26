@@ -51,7 +51,8 @@ class TradeJournal:
 
     def _initialize_schema(self) -> None:
         with self._connect() as conn:
-            conn.executescript("""
+            conn.executescript(
+                """
                 CREATE TABLE IF NOT EXISTS trades (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     source_db TEXT,
@@ -98,7 +99,8 @@ class TradeJournal:
 
                 CREATE INDEX IF NOT EXISTS idx_annotations_trade_id
                 ON trade_annotations(trade_id);
-                """)
+                """
+            )
 
     @staticmethod
     def _now_iso() -> str:
@@ -257,7 +259,8 @@ class TradeJournal:
 
         inserted = 0
         try:
-            rows = source_conn.execute("""
+            rows = source_conn.execute(
+                """
                 SELECT id, pair, exchange, strategy, is_short,
                        open_rate, close_rate, amount,
                        open_date, close_date,
@@ -266,7 +269,8 @@ class TradeJournal:
                        enter_tag, exit_reason
                 FROM trades
                 ORDER BY open_date ASC
-                """).fetchall()
+                """
+            ).fetchall()
 
             for row in rows:
                 strategy = row["strategy"] or strategy_fallback
@@ -291,16 +295,12 @@ class TradeJournal:
                     entry_fee=entry_fee,
                     exit_fee=exit_fee,
                     total_fees=entry_fee + exit_fee,
-                    net_pnl=(
-                        float(row["close_profit_abs"])
-                        if row["close_profit_abs"] is not None
-                        else None
-                    ),
-                    pnl_pct=(
-                        float(row["close_profit"] * 100.0)
-                        if row["close_profit"] is not None
-                        else None
-                    ),
+                    net_pnl=float(row["close_profit_abs"])
+                    if row["close_profit_abs"] is not None
+                    else None,
+                    pnl_pct=float(row["close_profit"] * 100.0)
+                    if row["close_profit"] is not None
+                    else None,
                     entry_reason=entry_reason,
                     exit_reason=row["exit_reason"] or "",
                     signal_context={"source": "freqtrade_sync"},

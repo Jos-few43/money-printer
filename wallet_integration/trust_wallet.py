@@ -215,12 +215,14 @@ class YieldAggregator:
     def get_apy_changes(self, hours: int = 24) -> List[Dict]:
         """Get APY changes over time."""
         with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 SELECT asset, chain, validator, apy, timestamp
                 FROM apy_history
                 WHERE timestamp > datetime('now', '-{} hours')
                 ORDER BY asset, chain, validator, timestamp
-            """.format(hours))
+            """.format(hours)
+            )
 
             return [
                 {

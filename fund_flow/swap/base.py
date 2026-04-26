@@ -7,7 +7,6 @@ from dataclasses import dataclass
 @dataclass
 class SwapQuote:
     """A rate estimate from a swap service."""
-
     service: str
     from_currency: str
     to_currency: str
@@ -23,7 +22,6 @@ class SwapQuote:
 @dataclass
 class SwapOrder:
     """An active swap order."""
-
     id: str
     service: str
     send_address: str  # where to send the from_currency
@@ -58,10 +56,7 @@ class SwapService(ABC):
 
     @abstractmethod
     def get_estimate(
-        self,
-        from_cur: str,
-        to_cur: str,
-        amount: float,
+        self, from_cur: str, to_cur: str, amount: float,
     ) -> SwapQuote:
         """Get estimated exchange rate and output amount."""
 

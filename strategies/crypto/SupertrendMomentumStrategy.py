@@ -269,8 +269,7 @@ class SupertrendMomentumStrategy(IStrategy):
         # Build exit conditions
         exit_conditions = [
             # RSI drops below sell threshold — momentum exhausted
-            dataframe["rsi"]
-            < self.sell_rsi_threshold.value
+            (dataframe["rsi"] < self.sell_rsi_threshold.value)
         ]
 
         # Optional Supertrend flip exit

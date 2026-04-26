@@ -732,28 +732,22 @@ class TwitterCollector:
                     author=str(tweet.author_id) if tweet.author_id else "unknown",
                     timestamp=tweet.created_at or datetime.utcnow(),
                     engagement={
-                        "likes": (
-                            tweet.public_metrics.get("like_count", 0)
-                            if tweet.public_metrics
-                            else 0
-                        ),
-                        "retweets": (
-                            tweet.public_metrics.get("retweet_count", 0)
-                            if tweet.public_metrics
-                            else 0
-                        ),
-                        "replies": (
-                            tweet.public_metrics.get("reply_count", 0)
-                            if tweet.public_metrics
-                            else 0
-                        ),
+                        "likes": tweet.public_metrics.get("like_count", 0)
+                        if tweet.public_metrics
+                        else 0,
+                        "retweets": tweet.public_metrics.get("retweet_count", 0)
+                        if tweet.public_metrics
+                        else 0,
+                        "replies": tweet.public_metrics.get("reply_count", 0)
+                        if tweet.public_metrics
+                        else 0,
                     },
                     metadata={
-                        "hashtags": (
-                            [tag["tag"] for tag in tweet.entities.get("hashtags", [])]
-                            if tweet.entities
-                            else []
-                        ),
+                        "hashtags": [
+                            tag["tag"] for tag in tweet.entities.get("hashtags", [])
+                        ]
+                        if tweet.entities
+                        else [],
                     },
                 )
                 posts.append(post)
@@ -845,9 +839,9 @@ class RedditCollector:
                         platform="reddit",
                         post_id=submission.id,
                         text=f"{submission.title}\n{submission.selftext}",
-                        author=(
-                            str(submission.author) if submission.author else "unknown"
-                        ),
+                        author=str(submission.author)
+                        if submission.author
+                        else "unknown",
                         timestamp=datetime.fromtimestamp(submission.created_utc),
                         engagement={
                             "upvotes": submission.score,
@@ -1132,9 +1126,9 @@ class SocialSentimentCollector:
                 neutral=row["neutral"],
                 classification=row["classification"],
                 confidence=row["confidence"],
-                keywords=(
-                    json.loads(row["keywords_json"]) if row.get("keywords_json") else []
-                ),
+                keywords=json.loads(row["keywords_json"])
+                if row.get("keywords_json")
+                else [],
                 timestamp=datetime.fromisoformat(row["timestamp"]),
             )
             results.append(result)

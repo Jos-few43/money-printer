@@ -519,11 +519,9 @@ class RiskAttribution:
             "factor_attribution": sorted_attribution,
             "risk_concentration_hhi": hhi,
             "effective_factors": n_eff,
-            "dominant_factor": (
-                max(attribution.items(), key=lambda x: abs(x[1]))
-                if attribution
-                else None
-            ),
+            "dominant_factor": max(attribution.items(), key=lambda x: abs(x[1]))
+            if attribution
+            else None,
         }
 
 

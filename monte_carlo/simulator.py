@@ -123,11 +123,9 @@ class MonteCarloSimulator:
         # Sharpe ratios (annualized)
         sharpe_ratios = np.array(
             [
-                (
-                    (np.mean(returns[i]) * 252) / (np.std(returns[i]) * np.sqrt(252))
-                    if np.std(returns[i]) > 0
-                    else 0
-                )
+                (np.mean(returns[i]) * 252) / (np.std(returns[i]) * np.sqrt(252))
+                if np.std(returns[i]) > 0
+                else 0
                 for i in range(n_sims)
             ]
         )
@@ -203,12 +201,10 @@ class MonteCarloSimulator:
                 {
                     "final_pnl": final_pnl,
                     "max_drawdown": max_dd,
-                    "profit_factor": (
-                        abs(np.sum(trades[trades > 0]))
-                        / abs(np.sum(trades[trades < 0]))
-                        if np.sum(trades[trades < 0]) != 0
-                        else float("inf")
-                    ),
+                    "profit_factor": abs(np.sum(trades[trades > 0]))
+                    / abs(np.sum(trades[trades < 0]))
+                    if np.sum(trades[trades < 0]) != 0
+                    else float("inf"),
                 }
             )
 

@@ -47,7 +47,6 @@ class DonchianBreakoutStrategy(IStrategy):
 
     Timeframe: 4h
     """
-
     INTERFACE_VERSION = 3
 
     # Optimal timeframe for the strategy.
@@ -95,18 +94,8 @@ class DonchianBreakoutStrategy(IStrategy):
 
     protections = [
         {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {
-            "method": "MaxDrawdown",
-            "lookback_period": 60,
-            "max_allowed_drawdown": 0.08,
-            "trade_limit": 3,
-        },
-        {
-            "method": "StoplossGuard",
-            "lookback_period": 24,
-            "trade_limit": 3,
-            "stop_duration": 60,
-        },
+        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
+        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
     ]
 
     def informative_pairs(self):
@@ -135,12 +124,8 @@ class DonchianBreakoutStrategy(IStrategy):
         """
         # Donchian channels for all hyperopt-searchable lengths (5–30)
         for length in range(5, 31):
-            dataframe[f"dc_upper_{length}"] = (
-                dataframe["high"].rolling(window=length).max()
-            )
-            dataframe[f"dc_lower_{length}"] = (
-                dataframe["low"].rolling(window=length).min()
-            )
+            dataframe[f"dc_upper_{length}"] = dataframe["high"].rolling(window=length).max()
+            dataframe[f"dc_lower_{length}"] = dataframe["low"].rolling(window=length).min()
 
         # ADX (period=14) — trend strength filter
         dataframe["adx"] = ta.ADX(dataframe, timeperiod=14)
@@ -162,17 +147,11 @@ class DonchianBreakoutStrategy(IStrategy):
         dataframe.loc[
             (
                 # Close breaks above the previous candle's Donchian upper channel
-                (dataframe["close"] > dataframe[buy_upper].shift(1))
-                &
+                (dataframe["close"] > dataframe[buy_upper].shift(1)) &
                 # ADX confirms a trending market
-                (dataframe["adx"] > self.buy_adx_threshold.value)
-                &
+                (dataframe["adx"] > self.buy_adx_threshold.value) &
                 # Volume exceeds the scaled SMA threshold
-                (
-                    dataframe["volume"]
-                    > dataframe["volume_sma"] * self.buy_volume_factor.value
-                )
-                &
+                (dataframe["volume"] > dataframe["volume_sma"] * self.buy_volume_factor.value) &
                 # Make sure Volume is not 0
                 (dataframe["volume"] > 0)
             ),
@@ -193,8 +172,7 @@ class DonchianBreakoutStrategy(IStrategy):
         dataframe.loc[
             (
                 # Close falls below the previous candle's Donchian lower channel
-                (dataframe["close"] < dataframe[sell_lower].shift(1))
-                &
+                (dataframe["close"] < dataframe[sell_lower].shift(1)) &
                 # Make sure Volume is not 0
                 (dataframe["volume"] > 0)
             ),

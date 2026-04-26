@@ -72,18 +72,8 @@ class SqueezeRevStrategy(IStrategy):
 
     protections = [
         {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {
-            "method": "MaxDrawdown",
-            "lookback_period": 60,
-            "max_allowed_drawdown": 0.08,
-            "trade_limit": 3,
-        },
-        {
-            "method": "StoplossGuard",
-            "lookback_period": 24,
-            "trade_limit": 3,
-            "stop_duration": 60,
-        },
+        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
+        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
     ]
 
     def informative_pairs(self):
@@ -106,8 +96,9 @@ class SqueezeRevStrategy(IStrategy):
 
         # Squeeze detection: BB inside KC
         dataframe["squeeze_on"] = (
-            dataframe["bb_lowerband"] > dataframe["kc_lower"]
-        ) & (dataframe["bb_upperband"] < dataframe["kc_upper"])
+            (dataframe["bb_lowerband"] > dataframe["kc_lower"])
+            & (dataframe["bb_upperband"] < dataframe["kc_upper"])
+        )
 
         # RSI (fixed 14)
         dataframe["rsi"] = ta.RSI(dataframe, timeperiod=14)

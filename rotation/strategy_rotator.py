@@ -278,9 +278,9 @@ class StrategyRotator:
                     strategy=strategy,
                     target_weight=kelly,
                     current_weight=self.current_allocations.get(strategy, 0),
-                    kelly_fraction=(
-                        kelly / self.kelly_fraction if self.kelly_fraction > 0 else 0
-                    ),
+                    kelly_fraction=kelly / self.kelly_fraction
+                    if self.kelly_fraction > 0
+                    else 0,
                     adjustment_reason=reason,
                 )
             )
@@ -330,9 +330,9 @@ class StrategyRotator:
         allocations = self.calculate_allocations()
 
         return {
-            "last_rotation": (
-                self.last_rotation.isoformat() if self.last_rotation else None
-            ),
+            "last_rotation": self.last_rotation.isoformat()
+            if self.last_rotation
+            else None,
             "next_rotation": (
                 (self.last_rotation + self.rotation_interval).isoformat()
                 if self.last_rotation
@@ -353,9 +353,9 @@ class StrategyRotator:
     def save_state(self, path: str = "rotation_state.json"):
         """Save rotation state to file."""
         state = {
-            "last_rotation": (
-                self.last_rotation.isoformat() if self.last_rotation else None
-            ),
+            "last_rotation": self.last_rotation.isoformat()
+            if self.last_rotation
+            else None,
             "current_allocations": self.current_allocations,
             "config": {
                 "rotation_interval_hours": self.rotation_interval.total_seconds()

@@ -14,9 +14,9 @@ from typing import Optional, Dict
 
 def collect_addresses() -> Optional[Dict[str, str]]:
     """Collect wallet addresses for each chain."""
-    print("\n" + "=" * 60)
+    print("\n" + "="*60)
     print("TRUST WALLET ADDRESS COLLECTION")
-    print("=" * 60)
+    print("="*60)
     print("\nEnter your public wallet addresses for monitoring.")
     print("Only addresses are stored - private keys stay in Trust Wallet.\n")
 
@@ -27,7 +27,7 @@ def collect_addresses() -> Optional[Dict[str, str]]:
         ("polygon", "0x123...", "Polygon (MATIC)"),
         ("tron", "TKrBzD...", "Tron (TRX)"),
         ("cardano", "addr1q9...", "Cardano (ADA)"),
-        ("solana", "7xKXtg...", "Solana (SOL)"),
+        ("solana", "7xKXtg...", "Solana (SOL)")
     ]
 
     for chain_id, example, name in chains:
@@ -48,10 +48,10 @@ def save_addresses(addresses: Dict[str, str]):
         "wallet_type": "trust_wallet",
         "connection_method": "manual",
         "addresses": addresses,
-        "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ")
     }
 
-    with open(config_path, "w") as f:
+    with open(config_path, 'w') as f:
         json.dump(config, f, indent=2)
 
     print(f"\n✅ Addresses saved to {config_path}")
@@ -66,7 +66,7 @@ def save_addresses(addresses: Dict[str, str]):
             main_config["addresses"] = {}
         main_config["addresses"].update(addresses)
 
-        with open(main_config_path, "w") as f:
+        with open(main_config_path, 'w') as f:
             json.dump(main_config, f, indent=2)
 
         print(f"✅ Updated {main_config_path}")
@@ -78,9 +78,9 @@ def test_connection():
         sys.path.insert(0, str(Path(__file__).parent.parent))
         from wallet_integration.trust_wallet import TrustWalletConnector
 
-        print("\n" + "=" * 60)
+        print("\n" + "="*60)
         print("TESTING CONNECTION")
-        print("=" * 60)
+        print("="*60)
 
         connector = TrustWalletConnector()
         positions = connector.get_all_positions()
@@ -100,9 +100,9 @@ def test_connection():
 
 
 def main():
-    print("=" * 60)
+    print("="*60)
     print("TRUST WALLET CONNECTOR")
-    print("=" * 60)
+    print("="*60)
     print("\nMulti-chain staking monitoring setup")
 
     # Check existing
@@ -111,7 +111,7 @@ def main():
         with open(config_path) as f:
             existing = json.load(f)
         print(f"\n⚠️  Existing config found ({existing.get('updated_at', 'unknown')})")
-        if input("Overwrite? [y/N]: ").strip().lower() != "y":
+        if input("Overwrite? [y/N]: ").strip().lower() != 'y':
             test_connection()
             return
 
@@ -122,9 +122,9 @@ def main():
         save_addresses(addresses)
         test_connection()
 
-        print("\n" + "=" * 60)
+        print("\n" + "="*60)
         print("NEXT STEPS")
-        print("=" * 60)
+        print("="*60)
         print("1. Monitor: python scripts/check_trust_wallet.py --monitor")
         print("2. Yields:  python scripts/check_trust_wallet.py --yields")
         print("3. Rebalance suggestions will appear in proposals/")

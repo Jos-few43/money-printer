@@ -97,10 +97,7 @@ class SideShiftService(SwapService):
     def get_pair_info(self, from_cur: str, to_cur: str) -> dict:
         """Get min/max for a pair."""
         self._load_supported()
-        if (
-            from_cur.upper() not in self._supported_coins
-            or to_cur.upper() not in self._supported_coins
-        ):
+        if from_cur.upper() not in self._supported_coins or to_cur.upper() not in self._supported_coins:
             return {"available": False, "min": 0, "max": 0}
         try:
             from_q = self._qualify(from_cur)
@@ -117,10 +114,7 @@ class SideShiftService(SwapService):
             raise
 
     def get_estimate(
-        self,
-        from_cur: str,
-        to_cur: str,
-        amount: float,
+        self, from_cur: str, to_cur: str, amount: float,
     ) -> SwapQuote:
         """Get estimated rate from SideShift."""
         self._load_supported()
@@ -142,9 +136,7 @@ class SideShiftService(SwapService):
             to_amount=to_amount - network_fee,
             rate=rate,
             min_amount=float(pair_data.get("min", 0)),
-            max_amount=(
-                float(pair_data.get("max", 0)) if pair_data.get("max") else 999999
-            ),
+            max_amount=float(pair_data.get("max", 0)) if pair_data.get("max") else 999999,
             network_fee=network_fee,
             estimated_minutes=10,
         )
