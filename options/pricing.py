@@ -118,9 +118,7 @@ class BlackScholesPricer:
             delta = (
                 1.0
                 if (option_type == "call" and S > K)
-                else -1.0
-                if (option_type == "put" and K > S)
-                else 0.0
+                else -1.0 if (option_type == "put" and K > S) else 0.0
             )
             return OptionPrice(
                 price=intrinsic,

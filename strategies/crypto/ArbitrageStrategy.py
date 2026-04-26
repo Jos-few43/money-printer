@@ -75,7 +75,9 @@ class ArbitrageStrategy(IStrategy):
         self._last_opportunities: list = []
 
         # Try to load DEX config for unified monitoring
-        dex_config_path = os.path.join(_project_root, "config", "dex", "rpc-endpoints.json")
+        dex_config_path = os.path.join(
+            _project_root, "config", "dex", "rpc-endpoints.json"
+        )
         self._use_unified = False
 
         if os.path.exists(dex_config_path):
@@ -94,7 +96,9 @@ class ArbitrageStrategy(IStrategy):
                         enabled_chains.append(chain)
 
                 if enabled_chains:
-                    dex_fetcher = DexPriceFetcher(chains=enabled_chains, rpc_config=rpc_config)
+                    dex_fetcher = DexPriceFetcher(
+                        chains=enabled_chains, rpc_config=rpc_config
+                    )
                     self.unified_fetcher = UnifiedPriceFetcher(
                         cex_fetcher=cex_fetcher,
                         dex_fetcher=dex_fetcher,
@@ -106,7 +110,9 @@ class ArbitrageStrategy(IStrategy):
                     self.price_fetcher = cex_fetcher
                     logger.info("No DEX chains configured — CEX-only mode")
             except Exception as e:
-                logger.warning("Failed to initialize DEX fetchers: %s — CEX-only mode", e)
+                logger.warning(
+                    "Failed to initialize DEX fetchers: %s — CEX-only mode", e
+                )
                 self.price_fetcher = cex_fetcher
         else:
             self.price_fetcher = cex_fetcher
@@ -154,8 +160,7 @@ class ArbitrageStrategy(IStrategy):
         min_spread = self.min_spread_pct.value
 
         dataframe.loc[
-            (dataframe["arb_best_net_pct"] >= min_spread) &
-            (dataframe["volume"] > 0),
+            (dataframe["arb_best_net_pct"] >= min_spread) & (dataframe["volume"] > 0),
             ["enter_long", "enter_tag"],
         ] = (1, self._get_entry_tag())
 

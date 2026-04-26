@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 
-
 REFERENCE_TEXT = """
 Money-Printer Telegram Alerts Reference
 =======================================

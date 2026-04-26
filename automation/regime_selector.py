@@ -442,17 +442,19 @@ class RegimeStrategySelector:
             serialized_override = {
                 "effective_regime": self.manual_override.effective_regime.value,
                 "strategy_bucket": self.manual_override.strategy_bucket,
-                "volatility_regime": self.manual_override.volatility_regime.value
-                if self.manual_override.volatility_regime is not None
-                else None,
+                "volatility_regime": (
+                    self.manual_override.volatility_regime.value
+                    if self.manual_override.volatility_regime is not None
+                    else None
+                ),
                 "reason": self.manual_override.reason,
                 "set_at": self.manual_override.set_at,
             }
 
         payload = {
-            "last_checked_at": self.last_checked_at.isoformat()
-            if self.last_checked_at
-            else None,
+            "last_checked_at": (
+                self.last_checked_at.isoformat() if self.last_checked_at else None
+            ),
             "check_interval_hours": int(self.check_interval.total_seconds() // 3600),
             "current_state": asdict(self.current_state) if self.current_state else None,
             "manual_override": serialized_override,
@@ -504,9 +506,11 @@ class RegimeStrategySelector:
                         == "trending"
                         else "ranging"
                     ),
-                    volatility_regime=self._ensure_volatility_regime(override_vol)
-                    if override_vol
-                    else None,
+                    volatility_regime=(
+                        self._ensure_volatility_regime(override_vol)
+                        if override_vol
+                        else None
+                    ),
                     reason=str(raw_override.get("reason", "Manual override")),
                     set_at=str(raw_override.get("set_at", "")),
                 )
