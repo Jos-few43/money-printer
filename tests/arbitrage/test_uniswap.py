@@ -45,7 +45,9 @@ class TestUniswapFetcher:
             fetcher.quoter_contract = mock_contract
             mock_contract.functions.quoteExactInputSingle.return_value.call.return_value = [
                 3500_000000,  # 3500 USDT (6 decimals)
-                0, 0, 150000,
+                0,
+                0,
+                150000,
             ]
 
             amount_out = fetcher.get_quote(

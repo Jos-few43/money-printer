@@ -367,9 +367,9 @@ class PortfolioHedger:
             "hedge_delta_needed": hedge_delta_needed,
             "futures_hedge": futures_contracts,
             "put_hedge_contracts": put_contracts,
-            "hedge_ratio": abs(hedge_delta_needed) / current_delta
-            if current_delta
-            else 0,
+            "hedge_ratio": (
+                abs(hedge_delta_needed) / current_delta if current_delta else 0
+            ),
         }
 
     def calculate_portfolio_insurance_cost(

@@ -87,7 +87,7 @@ class UnifiedPriceFetcher:
                 continue
 
             for i, (buy_venue, buy_t) in enumerate(pair_venues):
-                for sell_venue, sell_t in pair_venues[i + 1:]:
+                for sell_venue, sell_t in pair_venues[i + 1 :]:
                     for v_buy, t_buy, v_sell, t_sell in [
                         (buy_venue, buy_t, sell_venue, sell_t),
                         (sell_venue, sell_t, buy_venue, buy_t),
@@ -104,22 +104,25 @@ class UnifiedPriceFetcher:
                             continue
 
                         gross = (bid - ask) / ask
-                        fee_cost = self._venue_fee(v_buy, trade_size_usd) + \
-                                   self._venue_fee(v_sell, trade_size_usd)
+                        fee_cost = self._venue_fee(
+                            v_buy, trade_size_usd
+                        ) + self._venue_fee(v_sell, trade_size_usd)
                         slippage = self.slippage_pct * 2
                         net = gross - fee_cost - slippage
 
                         if net > 0:
-                            opportunities.append(ArbOpportunity(
-                                timestamp=time.time(),
-                                type=spread_type,
-                                route=f"{pair}:{v_buy}->{v_sell}",
-                                spread_pct=round(gross * 100, 4),
-                                net_profit_pct=round(net * 100, 4),
-                                volume_usd=min_vol,
-                                exchange_a=v_buy,
-                                exchange_b=v_sell,
-                            ))
+                            opportunities.append(
+                                ArbOpportunity(
+                                    timestamp=time.time(),
+                                    type=spread_type,
+                                    route=f"{pair}:{v_buy}->{v_sell}",
+                                    spread_pct=round(gross * 100, 4),
+                                    net_profit_pct=round(net * 100, 4),
+                                    volume_usd=min_vol,
+                                    exchange_a=v_buy,
+                                    exchange_b=v_sell,
+                                )
+                            )
 
         opportunities.sort(key=lambda o: o.net_profit_pct, reverse=True)
         return opportunities

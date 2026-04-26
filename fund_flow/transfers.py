@@ -30,6 +30,7 @@ NETWORK_MAP = {
 @dataclass
 class TransferProposal:
     """A proposed fund transfer between venues."""
+
     id: str
     type: str  # "exchange_to_wallet", "wallet_to_exchange", "exchange_to_exchange"
     source: str
@@ -82,8 +83,10 @@ def get_exchange_client(exchange_name: str) -> ccxt.Exchange:
     api_secret = os.environ.get(secret_env, "")
 
     if not api_key or not api_secret:
-        raise ValueError(f"API keys not found for {exchange_name} "
-                         f"(missing {key_env}/{secret_env} in .env)")
+        raise ValueError(
+            f"API keys not found for {exchange_name} "
+            f"(missing {key_env}/{secret_env} in .env)"
+        )
 
     exchange_class = getattr(ccxt, exchange_name)
     config = {
@@ -102,6 +105,7 @@ def _force_ipv4():
     """Monkey-patch urllib3 to prefer IPv4 (BinanceUS rejects IPv6)."""
     try:
         import urllib3.util.connection
+
         urllib3.util.connection.allowed_gai_family = lambda: socket.AF_INET
     except Exception:
         pass
@@ -150,8 +154,7 @@ def check_withdrawal_capability(exchange_name: str) -> dict:
     }
 
 
-def get_deposit_address(exchange_name: str, asset: str,
-                        network: str = "") -> dict:
+def get_deposit_address(exchange_name: str, asset: str, network: str = "") -> dict:
     """Get deposit address for an asset on an exchange."""
     exchange = get_exchange_client(exchange_name)
 
@@ -211,7 +214,7 @@ def execute_withdrawal(
                     proposal_id=proposal_id,
                     success=False,
                     error=f"Cooldown active ({config.safety.cooldown_hours}h). "
-                          f"Last transfer {hours_since:.1f}h ago",
+                    f"Last transfer {hours_since:.1f}h ago",
                 )
 
     exchange = get_exchange_client(exchange_name)
@@ -234,18 +237,21 @@ def execute_withdrawal(
         result = exchange.withdraw(asset, amount, address, tag=tag, params=params)
         tx_id = result.get("id", "") or result.get("txid", "")
 
-        _log_transfer(config, {
-            "proposal_id": proposal_id,
-            "type": "withdrawal",
-            "exchange": exchange_name,
-            "asset": asset,
-            "amount": amount,
-            "address": address,
-            "network": network,
-            "tx_id": tx_id,
-            "timestamp": time.time(),
-            "status": "executed",
-        })
+        _log_transfer(
+            config,
+            {
+                "proposal_id": proposal_id,
+                "type": "withdrawal",
+                "exchange": exchange_name,
+                "asset": asset,
+                "amount": amount,
+                "address": address,
+                "network": network,
+                "tx_id": tx_id,
+                "timestamp": time.time(),
+                "status": "executed",
+            },
+        )
 
         return TransferResult(
             proposal_id=proposal_id,
@@ -278,8 +284,10 @@ def _get_last_transfer_time(log_path: str) -> float | None:
 
 def _log_transfer(config: FundFlowConfig | None, entry: dict):
     """Append a transfer entry to the log file."""
-    log_path = config.log_path if config else os.path.join(
-        PROJECT_ROOT, "user_data", "fund-flow-log.json"
+    log_path = (
+        config.log_path
+        if config
+        else os.path.join(PROJECT_ROOT, "user_data", "fund-flow-log.json")
     )
     entries = []
     if os.path.exists(log_path):
@@ -299,6 +307,7 @@ def _log_transfer(config: FundFlowConfig | None, entry: dict):
 # ---------------------------------------------------------------------------
 # XMR wallet sends
 # ---------------------------------------------------------------------------
+
 
 def send_from_xmr_wallet(
     address: str,
@@ -331,7 +340,7 @@ def send_from_xmr_wallet(
                     proposal_id=proposal_id,
                     success=False,
                     error=f"Cooldown active ({config.safety.cooldown_hours}h). "
-                          f"Last transfer {hours_since:.1f}h ago",
+                    f"Last transfer {hours_since:.1f}h ago",
                 )
 
     try:
@@ -341,7 +350,7 @@ def send_from_xmr_wallet(
                 proposal_id=proposal_id,
                 success=False,
                 error="XMR wallet RPC not available. "
-                      "Start with: bash scripts/run-xmr-wallet.sh start",
+                "Start with: bash scripts/run-xmr-wallet.sh start",
             )
 
         # Balance check
@@ -351,24 +360,27 @@ def send_from_xmr_wallet(
                 proposal_id=proposal_id,
                 success=False,
                 error=f"Insufficient unlocked XMR: {bal['unlocked_xmr']:.6f} "
-                      f"< {amount_xmr:.6f} requested",
+                f"< {amount_xmr:.6f} requested",
             )
 
         result = xmr.transfer(address, amount_xmr)
 
-        _log_transfer(config, {
-            "proposal_id": proposal_id,
-            "type": "xmr_wallet_send",
-            "asset": "XMR",
-            "amount": amount_xmr,
-            "address": address,
-            "network": "XMR",
-            "tx_id": result.get("tx_hash", ""),
-            "fee_xmr": result.get("fee", 0) / 1e12,
-            "timestamp": time.time(),
-            "status": "executed",
-            "reason": reason,
-        })
+        _log_transfer(
+            config,
+            {
+                "proposal_id": proposal_id,
+                "type": "xmr_wallet_send",
+                "asset": "XMR",
+                "amount": amount_xmr,
+                "address": address,
+                "network": "XMR",
+                "tx_id": result.get("tx_hash", ""),
+                "fee_xmr": result.get("fee", 0) / 1e12,
+                "timestamp": time.time(),
+                "status": "executed",
+                "reason": reason,
+            },
+        )
 
         return TransferResult(
             proposal_id=proposal_id,
@@ -379,12 +391,16 @@ def send_from_xmr_wallet(
     except XMRWalletError as e:
         logger.error("XMR wallet send failed: %s", e)
         return TransferResult(
-            proposal_id=proposal_id, success=False, error=str(e),
+            proposal_id=proposal_id,
+            success=False,
+            error=str(e),
         )
     except Exception as e:
         logger.error("XMR wallet send failed: %s", e)
         return TransferResult(
-            proposal_id=proposal_id, success=False, error=str(e),
+            proposal_id=proposal_id,
+            success=False,
+            error=str(e),
         )
 
 
@@ -396,7 +412,9 @@ _DEPOSIT_CACHE_TTL = 7 * 86400  # 7 days
 
 
 def get_cached_deposit_address(
-    exchange_name: str, asset: str, config: FundFlowConfig = None,
+    exchange_name: str,
+    asset: str,
+    config: FundFlowConfig = None,
 ) -> dict:
     """Get deposit address with caching to fund-flow.json.
 

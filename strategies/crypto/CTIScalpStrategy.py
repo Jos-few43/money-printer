@@ -48,6 +48,7 @@ class CTIScalpStrategy(IStrategy):
     Core pattern inspired by NostalgiaForInfinity.
     Timeframe: 5m
     """
+
     INTERFACE_VERSION = 3
 
     timeframe = "5m"
@@ -74,14 +75,26 @@ class CTIScalpStrategy(IStrategy):
     startup_candle_count: int = 50
 
     # Hyperopt parameters
-    buy_cti_threshold = DecimalParameter(-0.8, -0.2, default=-0.5, decimals=1, space="buy")
+    buy_cti_threshold = DecimalParameter(
+        -0.8, -0.2, default=-0.5, decimals=1, space="buy"
+    )
     buy_stochrsi_threshold = IntParameter(10, 30, default=20, space="buy")
     sell_stochrsi_threshold = IntParameter(70, 95, default=80, space="sell")
 
     protections = [
         {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
-        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period": 24,
+            "trade_limit": 3,
+            "stop_duration": 60,
+        },
     ]
 
     def informative_pairs(self):
@@ -105,13 +118,17 @@ class CTIScalpStrategy(IStrategy):
         dataframe.loc[
             (
                 # StochRSI was below oversold threshold on previous candle
-                (dataframe["stochrsi_k"].shift(1) < self.buy_stochrsi_threshold.value) &
+                (dataframe["stochrsi_k"].shift(1) < self.buy_stochrsi_threshold.value)
+                &
                 # StochRSI K crosses above D (momentum turning up)
-                (dataframe["stochrsi_k"] > dataframe["stochrsi_d"]) &
+                (dataframe["stochrsi_k"] > dataframe["stochrsi_d"])
+                &
                 # StochRSI K is rising
-                (dataframe["stochrsi_k"] > dataframe["stochrsi_k"].shift(1)) &
+                (dataframe["stochrsi_k"] > dataframe["stochrsi_k"].shift(1))
+                &
                 # CTI confirms downtrend exhaustion
-                (dataframe["cti"] < self.buy_cti_threshold.value) &
+                (dataframe["cti"] < self.buy_cti_threshold.value)
+                &
                 # Volume present
                 (dataframe["volume"] > 0)
             ),
@@ -124,10 +141,12 @@ class CTIScalpStrategy(IStrategy):
         dataframe.loc[
             (
                 # StochRSI reaches overbought
-                (dataframe["stochrsi_k"] > self.sell_stochrsi_threshold.value) |
+                (dataframe["stochrsi_k"] > self.sell_stochrsi_threshold.value)
+                |
                 # OR CTI crosses above zero (trend no longer exhausted)
                 ((dataframe["cti"] > 0) & (dataframe["cti"].shift(1) <= 0))
-            ) &
+            )
+            &
             # Volume present
             (dataframe["volume"] > 0),
             "exit_long",

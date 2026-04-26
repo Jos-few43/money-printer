@@ -20,7 +20,6 @@ from technical import qtpylib
 import numpy as np
 import pandas as pd
 
-
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
@@ -49,11 +48,19 @@ def _setup_logging(verbose: bool) -> logging.Logger:
 # ---------------------------------------------------------------------------
 
 
-def _record_trade(action: str, pair: str, amount: float, price: float, fee_cost: float, fee_currency: str, timestamp: datetime = None) -> None:
+def _record_trade(
+    action: str,
+    pair: str,
+    amount: float,
+    price: float,
+    fee_cost: float,
+    fee_currency: str,
+    timestamp: datetime = None,
+) -> None:
     """Record a trade for performance metrics calculation"""
     if timestamp is None:
         timestamp = datetime.now(timezone.utc)
-    
+
     trade_record = {
         "timestamp": timestamp,
         "action": action,
@@ -62,7 +69,7 @@ def _record_trade(action: str, pair: str, amount: float, price: float, fee_cost:
         "price": price,
         "fee_cost": fee_cost,
         "fee_currency": fee_currency,
-        "value_usdt": amount * price
+        "value_usdt": amount * price,
     }
     _trades_history.append(trade_record)
     log.debug(f"Recorded trade: {action} {amount:.6f} {pair} @ {price:.4f} USDT")
@@ -78,7 +85,9 @@ def _update_balances(client: ccxt.kraken) -> None:
         if _start_balance is None:
             _start_balance = float(usdt_balance)
         _current_balance = float(usdt_balance)
-        log.debug(f"Balance updated: start={_start_balance:.2f}, current={_current_balance:.2f} USDT")
+        log.debug(
+            f"Balance updated: start={_start_balance:.2f}, current={_current_balance:.2f} USDT"
+        )
     except Exception as e:
         log.warning(f"Failed to update balances for performance tracking: {e}")
 
@@ -91,14 +100,14 @@ def _calculate_performance_metrics() -> dict:
             "profit_factor": 0.0,
             "sharpe_ratio": 0.0,
             "total_trades": len(_trades_history),
-            "net_profit_usdt": 0.0
+            "net_profit_usdt": 0.0,
         }
-    
+
     # Calculate profits from trades (simplified - looking at buy/sell pairs)
     profits = []
     buy_trades = [t for t in _trades_history if t["action"] == "BUY"]
     sell_trades = [t for t in _trades_history if t["action"] == "SELL"]
-    
+
     # Simple pairing: assume buys and sells are in chronological order
     for i in range(min(len(buy_trades), len(sell_trades))):
         buy = buy_trades[i]
@@ -109,25 +118,29 @@ def _calculate_performance_metrics() -> dict:
             sell_value = sell["value_usdt"] - sell["fee_cost"]
             profit = sell_value - buy_value
             profits.append(profit)
-    
+
     if not profits:
         return {
             "win_rate": 0.0,
             "profit_factor": 0.0,
             "sharpe_ratio": 0.0,
             "total_trades": len(_trades_history),
-            "net_profit_usdt": 0.0
+            "net_profit_usdt": 0.0,
         }
-    
+
     # Win rate: percentage of profitable trades
     winning_trades = [p for p in profits if p > 0]
     win_rate = len(winning_trades) / len(profits) if profits else 0.0
-    
+
     # Profit factor: gross profit / gross loss
     gross_profit = sum([p for p in profits if p > 0])
     gross_loss = abs(sum([p for p in profits if p < 0]))
-    profit_factor = gross_profit / gross_loss if gross_loss > 0 else float('inf') if gross_profit > 0 else 0.0
-    
+    profit_factor = (
+        gross_profit / gross_loss
+        if gross_loss > 0
+        else float("inf") if gross_profit > 0 else 0.0
+    )
+
     # Sharpe ratio (simplified): mean return / std dev of returns
     if len(profits) > 1:
         mean_return = np.mean(profits)
@@ -135,47 +148,53 @@ def _calculate_performance_metrics() -> dict:
         sharpe_ratio = mean_return / std_return if std_return > 0 else 0.0
     else:
         sharpe_ratio = 0.0
-    
+
     net_profit = sum(profits)
-    
+
     return {
         "win_rate": win_rate,
         "profit_factor": profit_factor,
         "sharpe_ratio": sharpe_ratio,
         "total_trades": len(profits),
-        "net_profit_usdt": net_profit
+        "net_profit_usdt": net_profit,
     }
 
 
 def _log_performance_metrics() -> None:
     """Log current performance metrics"""
     metrics = _calculate_performance_metrics()
-    log.info(f"PERFORMANCE METRICS: "
-              f"Win Rate={metrics['win_rate']:.1%}, "
-              f"Profit Factor={metrics['profit_factor']:.2f}, "
-              f"Sharpe Ratio={metrics['sharpe_ratio']:.2f}, "
-              f"Total Trades={metrics['total_trades']}, "
-              f"Net Profit={metrics['net_profit_usdt']:.2f} USDT")
+    log.info(
+        f"PERFORMANCE METRICS: "
+        f"Win Rate={metrics['win_rate']:.1%}, "
+        f"Profit Factor={metrics['profit_factor']:.2f}, "
+        f"Sharpe Ratio={metrics['sharpe_ratio']:.2f}, "
+        f"Total Trades={metrics['total_trades']}, "
+        f"Net Profit={metrics['net_profit_usdt']:.2f} USDT"
+    )
 
 
 def _check_emergency_stop() -> bool:
     """Check if emergency stop conditions are met"""
     global _consecutive_losses, _max_drawdown, _peak_balance, _current_balance
-    
+
     # Check for excessive consecutive losses
     max_consecutive_losses = 5  # Configurable threshold
     if _consecutive_losses >= max_consecutive_losses:
-        log.warning(f"Emergency stop triggered: {_consecutive_losses} consecutive losing trades")
+        log.warning(
+            f"Emergency stop triggered: {_consecutive_losses} consecutive losing trades"
+        )
         return True
-    
+
     # Check for excessive drawdown
     if _peak_balance is not None and _current_balance is not None and _peak_balance > 0:
         drawdown = (_peak_balance - _current_balance) / _peak_balance
         max_drawdown = 0.20  # 20% max drawdown threshold
         if drawdown > max_drawdown:
-            log.warning(f"Emergency stop triggered: {drawdown:.1%} drawdown exceeds {max_drawdown:.1%} threshold")
+            log.warning(
+                f"Emergency stop triggered: {drawdown:.1%} drawdown exceeds {max_drawdown:.1%} threshold"
+            )
             return True
-    
+
     return False
 
 
@@ -614,7 +633,7 @@ def run_auto_rebalance(
                     suggested_usdt = min(
                         max(usdt_balance * trade_pct, min_trade), max_trade
                     )
-                    
+
                     suggested_usdt = min(
                         suggested_usdt, usdt_balance * 0.9
                     )  # Keep 10% buffer
@@ -674,7 +693,9 @@ def run_auto_rebalance(
                                     )
 
                             except Exception as e:
-                                log.error(f"Failed to execute buy order for {pair}: {e}")
+                                log.error(
+                                    f"Failed to execute buy order for {pair}: {e}"
+                                )
                         else:
                             log.info(
                                 f"[DRY RUN] Would buy {pair}: ${suggested_usdt:.2f} USDT (~{suggested_usdt / market_data.close:.6f} {pair.split('/')[0]})"
@@ -735,7 +756,9 @@ def run_auto_rebalance(
                                     # Extract fee information from order
                                     fee_info = order.get("fee", {})
                                     fee_cost = (
-                                        float(fee_info.get("cost", 0)) if fee_info else 0
+                                        float(fee_info.get("cost", 0))
+                                        if fee_info
+                                        else 0
                                     )
                                     fee_currency = (
                                         fee_info.get("currency", "USDT")
@@ -759,7 +782,9 @@ def run_auto_rebalance(
                                         )
 
                                 except Exception as e:
-                                    log.error(f"Failed to execute sell order for {pair}: {e}")
+                                    log.error(
+                                        f"Failed to execute sell order for {pair}: {e}"
+                                    )
                             else:
                                 log.info(
                                     f"[DRY RUN] Would sell {pair}: {suggested_amount:.6f} ({suggested_usdt:.2f} USDT)"

@@ -7,8 +7,9 @@ from arbitrage.dex_price_fetcher import DexPriceFetcher
 class TestDexPriceFetcher:
     def _mock_fetcher(self):
         """Create a DexPriceFetcher with mocked chain fetchers."""
-        with patch("arbitrage.dex_price_fetcher.JupiterFetcher") as MockJup, \
-             patch("arbitrage.dex_price_fetcher.UniswapFetcher") as MockUni:
+        with patch("arbitrage.dex_price_fetcher.JupiterFetcher") as MockJup, patch(
+            "arbitrage.dex_price_fetcher.UniswapFetcher"
+        ) as MockUni:
 
             mock_jup = MagicMock()
             MockJup.return_value = mock_jup
@@ -17,7 +18,9 @@ class TestDexPriceFetcher:
 
             fetcher = DexPriceFetcher(
                 chains=["solana"],
-                rpc_config={"solana": {"jupiter_api_url": "https://api.jup.ag/price/v2"}},
+                rpc_config={
+                    "solana": {"jupiter_api_url": "https://api.jup.ag/price/v2"}
+                },
             )
             return fetcher, mock_jup
 

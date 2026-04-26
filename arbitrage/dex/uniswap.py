@@ -49,25 +49,25 @@ QUOTER_V2_ABI = [
 TOKEN_DECIMALS = {
     # Ethereum
     "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2": 18,  # WETH  # gitleaks:allow
-    "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599": 8,   # WBTC  # gitleaks:allow
-    "0xdAC17F958D2ee523a2206206994597C13D831ec7": 6,   # USDT  # gitleaks:allow
+    "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599": 8,  # WBTC  # gitleaks:allow
+    "0xdAC17F958D2ee523a2206206994597C13D831ec7": 6,  # USDT  # gitleaks:allow
     "0x514910771AF9Ca656af840dff83E8264EcF986CA": 18,  # LINK  # gitleaks:allow
     # Base
     "0x4200000000000000000000000000000000000006": 18,  # WETH  # gitleaks:allow
-    "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf": 8,   # cbBTC  # gitleaks:allow
-    "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913": 6,   # USDC  # gitleaks:allow
+    "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf": 8,  # cbBTC  # gitleaks:allow
+    "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913": 6,  # USDC  # gitleaks:allow
     "0x88Fb150BDc53A65fe94Dea0c9BA0a6dAf8C6e196": 18,  # LINK  # gitleaks:allow
     # Arbitrum
     "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1": 18,  # WETH  # gitleaks:allow
-    "0x2f2a2543B76A4166549F7aaB2e75Bef0aefC5B0f": 8,   # WBTC  # gitleaks:allow
-    "0xaf88d065e77c8cC2239327C5EDb3A432268e5831": 6,   # USDC  # gitleaks:allow
-    "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9": 6,   # USDT  # gitleaks:allow
+    "0x2f2a2543B76A4166549F7aaB2e75Bef0aefC5B0f": 8,  # WBTC  # gitleaks:allow
+    "0xaf88d065e77c8cC2239327C5EDb3A432268e5831": 6,  # USDC  # gitleaks:allow
+    "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9": 6,  # USDT  # gitleaks:allow
     "0xf97f4df75117a78c1A5a0DBb814Af92458539FB4": 18,  # LINK  # gitleaks:allow
     "0x912CE59144191C1204E64559FE8253a0e49E6548": 18,  # ARB   # gitleaks:allow
     # Optimism
-    "0x68f180fcCe6836688e9084f035309E29Bf0A2095": 8,   # WBTC  # gitleaks:allow
-    "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85": 6,   # USDC  # gitleaks:allow
-    "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58": 6,   # USDT  # gitleaks:allow
+    "0x68f180fcCe6836688e9084f035309E29Bf0A2095": 8,  # WBTC  # gitleaks:allow
+    "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85": 6,  # USDC  # gitleaks:allow
+    "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58": 6,  # USDT  # gitleaks:allow
     "0x350a791Bfc2C21F9Ed5d10980Dad2e2638ffa7f6": 18,  # LINK  # gitleaks:allow
     "0x4200000000000000000000000000000000000042": 18,  # OP    # gitleaks:allow
 }
@@ -90,7 +90,12 @@ class UniswapFetcher:
             abi=QUOTER_V2_ABI,
         )
         # Map chain names to DEX_PAIR_MAP keys
-        _chain_key = {"ethereum": "eth", "base": "base", "arbitrum": "arb", "optimism": "op"}.get(chain, chain)
+        _chain_key = {
+            "ethereum": "eth",
+            "base": "base",
+            "arbitrum": "arb",
+            "optimism": "op",
+        }.get(chain, chain)
         self.venue_name = f"uniswap_{_chain_key}"
         self.swap_fee_pct = 0.003  # default 0.30%, overridden per-pair via pool_fee
         self.gas_cost_usd = GAS_COST_USD.get(chain, 5.00)
@@ -130,11 +135,13 @@ class UniswapFetcher:
 
             in_decimals = TOKEN_DECIMALS.get(token_in, 18)
             out_decimals = TOKEN_DECIMALS.get(token_out, 6)
-            amount_in = 10 ** in_decimals  # 1.0 token
+            amount_in = 10**in_decimals  # 1.0 token
 
             try:
-                amount_out_raw = self.get_quote(token_in, token_out, amount_in, pool_fee)
-                price = amount_out_raw / (10 ** out_decimals)
+                amount_out_raw = self.get_quote(
+                    token_in, token_out, amount_in, pool_fee
+                )
+                price = amount_out_raw / (10**out_decimals)
 
                 result[cex_pair] = {
                     "bid": price,

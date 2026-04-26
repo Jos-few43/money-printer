@@ -274,9 +274,9 @@ class CorrelationMatrix:
         return {
             "pairs_tracked": len(self.correlation_matrix.columns),
             "data_points": len(self.price_history),
-            "last_updated": self.last_updated.isoformat()
-            if self.last_updated
-            else None,
+            "last_updated": (
+                self.last_updated.isoformat() if self.last_updated else None
+            ),
             "is_stale": self.is_stale(),
             "correlation_threshold": self.correlation_threshold,
         }
