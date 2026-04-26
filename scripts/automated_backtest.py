@@ -446,9 +446,11 @@ def build_monthly_returns(
                     "month": int(dt.month),
                     "month_name": dt.strftime("%b"),
                     "profit_abs": profit_abs,
-                    "return_pct": (profit_abs / starting_balance * 100.0)
-                    if starting_balance
-                    else 0.0,
+                    "return_pct": (
+                        (profit_abs / starting_balance * 100.0)
+                        if starting_balance
+                        else 0.0
+                    ),
                 }
             )
         return rows
@@ -493,9 +495,9 @@ def build_monthly_returns(
                 "month": month,
                 "month_name": month_dt.strftime("%b"),
                 "profit_abs": profit_abs,
-                "return_pct": (profit_abs / starting_balance * 100.0)
-                if starting_balance
-                else 0.0,
+                "return_pct": (
+                    (profit_abs / starting_balance * 100.0) if starting_balance else 0.0
+                ),
             }
         )
     return sorted(rows, key=lambda item: (item["year"], item["month"]))
@@ -938,22 +940,26 @@ def aggregate_summary(results: list[BacktestRunResult]) -> dict[str, Any]:
         "average_total_return_pct": float(np.mean(returns)) if returns else 0.0,
         "average_max_drawdown_pct": float(np.mean(drawdowns)) if drawdowns else 0.0,
         "average_sharpe_ratio": float(np.mean(sharpe)) if sharpe else 0.0,
-        "best_run": {
-            "strategy": best.strategy,
-            "timeframe": best.timeframe,
-            "date_range": best.date_range,
-            "total_return_pct": best.metrics.get("total_return_pct", 0.0),
-        }
-        if best
-        else None,
-        "worst_run": {
-            "strategy": worst.strategy,
-            "timeframe": worst.timeframe,
-            "date_range": worst.date_range,
-            "total_return_pct": worst.metrics.get("total_return_pct", 0.0),
-        }
-        if worst
-        else None,
+        "best_run": (
+            {
+                "strategy": best.strategy,
+                "timeframe": best.timeframe,
+                "date_range": best.date_range,
+                "total_return_pct": best.metrics.get("total_return_pct", 0.0),
+            }
+            if best
+            else None
+        ),
+        "worst_run": (
+            {
+                "strategy": worst.strategy,
+                "timeframe": worst.timeframe,
+                "date_range": worst.date_range,
+                "total_return_pct": worst.metrics.get("total_return_pct", 0.0),
+            }
+            if worst
+            else None
+        ),
     }
 
 
@@ -981,8 +987,7 @@ def to_html(
                 f"<td>{metrics.get('average_trade_pct', 0.0):+.2f}%</td>"
                 f"</tr>"
             )
-            detail_sections.append(
-                f"""
+            detail_sections.append(f"""
                 <div class=\"card\">
                   <h3>{item.strategy} — {item.timeframe} / {item.date_range}</h3>
                   <p><strong>Timerange:</strong> {item.timerange}</p>
@@ -992,8 +997,7 @@ def to_html(
                     <figure><img src=\"charts/{charts.get("trade_distribution", "")}\" alt=\"Trade distribution\"></figure>
                   </div>
                 </div>
-                """
-            )
+                """)
         else:
             row = (
                 f"<tr class='error'>"

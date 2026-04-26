@@ -10,11 +10,13 @@ class TestArbitrageStrategyUnit:
 
     def test_strategy_imports(self):
         from ArbitrageStrategy import ArbitrageStrategy
+
         assert ArbitrageStrategy.timeframe == "5m"
         assert ArbitrageStrategy.INTERFACE_VERSION == 3
 
     def test_has_hyperopt_params(self):
         from ArbitrageStrategy import ArbitrageStrategy
+
         s = ArbitrageStrategy.__new__(ArbitrageStrategy)
         assert hasattr(s, "min_spread_pct")
         assert hasattr(s, "min_volume_usd")
@@ -24,6 +26,7 @@ class TestArbitrageStrategyUnit:
 class TestArbitrageStrategyDexIntegration:
     def test_strategy_has_dex_chains_param(self):
         from ArbitrageStrategy import ArbitrageStrategy
+
         assert hasattr(ArbitrageStrategy, "MONITOR_EXCHANGES")
         assert hasattr(ArbitrageStrategy, "DEX_CHAINS")
 
@@ -31,5 +34,6 @@ class TestArbitrageStrategyDexIntegration:
         from ArbitrageStrategy import ArbitrageStrategy
         from arbitrage.unified_fetcher import UnifiedPriceFetcher
         from arbitrage.dex_price_fetcher import DexPriceFetcher
+
         assert UnifiedPriceFetcher is not None
         assert DexPriceFetcher is not None

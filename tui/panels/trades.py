@@ -1,4 +1,5 @@
 """Trades tab widgets."""
+
 from __future__ import annotations
 
 from textual.app import ComposeResult

@@ -422,7 +422,9 @@ def main() -> int:
         "--dry-run", action="store_true", help="Simulate without placing an order"
     )
     parser.add_argument(
-        "--from", dest="from_date", help="Start date (ISO 8601, e.g. 2026-03-23T00:00:00Z)"
+        "--from",
+        dest="from_date",
+        help="Start date (ISO 8601, e.g. 2026-03-23T00:00:00Z)",
     )
     parser.add_argument(
         "--to", dest="to_date", help="End date (ISO 8601, e.g. 2026-03-29T23:59:59Z)"

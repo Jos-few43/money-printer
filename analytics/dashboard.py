@@ -220,9 +220,11 @@ class PortfolioDashboard:
                         "strategy": row["strategy"],
                         "trades": row["trades"],
                         "wins": row["wins"],
-                        "win_rate": row["wins"] / row["trades"] * 100
-                        if row["trades"] > 0
-                        else 0,
+                        "win_rate": (
+                            row["wins"] / row["trades"] * 100
+                            if row["trades"] > 0
+                            else 0
+                        ),
                         "total_pnl": row["total_pnl"] or 0,
                         "avg_pnl": row["avg_pnl"] or 0,
                         "avg_return_pct": row["avg_pnl_pct"] or 0,
