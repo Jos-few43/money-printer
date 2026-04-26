@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import httpx
 import psutil
 import sqlite3
@@ -746,7 +747,7 @@ def emergency_stop_all():
             return True, "Emergency stop executed successfully"
         else:
             # Fallback: kill all freqtrade processes
-            subprocess.run(["pkill", "-f", "freqtrade"], check=True, timeout=10)
+            subprocess.run(["pkill", "-f", "--", "freqtrade"], check=True, timeout=10)
             return True, "All freqtrade processes terminated"
     except Exception as e:
         logger.error(f"Emergency stop failed: {e}")
@@ -785,8 +786,14 @@ def toggle_bot(bot_name: str, action: str) -> tuple[bool, str]:
 
         if action == "stop":
             # Kill the process
+            # Use re.escape to prevent command injection via strategy or exchange name
+            # and -- to prevent argument injection
+            strategy_pattern = re.escape(bot_config["strategy"])
+            exchange_pattern = re.escape(bot_config["exchange"])
+            pattern = f"{strategy_pattern}.*{exchange_pattern}"
+
             subprocess.run(
-                ["pkill", "-f", f"{bot_config['strategy']}.*{bot_config['exchange']}"],
+                ["pkill", "-f", "--", pattern],
                 check=True,
                 timeout=10,
             )
