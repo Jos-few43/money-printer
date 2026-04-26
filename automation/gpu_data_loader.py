@@ -21,7 +21,6 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -634,8 +633,6 @@ def load_and_process_for_backtest(
 # Debug helper
 def _gpu_kernel():
     """Dummy function to trigger GPU kernel compilation."""
-    import numpy as np
-
     a = cp.ones(10)
     b = cp.ones(10)
     return (a + b).sum()
