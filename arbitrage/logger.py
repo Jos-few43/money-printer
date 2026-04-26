@@ -23,7 +23,7 @@ class OpportunityLogger:
         self._header_written = os.path.exists(csv_path)
         self._llm_client = None
         self._enable_llm = enable_llm
-        
+
         if enable_llm:
             try:
                 from arbitrage.llm_client import generate_commentary, health_check
@@ -45,11 +45,11 @@ class OpportunityLogger:
                     commentary = result.content
             except Exception as e:
                 logger.debug("LLM commentary failed: %s", e)
-        
+
         write_header = not self._header_written
         row_data = asdict(opp)
         row_data["llm_commentary"] = commentary
-        
+
         with open(self.csv_path, "a", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
             if write_header:
@@ -61,6 +61,6 @@ class OpportunityLogger:
             "ARB %s | %s | net=%.3f%% | vol=$%.0f",
             opp.type, opp.route, opp.net_profit_pct, opp.volume_usd,
         )
-        
+
         if commentary:
             logger.info("  📝 LLM: %s", commentary[:100])
