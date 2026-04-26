@@ -74,20 +74,31 @@ def find_trade_dbs(basedir: Path) -> list[Path]:
     return sorted(Path(p) for p in glob(pattern))
 
 
-def query_weekly_profit(dbs: list[Path], log: logging.Logger) -> WeeklyProfit:
+def query_weekly_profit(
+    dbs: list[Path],
+    log: logging.Logger,
+    from_str: Optional[str] = None,
+    to_str: Optional[str] = None,
+) -> WeeklyProfit:
     """
-    Aggregate closed-trade P&L from all Freqtrade SQLite databases
-    over the past WEEK_DAYS days.
+    Aggregate closed-trade P&L from all Freqtrade SQLite databases.
+    If dates are not provided, defaults to the current calendar week (Mon-Sun).
 
     Returns:
         WeeklyProfit with totals and metadata.
     """
-    cutoff = datetime.now(timezone.utc).replace(microsecond=0)
-    to_date = cutoff
-    from_date = cutoff - timedelta(days=WEEK_DAYS)
-
-    from_str = from_date.strftime("%Y-%m-%dT%H:%M:%SZ")
-    to_str = to_date.strftime("%Y-%m-%dT%H:%M:%SZ")
+    if not from_str or not to_str:
+        now = datetime.now(timezone.utc)
+        # Get Monday 00:00:00 UTC of the current week
+        from_date = (now - timedelta(days=now.weekday())).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        # Get Monday 00:00:00 UTC of the NEXT week
+        to_date = (from_date + timedelta(days=7)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        from_str = from_date.strftime("%Y-%m-%dT%H:%M:%SZ")
+        to_str = to_date.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     total_profit_pct = 0.0
     total_profit_abs = 0.0
@@ -276,7 +287,12 @@ def build_log_entry(
     }
 
 
-def run(dry_run: bool, verbose: bool = False) -> ReserveResult:
+def run(
+    dry_run: bool,
+    verbose: bool = False,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+) -> ReserveResult:
     log = _configure_logging(verbose)
 
     base_dir = Path(__file__).parent.parent.resolve()
@@ -298,7 +314,7 @@ def run(dry_run: bool, verbose: bool = False) -> ReserveResult:
         )
 
     log.info("Found %d trade DB(s): %s", len(dbs), [d.name for d in dbs])
-    weekly = query_weekly_profit(dbs, log)
+    weekly = query_weekly_profit(dbs, log, from_date, to_date)
 
     log.info(
         "Weekly P&L (%s → %s): %.4f USD absolute | %d closed trades",
@@ -406,11 +422,22 @@ def main() -> int:
         "--dry-run", action="store_true", help="Simulate without placing an order"
     )
     parser.add_argument(
+        "--from", dest="from_date", help="Start date (ISO 8601, e.g. 2026-03-23T00:00:00Z)"
+    )
+    parser.add_argument(
+        "--to", dest="to_date", help="End date (ISO 8601, e.g. 2026-03-29T23:59:59Z)"
+    )
+    parser.add_argument(
         "-v", "--verbose", action="store_true", help="Enable debug logging"
     )
     args = parser.parse_args()
 
-    result = run(dry_run=args.dry_run, verbose=args.verbose)
+    result = run(
+        dry_run=args.dry_run,
+        verbose=args.verbose,
+        from_date=args.from_date,
+        to_date=args.to_date,
+    )
 
     print()
     print("=" * 52)
