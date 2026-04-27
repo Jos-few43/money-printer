@@ -76,14 +76,18 @@ class AttributionAnalyzer:
                 else ("pnl AS pnl" if "pnl" in cols else "profit AS pnl")
             )
             pnl_pct_expr = (
-                "pnl_pct AS pnl_pct" if "pnl_pct" in cols else "NULL AS pnl_pct"
+                "pnl_pct AS pnl_pct"
+                if "pnl_pct" in cols
+                else "NULL AS pnl_pct"
             )
             amount_expr = (
                 "COALESCE(size, amount, 0) AS amount"
                 if ({"size", "amount"} & cols)
                 else "0 AS amount"
             )
-            entry_expr = "COALESCE(entry_price, open_rate, price) AS entry_price"
+            entry_expr = (
+                "COALESCE(entry_price, open_rate, price) AS entry_price"
+            )
             exit_expr = "COALESCE(exit_price, close_rate, price) AS exit_price"
             entry_time_expr = "COALESCE(entry_time, timestamp) AS entry_time"
             exit_time_expr = "COALESCE(exit_time, timestamp) AS exit_time"
@@ -133,10 +137,18 @@ class AttributionAnalyzer:
             )
             frame["timestamp"] = frame["exit_time"].fillna(frame["entry_time"])
 
-            for col in ["amount", "entry_price", "exit_price", "pnl", "pnl_pct"]:
+            for col in [
+                "amount",
+                "entry_price",
+                "exit_price",
+                "pnl",
+                "pnl_pct",
+            ]:
                 frame[col] = pd.to_numeric(frame[col], errors="coerce")
 
-            frame["side"] = frame["side"].fillna("long").astype(str).str.lower()
+            frame["side"] = (
+                frame["side"].fillna("long").astype(str).str.lower()
+            )
             frame["direction"] = frame["side"].map(self._normalize_direction)
             frame["asset_type"] = frame["pair"].map(self._infer_asset_type)
             frame = frame.dropna(subset=["timestamp"]).sort_values("timestamp")
@@ -214,7 +226,9 @@ class AttributionAnalyzer:
         min_window = max(5, int(window / 3))
 
         rolling = pd.DataFrame(index=frame.index)
-        rolling["active_return"] = frame["strategy_return"] - frame["benchmark_return"]
+        rolling["active_return"] = (
+            frame["strategy_return"] - frame["benchmark_return"]
+        )
         rolling["rolling_alpha"] = (
             rolling["active_return"]
             .rolling(window=window, min_periods=min_window)
@@ -239,10 +253,14 @@ class AttributionAnalyzer:
         rolling["rolling_beta"] = (cov / var.replace(0.0, np.nan)).fillna(0.0)
 
         active_std = (
-            rolling["active_return"].rolling(window, min_periods=min_window).std()
+            rolling["active_return"]
+            .rolling(window, min_periods=min_window)
+            .std()
         )
         active_mean = (
-            rolling["active_return"].rolling(window, min_periods=min_window).mean()
+            rolling["active_return"]
+            .rolling(window, min_periods=min_window)
+            .mean()
         )
         rolling["rolling_info_ratio"] = (
             (active_mean / active_std.replace(0, np.nan)) * np.sqrt(ann)
@@ -261,7 +279,9 @@ class AttributionAnalyzer:
             "rolling_win_rate",
         ]:
             baseline_mean = (
-                rolling[metric].rolling(baseline_window, min_periods=min_window).mean()
+                rolling[metric]
+                .rolling(baseline_window, min_periods=min_window)
+                .mean()
             )
             baseline_std = (
                 rolling[metric]
@@ -275,7 +295,9 @@ class AttributionAnalyzer:
 
         z_cols = [c for c in rolling.columns if c.endswith("_z")]
         rolling["drift_score"] = rolling[z_cols].abs().mean(axis=1)
-        rolling["drift_flag"] = rolling[z_cols].abs().max(axis=1) >= threshold_zscore
+        rolling["drift_flag"] = (
+            rolling[z_cols].abs().max(axis=1) >= threshold_zscore
+        )
 
         return rolling
 
@@ -318,7 +340,9 @@ class AttributionAnalyzer:
         if result["aligned_returns"].empty:
             return result
 
-        drift = self.track_performance_drift(result["aligned_returns"], freq=freq)
+        drift = self.track_performance_drift(
+            result["aligned_returns"], freq=freq
+        )
         result["performance_drift"] = drift
         result["visualizations"] = self.generate_visualizations(
             result, output_dir=output_dir
@@ -343,14 +367,20 @@ class AttributionAnalyzer:
         frame["period"] = frame["timestamp"].dt.floor(freq)
 
         period_pnl = (
-            frame.groupby("period", as_index=True)["pnl"].sum(min_count=1).fillna(0.0)
+            frame.groupby("period", as_index=True)["pnl"]
+            .sum(min_count=1)
+            .fillna(0.0)
         )
         period_pnl = period_pnl.sort_index()
 
-        prev_equity = self.initial_capital + period_pnl.cumsum().shift(1).fillna(0.0)
+        prev_equity = self.initial_capital + period_pnl.cumsum().shift(
+            1
+        ).fillna(0.0)
         prev_equity = prev_equity.replace(0, np.nan)
         strategy_return = (
-            (period_pnl / prev_equity).replace([np.inf, -np.inf], np.nan).fillna(0.0)
+            (period_pnl / prev_equity)
+            .replace([np.inf, -np.inf], np.nan)
+            .fillna(0.0)
         )
 
         exposure = self._estimate_period_exposure(frame, freq).reindex(
@@ -372,11 +402,15 @@ class AttributionAnalyzer:
 
         return aligned.sort_index()
 
-    def _estimate_period_exposure(self, trades: pd.DataFrame, freq: str) -> pd.Series:
+    def _estimate_period_exposure(
+        self, trades: pd.DataFrame, freq: str
+    ) -> pd.Series:
         frame = trades.copy()
         frame["period"] = frame["timestamp"].dt.floor(freq)
         frame["direction_sign"] = (
-            frame["direction"].replace({"long": 1.0, "short": -1.0}).astype(float)
+            frame["direction"]
+            .replace({"long": 1.0, "short": -1.0})
+            .astype(float)
         )
 
         notional = frame["amount"].fillna(0.0) * frame["entry_price"].fillna(
@@ -388,7 +422,9 @@ class AttributionAnalyzer:
 
         gross = frame.groupby("period")["notional"].sum().replace(0.0, np.nan)
         net = (
-            (frame["direction_sign"] * frame["notional"]).groupby(frame["period"]).sum()
+            (frame["direction_sign"] * frame["notional"])
+            .groupby(frame["period"])
+            .sum()
         )
         exposure = (net / gross).replace([np.inf, -np.inf], np.nan).fillna(0.0)
 
@@ -413,13 +449,19 @@ class AttributionAnalyzer:
 
         close.index = pd.to_datetime(close.index, utc=True)
         close = close.sort_index().resample(freq).last().ffill()
-        returns = close.pct_change().replace([np.inf, -np.inf], np.nan).fillna(0.0)
+        returns = (
+            close.pct_change().replace([np.inf, -np.inf], np.nan).fillna(0.0)
+        )
 
         return returns.reindex(target_index).ffill().fillna(0.0)
 
-    def _market_selection_timing(self, returns_df: pd.DataFrame) -> pd.DataFrame:
+    def _market_selection_timing(
+        self, returns_df: pd.DataFrame
+    ) -> pd.DataFrame:
         frame = returns_df.copy()
-        avg_exposure = float(frame["exposure"].mean()) if not frame.empty else 1.0
+        avg_exposure = (
+            float(frame["exposure"].mean()) if not frame.empty else 1.0
+        )
 
         frame["market_effect"] = avg_exposure * frame["benchmark_return"]
         frame["timing_effect"] = (frame["exposure"] - avg_exposure) * frame[
@@ -445,10 +487,14 @@ class AttributionAnalyzer:
         self, returns_df: pd.DataFrame, freq: str
     ) -> AttributionMetrics:
         strategy = pd.Series(
-            returns_df["strategy_return"], index=returns_df.index, dtype="float64"
+            returns_df["strategy_return"],
+            index=returns_df.index,
+            dtype="float64",
         )
         benchmark = pd.Series(
-            returns_df["benchmark_return"], index=returns_df.index, dtype="float64"
+            returns_df["benchmark_return"],
+            index=returns_df.index,
+            dtype="float64",
         )
         active = strategy - benchmark
 
@@ -457,13 +503,17 @@ class AttributionAnalyzer:
 
         benchmark_var = benchmark.var()
         beta = (
-            float(strategy.cov(benchmark) / benchmark_var) if benchmark_var > 0 else 0.0
+            float(strategy.cov(benchmark) / benchmark_var)
+            if benchmark_var > 0
+            else 0.0
         )
 
         alpha_series = strategy - (rf_period + beta * (benchmark - rf_period))
         alpha = float(alpha_series.mean() * ann)
 
-        tracking_error = float(active.std() * np.sqrt(ann)) if len(active) > 1 else 0.0
+        tracking_error = (
+            float(active.std() * np.sqrt(ann)) if len(active) > 1 else 0.0
+        )
         information_ratio = (
             float((active.mean() / active.std()) * np.sqrt(ann))
             if active.std() > 0
@@ -539,7 +589,9 @@ class AttributionAnalyzer:
                     ),
                 )
                 regime = result.get("type")
-                trades.at[idx, "market_regime"] = getattr(regime, "value", str(regime))
+                trades.at[idx, "market_regime"] = getattr(
+                    regime, "value", str(regime)
+                )
 
         return trades
 
@@ -580,7 +632,9 @@ class AttributionAnalyzer:
                 pd.Series(frame["pnl_pct"], index=frame.index)
             )
         else:
-            frame["pnl_pct"] = pd.Series(np.nan, index=frame.index, dtype="float64")
+            frame["pnl_pct"] = pd.Series(
+                np.nan, index=frame.index, dtype="float64"
+            )
         frame["return_estimate"] = np.where(
             frame["pnl_pct"].notna(),
             frame["pnl_pct"],
@@ -591,7 +645,10 @@ class AttributionAnalyzer:
             trades=("pnl", "count"),
             total_pnl=("pnl", "sum"),
             avg_pnl=("pnl", "mean"),
-            win_rate=("pnl", lambda s: float((s > 0).mean() if len(s) else 0.0)),
+            win_rate=(
+                "pnl",
+                lambda s: float((s > 0).mean() if len(s) else 0.0),
+            ),
             total_return=("return_estimate", "sum"),
             avg_return=("return_estimate", "mean"),
         )
@@ -606,7 +663,9 @@ class AttributionAnalyzer:
 
         return summary.reset_index()
 
-    def _build_matplotlib_figures(self, result: dict[str, Any]) -> dict[str, Any]:
+    def _build_matplotlib_figures(
+        self, result: dict[str, Any]
+    ) -> dict[str, Any]:
         try:
             import matplotlib.pyplot as plt
         except Exception as exc:
@@ -627,7 +686,9 @@ class AttributionAnalyzer:
             ax.grid(alpha=0.2)
             figures["cumulative_effects"] = fig
 
-        direction = result.get("breakdowns", {}).get("direction", pd.DataFrame())
+        direction = result.get("breakdowns", {}).get(
+            "direction", pd.DataFrame()
+        )
         if isinstance(direction, pd.DataFrame) and not direction.empty:
             fig, ax = plt.subplots(figsize=(8, 4))
             ax.bar(direction["direction"].astype(str), direction["total_pnl"])
@@ -635,7 +696,9 @@ class AttributionAnalyzer:
             ax.set_ylabel("Total P&L")
             figures["direction_pnl"] = fig
 
-        regime = result.get("breakdowns", {}).get("market_regime", pd.DataFrame())
+        regime = result.get("breakdowns", {}).get(
+            "market_regime", pd.DataFrame()
+        )
         if isinstance(regime, pd.DataFrame) and not regime.empty:
             fig, ax = plt.subplots(figsize=(10, 4))
             labels = regime["market_regime"].astype(str)
@@ -723,15 +786,23 @@ class AttributionAnalyzer:
             try:
                 fig.savefig(output_dir / f"{name}.png", bbox_inches="tight")
             except Exception as exc:
-                logger.warning("Failed to save matplotlib figure %s: %s", name, exc)
+                logger.warning(
+                    "Failed to save matplotlib figure %s: %s", name, exc
+                )
 
         for name, fig in figures.get("plotly", {}).items():
             try:
-                fig.write_html(str(output_dir / f"{name}.html"), include_plotlyjs="cdn")
+                fig.write_html(
+                    str(output_dir / f"{name}.html"), include_plotlyjs="cdn"
+                )
             except Exception as exc:
-                logger.warning("Failed to save plotly figure %s: %s", name, exc)
+                logger.warning(
+                    "Failed to save plotly figure %s: %s", name, exc
+                )
 
-    def _persist_report(self, result: dict[str, Any], output_dir: Path) -> None:
+    def _persist_report(
+        self, result: dict[str, Any], output_dir: Path
+    ) -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
 
         aligned = result.get("aligned_returns", pd.DataFrame())
@@ -790,7 +861,9 @@ class AttributionAnalyzer:
     def _normalize_pnl_pct(self, pnl_pct: Any) -> pd.Series:
         raw = pd.Series(pnl_pct)
         s = pd.Series(
-            pd.to_numeric(raw, errors="coerce"), index=raw.index, dtype="float64"
+            pd.to_numeric(raw, errors="coerce"),
+            index=raw.index,
+            dtype="float64",
         )
         clean = s.dropna()
         if clean.empty:
@@ -807,7 +880,11 @@ class AttributionAnalyzer:
             "generated_at": datetime.utcnow().isoformat(),
             "metrics": AttributionMetrics(0, 0, 0, 0, 0, 0, 0).__dict__,
             "decomposition": pd.DataFrame(),
-            "contribution_totals": {"market": 0.0, "selection": 0.0, "timing": 0.0},
+            "contribution_totals": {
+                "market": 0.0,
+                "selection": 0.0,
+                "timing": 0.0,
+            },
             "breakdowns": {
                 "direction": pd.DataFrame(),
                 "market_regime": pd.DataFrame(),

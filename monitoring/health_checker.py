@@ -199,7 +199,9 @@ class HealthChecker:
         """PID file path matching trading-ctl.sh convention."""
         return self.user_data_dir / f".bot-{bot['key']}.pid"
 
-    def _is_bot_running(self, bot: dict[str, str]) -> tuple[bool, Optional[int]]:
+    def _is_bot_running(
+        self, bot: dict[str, str]
+    ) -> tuple[bool, Optional[int]]:
         """Check if bot is running via its PID file."""
         pid_file = self._pid_file_for(bot)
         if not pid_file.exists():
@@ -320,8 +322,12 @@ class HealthChecker:
                 if restart_success:
                     running_bots += 1
                 else:
-                    severity = "CRITICAL" if bot["mode"] == "live" else "Bot down"
-                    failures.append(f"{severity}: {bot['key']} ({restart_message})")
+                    severity = (
+                        "CRITICAL" if bot["mode"] == "live" else "Bot down"
+                    )
+                    failures.append(
+                        f"{severity}: {bot['key']} ({restart_message})"
+                    )
 
             bot_details.append(
                 {
@@ -374,7 +380,9 @@ class HealthChecker:
                         "url": url,
                         "error": str(exc),
                     }
-                    failures.append(f"Exchange API unreachable: {exchange} ({exc})")
+                    failures.append(
+                        f"Exchange API unreachable: {exchange} ({exc})"
+                    )
 
         return statuses, failures
 
@@ -396,7 +404,9 @@ class HealthChecker:
                 db_results.append(
                     {"path": str(db_path), "ok": False, "error": str(exc)}
                 )
-                failures.append(f"Database connectivity failed: {db_path.name} ({exc})")
+                failures.append(
+                    f"Database connectivity failed: {db_path.name} ({exc})"
+                )
 
         return {
             "ok": len(failures) == 0,
@@ -542,7 +552,9 @@ class HealthChecker:
                 continue
 
         # Build message
-        win_rate = (total_winning / total_trades * 100) if total_trades > 0 else 0
+        win_rate = (
+            (total_winning / total_trades * 100) if total_trades > 0 else 0
+        )
         emoji = "📈" if total_pnl >= 0 else "📉"
 
         lines = [
@@ -564,8 +576,12 @@ class HealthChecker:
         )
 
         # Running bot count
-        running_count = sum(1 for b in self._bot_registry if self._is_bot_running(b)[0])
-        lines.append(f"<b>Bots:</b> {running_count}/{len(self._bot_registry)} running")
+        running_count = sum(
+            1 for b in self._bot_registry if self._is_bot_running(b)[0]
+        )
+        lines.append(
+            f"<b>Bots:</b> {running_count}/{len(self._bot_registry)} running"
+        )
         lines.append("")
 
         if bot_summaries:
@@ -633,7 +649,9 @@ class HealthChecker:
         if not result.overall_healthy:
             non_stale = [f for f in result.failures if "Stale bot" not in f]
             if non_stale and self._last_alert_state is not False:
-                failures_text = "\n".join(f"- {item}" for item in result.failures)
+                failures_text = "\n".join(
+                    f"- {item}" for item in result.failures
+                )
                 message = (
                     "Health check failed.\n\n"
                     f"Running bots: {result.bot_status['running_bots']}/{result.bot_status['total_bots']}\n"
@@ -642,7 +660,9 @@ class HealthChecker:
                     f"Disk: {result.resources['disk_percent']:.1f}%\n\n"
                     f"Failures:\n{failures_text}"
                 )
-                self.alerter.send_system_status(message=message, is_healthy=False)
+                self.alerter.send_system_status(
+                    message=message, is_healthy=False
+                )
         elif self._last_alert_state is False:
             self.alerter.send_system_status(
                 message="Health checks recovered and all monitored systems are healthy.",
@@ -726,7 +746,9 @@ class HealthChecker:
         self._http_server = ThreadingHTTPServer(
             (self.endpoint_host, self.endpoint_port), HealthEndpointHandler
         )
-        thread = threading.Thread(target=self._http_server.serve_forever, daemon=True)
+        thread = threading.Thread(
+            target=self._http_server.serve_forever, daemon=True
+        )
         thread.start()
         self.logger.info(
             "Health endpoint listening on http://%s:%d/health",
@@ -768,9 +790,14 @@ def parse_args() -> argparse.Namespace:
         description="Money-printer health checker with crash alerting and daily digest"
     )
     parser.add_argument(
-        "--interval", type=int, default=60, help="Health check interval in seconds"
+        "--interval",
+        type=int,
+        default=60,
+        help="Health check interval in seconds",
     )
-    parser.add_argument("--once", action="store_true", help="Run one check and exit")
+    parser.add_argument(
+        "--once", action="store_true", help="Run one check and exit"
+    )
     parser.add_argument(
         "--digest", action="store_true", help="Send daily digest now and exit"
     )
@@ -787,9 +814,14 @@ def parse_args() -> argparse.Namespace:
         help="Hours without trade activity before flagging bot as stale",
     )
     parser.add_argument(
-        "--endpoint-port", type=int, default=8765, help="Local health endpoint port"
+        "--endpoint-port",
+        type=int,
+        default=8765,
+        help="Local health endpoint port",
     )
-    parser.add_argument("--verbose", action="store_true", help="Enable debug logging")
+    parser.add_argument(
+        "--verbose", action="store_true", help="Enable debug logging"
+    )
     return parser.parse_args()
 
 

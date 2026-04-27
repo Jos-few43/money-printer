@@ -125,7 +125,9 @@ class PortfolioGreeks:
                 return True
         return False
 
-    def update_underlying_price(self, underlying: str, new_price: float) -> None:
+    def update_underlying_price(
+        self, underlying: str, new_price: float
+    ) -> None:
         """Update underlying price and recalculate Greeks."""
         for pos in self.positions:
             if pos.underlying == underlying:

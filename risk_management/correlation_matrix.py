@@ -66,13 +66,17 @@ class CorrelationMatrix:
         if not self.price_history.empty:
             combined = pd.concat([self.price_history, prices])
             # Remove duplicates and keep latest
-            self.price_history = combined[~combined.index.duplicated(keep="last")]
+            self.price_history = combined[
+                ~combined.index.duplicated(keep="last")
+            ]
         else:
             self.price_history = prices.copy()
 
         # Trim to lookback period
         cutoff = datetime.utcnow() - timedelta(days=self.lookback_days)
-        self.price_history = self.price_history[self.price_history.index > cutoff]
+        self.price_history = self.price_history[
+            self.price_history.index > cutoff
+        ]
 
         # Calculate returns
         self.returns = self.price_history.pct_change().dropna()

@@ -25,7 +25,9 @@ class CoinbaseClient:
 
     def __init__(self, config: Optional[CoinbaseConfig] = None):
         self.config = config or CoinbaseConfig()
-        self.base_url = self.SANDBOX_URL if self.config.sandbox else self.BASE_URL
+        self.base_url = (
+            self.SANDBOX_URL if self.config.sandbox else self.BASE_URL
+        )
         self.session = requests.Session()
         self.session.headers.update(
             {
@@ -39,11 +41,15 @@ class CoinbaseClient:
     ) -> str:
         message = timestamp + method + path + body
         signature = hmac.new(
-            base64.b64decode(self.config.api_secret), message.encode(), hashlib.sha256
+            base64.b64decode(self.config.api_secret),
+            message.encode(),
+            hashlib.sha256,
         ).digest()
         return base64.b64encode(signature).decode()
 
-    def _authenticate_request(self, method: str, path: str, body: str = "") -> dict:
+    def _authenticate_request(
+        self, method: str, path: str, body: str = ""
+    ) -> dict:
         if not self.config.api_key:
             return {}
 
@@ -153,7 +159,9 @@ class CoinbaseClient:
             logger.error(f"Failed to get fees: {e}")
         return None
 
-    def get_order_book(self, product_id: str, limit: int = 100) -> Optional[dict]:
+    def get_order_book(
+        self, product_id: str, limit: int = 100
+    ) -> Optional[dict]:
         url = f"{self.base_url}/api/v3/brokerage/products/{product_id}/book"
         params = {"limit": limit}
 

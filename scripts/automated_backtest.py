@@ -106,7 +106,9 @@ class ProgressBar:
                     self._bar.set_postfix_str(message)
             else:
                 suffix = f" - {message}" if message else ""
-                print(f"Backtests: {self.count}/{self.total}{suffix}", flush=True)
+                print(
+                    f"Backtests: {self.count}/{self.total}{suffix}", flush=True
+                )
 
     def close(self) -> None:
         if self._bar is not None:
@@ -172,7 +174,9 @@ def parse_args() -> argparse.Namespace:
         "--force-refresh", action="store_true", help="Ignore cache and rerun"
     )
     parser.add_argument(
-        "--fail-fast", action="store_true", help="Stop on first execution failure"
+        "--fail-fast",
+        action="store_true",
+        help="Stop on first execution failure",
     )
     parser.add_argument(
         "--strategy-path",
@@ -217,9 +221,13 @@ def validate_inputs(
     timeframes = normalize_timeframes(split_csv(args.timeframes))
     date_ranges = normalize_date_ranges(split_csv(args.date_ranges))
 
-    exchange_cfg = project_root / "config" / "exchange" / f"{args.exchange}.json"
+    exchange_cfg = (
+        project_root / "config" / "exchange" / f"{args.exchange}.json"
+    )
     tier_cfg = project_root / "config" / "tiers" / f"{args.tier}.json"
-    pairlist_cfg = project_root / "config" / "pairlist" / f"{args.pairlist}.json"
+    pairlist_cfg = (
+        project_root / "config" / "pairlist" / f"{args.pairlist}.json"
+    )
     backtest_cfg = project_root / "config" / "backtest" / args.backtest_config
 
     missing = [
@@ -338,7 +346,9 @@ def cache_key_for_job(
         "pairlist": args.pairlist,
         "backtest_config": args.backtest_config,
         "strategy_fingerprint": file_fingerprint(strategy_file),
-        "config_fingerprints": [file_fingerprint(path) for path in config_files],
+        "config_fingerprints": [
+            file_fingerprint(path) for path in config_files
+        ],
         "cache_version": 1,
     }
     digest = hashlib.sha256(
@@ -360,7 +370,9 @@ def load_cached_result(cache_file: Path) -> Optional[BacktestRunResult]:
         result.source = "cache"
         return result
     except Exception as exc:
-        LOGGER.warning("Ignoring unreadable cache file %s: %s", cache_file, exc)
+        LOGGER.warning(
+            "Ignoring unreadable cache file %s: %s", cache_file, exc
+        )
         return None
 
 
@@ -386,7 +398,9 @@ def parse_backtest_zip(zip_path: Path, strategy: str) -> dict[str, Any]:
     if strategy_map:
         first_key = next(iter(strategy_map.keys()))
         LOGGER.warning(
-            "Requested strategy %s not found in payload, using %s", strategy, first_key
+            "Requested strategy %s not found in payload, using %s",
+            strategy,
+            first_key,
         )
         return strategy_map[first_key]
 
@@ -436,7 +450,9 @@ def build_monthly_returns(
     if monthly_periodic:
         rows = []
         for item in monthly_periodic:
-            dt = to_datetime(item.get("date_ts")) or to_datetime(item.get("date"))
+            dt = to_datetime(item.get("date_ts")) or to_datetime(
+                item.get("date")
+            )
             if dt is None:
                 continue
             profit_abs = float(item.get("profit_abs") or 0.0)
@@ -462,7 +478,9 @@ def build_monthly_returns(
     if frame.empty or "close_date" not in frame.columns:
         return []
 
-    frame["close_dt"] = pd.to_datetime(frame["close_date"], errors="coerce", utc=True)
+    frame["close_dt"] = pd.to_datetime(
+        frame["close_date"], errors="coerce", utc=True
+    )
     frame = frame.dropna(subset=["close_dt"])
     if frame.empty:
         return []
@@ -476,9 +494,13 @@ def build_monthly_returns(
     if isinstance(profit_numeric, pd.Series):
         frame["profit_abs"] = profit_numeric.fillna(0.0)
     else:
-        frame["profit_abs"] = pd.Series(profit_numeric, index=frame.index).fillna(0.0)
+        frame["profit_abs"] = pd.Series(
+            profit_numeric, index=frame.index
+        ).fillna(0.0)
     grouped = (
-        frame.assign(year=frame["close_dt"].dt.year, month=frame["close_dt"].dt.month)
+        frame.assign(
+            year=frame["close_dt"].dt.year, month=frame["close_dt"].dt.month
+        )
         .groupby(["year", "month"], as_index=False)["profit_abs"]
         .sum()
     )
@@ -496,7 +518,9 @@ def build_monthly_returns(
                 "month_name": month_dt.strftime("%b"),
                 "profit_abs": profit_abs,
                 "return_pct": (
-                    (profit_abs / starting_balance * 100.0) if starting_balance else 0.0
+                    (profit_abs / starting_balance * 100.0)
+                    if starting_balance
+                    else 0.0
                 ),
             }
         )
@@ -530,7 +554,9 @@ def build_equity_curve(
     if isinstance(profit_numeric, pd.Series):
         frame["profit_abs"] = profit_numeric.fillna(0.0)
     else:
-        frame["profit_abs"] = pd.Series(profit_numeric, index=frame.index).fillna(0.0)
+        frame["profit_abs"] = pd.Series(
+            profit_numeric, index=frame.index
+        ).fillna(0.0)
     frame = frame.dropna(subset=["close_dt"]).sort_values("close_dt")
     if frame.empty:
         return []
@@ -552,14 +578,18 @@ def build_equity_curve(
     return rows
 
 
-def extract_metrics(strategy_data: dict[str, Any], job: BacktestJob) -> dict[str, Any]:
+def extract_metrics(
+    strategy_data: dict[str, Any], job: BacktestJob
+) -> dict[str, Any]:
     trades = strategy_data.get("trades") or []
     total_trades = int(strategy_data.get("total_trades") or 0)
     wins = int(strategy_data.get("wins") or 0)
     losses = int(strategy_data.get("losses") or 0)
 
     starting_balance = float(strategy_data.get("starting_balance") or 0.0)
-    final_balance = float(strategy_data.get("final_balance") or starting_balance)
+    final_balance = float(
+        strategy_data.get("final_balance") or starting_balance
+    )
 
     total_return_pct = float(strategy_data.get("profit_total") or 0.0) * 100.0
     if total_return_pct == 0.0 and starting_balance > 0:
@@ -585,7 +615,9 @@ def extract_metrics(strategy_data: dict[str, Any], job: BacktestJob) -> dict[str
     metrics = {
         "total_return_pct": total_return_pct,
         "cagr_pct": float(strategy_data.get("cagr") or 0.0) * 100.0,
-        "max_drawdown_pct": float(strategy_data.get("max_drawdown_account") or 0.0)
+        "max_drawdown_pct": float(
+            strategy_data.get("max_drawdown_account") or 0.0
+        )
         * 100.0,
         "sharpe_ratio": ratio_or_zero(strategy_data.get("sharpe")),
         "sortino_ratio": ratio_or_zero(strategy_data.get("sortino")),
@@ -609,7 +641,9 @@ def extract_metrics(strategy_data: dict[str, Any], job: BacktestJob) -> dict[str
 
 
 def find_latest_zip(directory: Path) -> Optional[Path]:
-    zips = sorted(directory.glob("*.zip"), key=lambda path: path.stat().st_mtime)
+    zips = sorted(
+        directory.glob("*.zip"), key=lambda path: path.stat().st_mtime
+    )
     return zips[-1] if zips else None
 
 
@@ -627,9 +661,13 @@ def execute_job(
         if cached is not None:
             return cached
 
-    exchange_cfg = project_root / "config" / "exchange" / f"{args.exchange}.json"
+    exchange_cfg = (
+        project_root / "config" / "exchange" / f"{args.exchange}.json"
+    )
     tier_cfg = project_root / "config" / "tiers" / f"{args.tier}.json"
-    pairlist_cfg = project_root / "config" / "pairlist" / f"{args.pairlist}.json"
+    pairlist_cfg = (
+        project_root / "config" / "pairlist" / f"{args.pairlist}.json"
+    )
     backtest_cfg = project_root / "config" / "backtest" / args.backtest_config
     strategy_path = project_root / args.strategy_path
 
@@ -777,7 +815,12 @@ def chart_heatmap(
 
     if not monthly_returns:
         ax.text(
-            0.5, 0.5, "No monthly return data", ha="center", va="center", fontsize=12
+            0.5,
+            0.5,
+            "No monthly return data",
+            ha="center",
+            va="center",
+            fontsize=12,
         )
         ax.axis("off")
         fig.suptitle(f"Monthly Returns Heatmap - {title}")
@@ -796,14 +839,22 @@ def chart_heatmap(
     ax.set_yticklabels(pivot.index.astype(str).tolist())
     ax.set_xticks(np.arange(len(pivot.columns)))
     ax.set_xticklabels(
-        [datetime(2000, int(month), 1).strftime("%b") for month in pivot.columns]
+        [
+            datetime(2000, int(month), 1).strftime("%b")
+            for month in pivot.columns
+        ]
     )
     ax.set_title(f"Monthly Returns Heatmap - {title}")
 
     for i in range(len(pivot.index)):
         for j in range(len(pivot.columns)):
             ax.text(
-                j, i, f"{pivot.values[i, j]:.1f}%", ha="center", va="center", fontsize=8
+                j,
+                i,
+                f"{pivot.values[i, j]:.1f}%",
+                ha="center",
+                va="center",
+                fontsize=8,
             )
 
     fig.colorbar(heatmap, ax=ax, label="Return %")
@@ -819,7 +870,9 @@ def chart_drawdown(
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
 
     if not equity_curve:
-        ax1.text(0.5, 0.5, "No equity data", ha="center", va="center", fontsize=12)
+        ax1.text(
+            0.5, 0.5, "No equity data", ha="center", va="center", fontsize=12
+        )
         ax1.axis("off")
         ax2.axis("off")
         fig.suptitle(f"Equity & Drawdown - {title}")
@@ -829,17 +882,30 @@ def chart_drawdown(
         return
 
     frame = pd.DataFrame(equity_curve)
-    frame["timestamp"] = pd.to_datetime(frame["timestamp"], errors="coerce", utc=True)
+    frame["timestamp"] = pd.to_datetime(
+        frame["timestamp"], errors="coerce", utc=True
+    )
     frame = frame.dropna(subset=["timestamp"])
 
-    ax1.plot(frame["timestamp"], frame["equity"], color="#1f77b4", linewidth=1.8)
+    ax1.plot(
+        frame["timestamp"], frame["equity"], color="#1f77b4", linewidth=1.8
+    )
     ax1.set_ylabel("Equity")
     ax1.set_title(f"Equity Curve - {title}")
     ax1.grid(alpha=0.25)
 
-    ax2.plot(frame["timestamp"], frame["drawdown_pct"], color="#d62728", linewidth=1.3)
+    ax2.plot(
+        frame["timestamp"],
+        frame["drawdown_pct"],
+        color="#d62728",
+        linewidth=1.3,
+    )
     ax2.fill_between(
-        frame["timestamp"], frame["drawdown_pct"], 0, color="#ff9896", alpha=0.4
+        frame["timestamp"],
+        frame["drawdown_pct"],
+        0,
+        color="#ff9896",
+        alpha=0.4,
     )
     ax2.set_ylabel("Drawdown %")
     ax2.set_xlabel("Time")
@@ -890,8 +956,10 @@ def chart_trade_distribution(
 def generate_charts_for_result(
     result: BacktestRunResult, charts_dir: Path
 ) -> dict[str, str]:
-    safe_name = f"{result.strategy}_{result.timeframe}_{result.date_range}".replace(
-        "/", "_"
+    safe_name = (
+        f"{result.strategy}_{result.timeframe}_{result.date_range}".replace(
+            "/", "_"
+        )
     )
     title = f"{result.strategy} [{result.timeframe} / {result.date_range}]"
 
@@ -899,8 +967,12 @@ def generate_charts_for_result(
     drawdown_path = charts_dir / f"{safe_name}_drawdown.png"
     distribution_path = charts_dir / f"{safe_name}_trade_distribution.png"
 
-    chart_heatmap(result.metrics.get("monthly_returns", []), heatmap_path, title)
-    chart_drawdown(result.metrics.get("equity_curve", []), drawdown_path, title)
+    chart_heatmap(
+        result.metrics.get("monthly_returns", []), heatmap_path, title
+    )
+    chart_drawdown(
+        result.metrics.get("equity_curve", []), drawdown_path, title
+    )
     chart_trade_distribution(
         result.metrics.get("trade_distribution", []), distribution_path, title
     )
@@ -917,14 +989,20 @@ def aggregate_summary(results: list[BacktestRunResult]) -> dict[str, Any]:
     failed = [item for item in results if item.status != "success"]
 
     if successful:
-        returns = [item.metrics.get("total_return_pct", 0.0) for item in successful]
-        drawdowns = [item.metrics.get("max_drawdown_pct", 0.0) for item in successful]
+        returns = [
+            item.metrics.get("total_return_pct", 0.0) for item in successful
+        ]
+        drawdowns = [
+            item.metrics.get("max_drawdown_pct", 0.0) for item in successful
+        ]
         sharpe = [item.metrics.get("sharpe_ratio", 0.0) for item in successful]
         best = max(
-            successful, key=lambda item: item.metrics.get("total_return_pct", -999999.0)
+            successful,
+            key=lambda item: item.metrics.get("total_return_pct", -999999.0),
         )
         worst = min(
-            successful, key=lambda item: item.metrics.get("total_return_pct", 999999.0)
+            successful,
+            key=lambda item: item.metrics.get("total_return_pct", 999999.0),
         )
     else:
         returns = []
@@ -937,8 +1015,12 @@ def aggregate_summary(results: list[BacktestRunResult]) -> dict[str, Any]:
         "total_jobs": len(results),
         "successful_jobs": len(successful),
         "failed_jobs": len(failed),
-        "average_total_return_pct": float(np.mean(returns)) if returns else 0.0,
-        "average_max_drawdown_pct": float(np.mean(drawdowns)) if drawdowns else 0.0,
+        "average_total_return_pct": (
+            float(np.mean(returns)) if returns else 0.0
+        ),
+        "average_max_drawdown_pct": (
+            float(np.mean(drawdowns)) if drawdowns else 0.0
+        ),
         "average_sharpe_ratio": float(np.mean(sharpe)) if sharpe else 0.0,
         "best_run": (
             {
@@ -964,7 +1046,9 @@ def aggregate_summary(results: list[BacktestRunResult]) -> dict[str, Any]:
 
 
 def to_html(
-    results: list[BacktestRunResult], summary: dict[str, Any], generated_at: str
+    results: list[BacktestRunResult],
+    summary: dict[str, Any],
+    generated_at: str,
 ) -> str:
     rows = []
     detail_sections = []
@@ -1098,7 +1182,9 @@ def run_jobs(
 
     with ThreadPoolExecutor(max_workers=args.workers) as executor:
         future_map = {
-            executor.submit(execute_job, job, args, project_root, cache_dir): job
+            executor.submit(
+                execute_job, job, args, project_root, cache_dir
+            ): job
             for job in jobs
         }
         for future in as_completed(future_map):
@@ -1178,7 +1264,9 @@ def main() -> int:
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        strategies, timeframes, date_ranges = validate_inputs(args, project_root)
+        strategies, timeframes, date_ranges = validate_inputs(
+            args, project_root
+        )
     except Exception as exc:
         LOGGER.error("Input validation failed: %s", exc)
         return 2

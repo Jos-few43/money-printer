@@ -102,7 +102,9 @@ class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
     buy_fast_ema = IntParameter(5, 15, default=10, space="buy")  # was 8
     buy_slow_ema = IntParameter(15, 50, default=15, space="buy")  # was 21
     buy_adx_threshold = IntParameter(20, 35, default=34, space="buy")  # was 25
-    sell_adx_threshold = IntParameter(15, 30, default=26, space="sell")  # was 20
+    sell_adx_threshold = IntParameter(
+        15, 30, default=26, space="sell"
+    )  # was 20
 
     protections = [
         {
@@ -143,7 +145,9 @@ class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
             f"EMA Fast: {fast_ema:.8f} | EMA Slow: {slow_ema:.8f}"
         )
         self.dp.send_msg(message)
-        self.on_telegram_alert(message, context={"pair": pair, "direction": direction})
+        self.on_telegram_alert(
+            message, context={"pair": pair, "direction": direction}
+        )
 
     def informative_pairs(self):
         """
@@ -158,7 +162,9 @@ class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
         """
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Adds several different TA indicators to the given DataFrame
 
@@ -174,7 +180,9 @@ class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
             try:
                 # Use GPU for batch processing of key indicators
                 gpu_indicators = [f"ema_{p}" for p in range(5, 51)] + ["adx"]
-                dataframe = GPU_ENGINE.process_dataframe(dataframe, gpu_indicators)
+                dataframe = GPU_ENGINE.process_dataframe(
+                    dataframe, gpu_indicators
+                )
                 print(
                     f"[GPU] Computed {len(gpu_indicators)} indicators on GPU for {len(dataframe)} rows"
                 )
@@ -191,7 +199,9 @@ class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Based on TA indicators, populates the entry signal for the given dataframe
         :param dataframe: DataFrame
@@ -227,7 +237,9 @@ class EMATrendStrategy(TelegramAlertsMixin, IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Based on TA indicators, populates the exit signal for the given dataframe
         :param dataframe: DataFrame

@@ -157,7 +157,9 @@ class BollingerBounceStrategy(IStrategy, OnChainSignalMixin):
 
     # Strategy parameters - optimized via hyperopt
     buy_bb_period = IntParameter(10, 30, default=20, space="buy")
-    buy_bb_std = DecimalParameter(1.5, 3.0, default=2.0, decimals=1, space="buy")
+    buy_bb_std = DecimalParameter(
+        1.5, 3.0, default=2.0, decimals=1, space="buy"
+    )
     buy_bb_width_min = DecimalParameter(
         0.01, 0.10, default=0.05, decimals=2, space="buy"
     )
@@ -168,7 +170,11 @@ class BollingerBounceStrategy(IStrategy, OnChainSignalMixin):
     sell_use_middle_band = BooleanParameter(default=True, space="sell")
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
         {
             "method": "MaxDrawdown",
             "lookback_period": 60,
@@ -196,7 +202,9 @@ class BollingerBounceStrategy(IStrategy, OnChainSignalMixin):
         """
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         bollinger = qtpylib.bollinger_bands(
             qtpylib.typical_price(dataframe),
             window=self.buy_bb_period.value,
@@ -209,14 +217,20 @@ class BollingerBounceStrategy(IStrategy, OnChainSignalMixin):
             dataframe["bb_upperband"] - dataframe["bb_lowerband"]
         ) / dataframe["bb_middleband"]
 
-        dataframe["rsi"] = ta.RSI(dataframe, timeperiod=self.buy_rsi_period.value)
+        dataframe["rsi"] = ta.RSI(
+            dataframe, timeperiod=self.buy_rsi_period.value
+        )
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
-                qtpylib.crossed_below(dataframe["close"], dataframe["bb_lowerband"])
+                qtpylib.crossed_below(
+                    dataframe["close"], dataframe["bb_lowerband"]
+                )
                 & (dataframe["rsi"] < self.buy_rsi_threshold.value)
                 & (dataframe["bb_width"] >= self.buy_bb_width_min.value)
                 & (dataframe["volume"] > 0)
@@ -226,16 +240,21 @@ class BollingerBounceStrategy(IStrategy, OnChainSignalMixin):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         conditions = [dataframe["rsi"] > self.sell_rsi.value]
 
         if self.sell_use_middle_band.value:
             conditions.append(
-                qtpylib.crossed_above(dataframe["close"], dataframe["bb_middleband"])
+                qtpylib.crossed_above(
+                    dataframe["close"], dataframe["bb_middleband"]
+                )
             )
 
         dataframe.loc[
-            (reduce(lambda x, y: x | y, conditions)) & (dataframe["volume"] > 0),
+            (reduce(lambda x, y: x | y, conditions))
+            & (dataframe["volume"] > 0),
             "exit_long",
         ] = 1
 

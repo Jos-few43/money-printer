@@ -97,7 +97,9 @@ class UniswapFetcher:
             "optimism": "op",
         }.get(chain, chain)
         self.venue_name = f"uniswap_{_chain_key}"
-        self.swap_fee_pct = 0.003  # default 0.30%, overridden per-pair via pool_fee
+        self.swap_fee_pct = (
+            0.003  # default 0.30%, overridden per-pair via pool_fee
+        )
         self.gas_cost_usd = GAS_COST_USD.get(chain, 5.00)
 
     def get_quote(
@@ -151,7 +153,10 @@ class UniswapFetcher:
                 }
             except Exception as e:
                 logger.warning(
-                    "Uniswap %s quote failed for %s: %s", self.chain, cex_pair, e
+                    "Uniswap %s quote failed for %s: %s",
+                    self.chain,
+                    cex_pair,
+                    e,
                 )
 
         return result

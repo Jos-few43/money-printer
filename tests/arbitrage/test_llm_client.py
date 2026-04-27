@@ -2,13 +2,11 @@
 Tests for llm_client module.
 """
 
-import pytest
 from unittest.mock import patch, MagicMock
 from arbitrage.llm_client import (
     analyze_market,
     score_signal,
     generate_commentary,
-    health_check,
     LLMMResponse,
     DEFAULT_MODEL,
 )
@@ -18,7 +16,9 @@ class TestLLMMResponse:
     """Tests for LLMMResponse dataclass."""
 
     def test_success_response(self):
-        resp = LLMMResponse(success=True, content="Test content", model="mistral-nemo")
+        resp = LLMMResponse(
+            success=True, content="Test content", model="mistral-nemo"
+        )
         assert resp.success is True
         assert resp.content == "Test content"
         assert resp.model == "mistral-nemo"
@@ -96,7 +96,9 @@ class TestScoreSignal:
     @patch("arbitrage.llm_client._call_llm")
     def test_score_signal_with_historical(self, mock_call):
         """Should include historical performance when provided."""
-        mock_call.return_value = LLMMResponse(success=True, content="SCORE: 70")
+        mock_call.return_value = LLMMResponse(
+            success=True, content="SCORE: 70"
+        )
 
         opp = MagicMock()
         opp.type = "cross"

@@ -29,7 +29,6 @@ from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
-from scipy import stats
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +97,9 @@ class MonteCarloSimulator:
         """
         # Generate random returns
         if distribution == "normal":
-            returns = np.random.normal(expected_return, volatility, (n_sims, days))
+            returns = np.random.normal(
+                expected_return, volatility, (n_sims, days)
+            )
         elif distribution == "t":
             # Student's t with 5 degrees of freedom (fat tails)
             returns = expected_return + volatility * np.random.standard_t(
@@ -124,7 +125,8 @@ class MonteCarloSimulator:
         sharpe_ratios = np.array(
             [
                 (
-                    (np.mean(returns[i]) * 252) / (np.std(returns[i]) * np.sqrt(252))
+                    (np.mean(returns[i]) * 252)
+                    / (np.std(returns[i]) * np.sqrt(252))
                     if np.std(returns[i]) > 0
                     else 0
                 )
@@ -253,7 +255,11 @@ class MonteCarloSimulator:
             Position sizing recommendations
         """
         # Kelly formula
-        kelly = win_rate - ((1 - win_rate) / payoff_ratio) if payoff_ratio > 0 else 0
+        kelly = (
+            win_rate - ((1 - win_rate) / payoff_ratio)
+            if payoff_ratio > 0
+            else 0
+        )
         kelly = max(0, min(kelly, 0.5))  # Cap at 50%
 
         # Test different position sizes
@@ -322,7 +328,9 @@ class GARCHModel:
 
         # Estimate alpha (ARCH effect) from squared return autocorrelation
         if len(squared_returns) > 1:
-            alpha = np.corrcoef(squared_returns[:-1], squared_returns[1:])[0, 1]
+            alpha = np.corrcoef(squared_returns[:-1], squared_returns[1:])[
+                0, 1
+            ]
             alpha = max(0.05, min(0.2, alpha if not np.isnan(alpha) else 0.1))
         else:
             alpha = 0.1
@@ -420,10 +428,21 @@ class StressTestSimulator:
 
     SCENARIOS = {
         "flash_crash": {"return": -0.20, "vol_multiplier": 3.0},
-        "bear_market": {"return": -0.50, "vol_multiplier": 2.0, "duration_days": 180},
-        "market_crash": {"return": -0.80, "vol_multiplier": 4.0, "duration_days": 30},
+        "bear_market": {
+            "return": -0.50,
+            "vol_multiplier": 2.0,
+            "duration_days": 180,
+        },
+        "market_crash": {
+            "return": -0.80,
+            "vol_multiplier": 4.0,
+            "duration_days": 30,
+        },
         "high_volatility": {"vol_multiplier": 2.5},
-        "liquidity_crisis": {"spread_multiplier": 5.0, "slippage_multiplier": 3.0},
+        "liquidity_crisis": {
+            "spread_multiplier": 5.0,
+            "slippage_multiplier": 3.0,
+        },
     }
 
     def run_stress_test(

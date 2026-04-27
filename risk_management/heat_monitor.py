@@ -27,9 +27,6 @@ from dataclasses import dataclass, field
 from typing import Optional
 from datetime import datetime
 
-import numpy as np
-import pandas as pd
-
 logger = logging.getLogger(__name__)
 
 # Correlation groups - assets in same group are considered correlated
@@ -129,12 +126,17 @@ class PortfolioHeatMonitor:
         # Check total heat
         new_heat = self.current_heat + heat
         if new_heat > self.max_heat:
-            return False, f"Exceeds max heat: {new_heat:.2%} > {self.max_heat:.2%}"
+            return (
+                False,
+                f"Exceeds max heat: {new_heat:.2%} > {self.max_heat:.2%}",
+            )
 
         # Check correlation group limits
         if check_correlation and group:
             group_positions = [
-                p for p in self.positions.values() if p.correlation_group == group
+                p
+                for p in self.positions.values()
+                if p.correlation_group == group
             ]
             if len(group_positions) >= self.max_correlated:
                 return (
@@ -145,7 +147,10 @@ class PortfolioHeatMonitor:
             # Check heat per group
             group_heat = sum(p.heat for p in group_positions) + heat
             if group_heat > self.max_heat_per_group:
-                return False, f"Exceeds heat limit for {group}: {group_heat:.2%}"
+                return (
+                    False,
+                    f"Exceeds heat limit for {group}: {group_heat:.2%}",
+                )
 
         # Check drawdown
         if self.current_drawdown > self.drawdown_threshold:
@@ -240,7 +245,9 @@ class PortfolioHeatMonitor:
         multiplier = 1.0
 
         # Reduce size as heat increases
-        heat_usage = self.current_heat / self.max_heat if self.max_heat > 0 else 0
+        heat_usage = (
+            self.current_heat / self.max_heat if self.max_heat > 0 else 0
+        )
         if heat_usage > 0.75:
             multiplier *= 0.75
         elif heat_usage > 0.50:
@@ -273,7 +280,9 @@ class PortfolioHeatMonitor:
                 )
 
         available = self.max_heat - self.current_heat
-        can_add = available > 0 and self.current_drawdown <= self.drawdown_threshold
+        can_add = (
+            available > 0 and self.current_drawdown <= self.drawdown_threshold
+        )
 
         return HeatStatus(
             current_heat=self.current_heat,

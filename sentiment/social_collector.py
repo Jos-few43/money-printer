@@ -31,8 +31,6 @@ from pathlib import Path
 from threading import Lock
 from typing import Optional
 
-import requests
-
 logger = logging.getLogger(__name__)
 
 # VADER sentiment analyzer (fallback to basic if not installed)
@@ -42,7 +40,9 @@ try:
     VADER_AVAILABLE = True
 except ImportError:
     VADER_AVAILABLE = False
-    logger.warning("vaderSentiment not installed, using basic sentiment analysis")
+    logger.warning(
+        "vaderSentiment not installed, using basic sentiment analysis"
+    )
 
 
 # Twitter/X API (optional)
@@ -168,7 +168,7 @@ class RateLimiter:
             return max(0, 60 - (now - oldest_minute))
 
 
-from typing import Any, Optional
+from typing import Any
 
 
 class CacheManager:
@@ -411,8 +411,12 @@ class VADERAnalyzer:
         text_lower = text.lower()
 
         # Check for FOMO/FUD keywords
-        fomo_count = sum(1 for kw in self.FOMO_KEYWORDS if kw.lower() in text_lower)
-        fud_count = sum(1 for kw in self.FUD_KEYWORDS if kw.lower() in text_lower)
+        fomo_count = sum(
+            1 for kw in self.FOMO_KEYWORDS if kw.lower() in text_lower
+        )
+        fud_count = sum(
+            1 for kw in self.FUD_KEYWORDS if kw.lower() in text_lower
+        )
 
         # Base classification on compound score
         if compound >= 0.5:
@@ -675,7 +679,9 @@ class TwitterCollector:
         self.access_token = access_token
         self.access_token_secret = access_token_secret
         self.client = None
-        self.rate_limiter = RateLimiter(calls_per_minute=30, calls_per_hour=450)
+        self.rate_limiter = RateLimiter(
+            calls_per_minute=30, calls_per_hour=450
+        )
 
         if TWITTER_AVAILABLE and bearer_token:
             self._init_client()
@@ -721,7 +727,12 @@ class TwitterCollector:
                 query=query,
                 max_results=min(max_results, 100),
                 since_id=since_id,
-                tweet_fields=["created_at", "author_id", "public_metrics", "entities"],
+                tweet_fields=[
+                    "created_at",
+                    "author_id",
+                    "public_metrics",
+                    "entities",
+                ],
             ).flatten(limit=max_results)
 
             for tweet in tweets:
@@ -729,7 +740,9 @@ class TwitterCollector:
                     platform="twitter",
                     post_id=tweet.id,
                     text=tweet.text,
-                    author=str(tweet.author_id) if tweet.author_id else "unknown",
+                    author=(
+                        str(tweet.author_id) if tweet.author_id else "unknown"
+                    ),
                     timestamp=tweet.created_at or datetime.utcnow(),
                     engagement={
                         "likes": (
@@ -750,7 +763,10 @@ class TwitterCollector:
                     },
                     metadata={
                         "hashtags": (
-                            [tag["tag"] for tag in tweet.entities.get("hashtags", [])]
+                            [
+                                tag["tag"]
+                                for tag in tweet.entities.get("hashtags", [])
+                            ]
                             if tweet.entities
                             else []
                         ),
@@ -780,7 +796,9 @@ class RedditCollector:
         self.client_secret = client_secret
         self.user_agent = user_agent
         self.reddit = None
-        self.rate_limiter = RateLimiter(calls_per_minute=60, calls_per_hour=600)
+        self.rate_limiter = RateLimiter(
+            calls_per_minute=60, calls_per_hour=600
+        )
 
         if REDDIT_AVAILABLE and client_id and client_secret:
             self._init_client()
@@ -846,9 +864,13 @@ class RedditCollector:
                         post_id=submission.id,
                         text=f"{submission.title}\n{submission.selftext}",
                         author=(
-                            str(submission.author) if submission.author else "unknown"
+                            str(submission.author)
+                            if submission.author
+                            else "unknown"
                         ),
-                        timestamp=datetime.fromtimestamp(submission.created_utc),
+                        timestamp=datetime.fromtimestamp(
+                            submission.created_utc
+                        ),
                         engagement={
                             "upvotes": submission.score,
                             "comments": submission.num_comments,
@@ -863,7 +885,9 @@ class RedditCollector:
                     posts.append(post)
 
             except Exception as e:
-                logger.error("Reddit collection error for r/%s: %s", subreddit_name, e)
+                logger.error(
+                    "Reddit collection error for r/%s: %s", subreddit_name, e
+                )
 
         return posts
 
@@ -925,9 +949,13 @@ class SocialSentimentCollector:
         # Collect from Twitter
         if self.twitter:
             query = twitter_query or f"${symbol} OR {symbol}"
-            twitter_posts = self.twitter.collect(query=query, max_results=limit)
+            twitter_posts = self.twitter.collect(
+                query=query, max_results=limit
+            )
             posts.extend(twitter_posts)
-            logger.info("Collected %d tweets for %s", len(twitter_posts), symbol)
+            logger.info(
+                "Collected %d tweets for %s", len(twitter_posts), symbol
+            )
 
         # Collect from Reddit
         if self.reddit:
@@ -937,7 +965,9 @@ class SocialSentimentCollector:
                 limit=limit,
             )
             posts.extend(reddit_posts)
-            logger.info("Collected %d Reddit posts for %s", len(reddit_posts), symbol)
+            logger.info(
+                "Collected %d Reddit posts for %s", len(reddit_posts), symbol
+            )
 
         # Store posts
         for post in posts:
@@ -1009,10 +1039,14 @@ class SocialSentimentCollector:
 
         # Count classifications
         bullish = sum(
-            1 for r in results if r.classification in ("bullish", "slightly_bullish")
+            1
+            for r in results
+            if r.classification in ("bullish", "slightly_bullish")
         )
         bearish = sum(
-            1 for r in results if r.classification in ("bearish", "slightly_bearish")
+            1
+            for r in results
+            if r.classification in ("bearish", "slightly_bearish")
         )
         neutral = len(results) - bullish - bearish
 
@@ -1039,8 +1073,12 @@ class SocialSentimentCollector:
 
         for result in results:
             text_lower = result.text.lower()
-            fomo_count += sum(1 for kw in fomo_keywords if kw.lower() in text_lower)
-            fud_count += sum(1 for kw in fud_keywords if kw.lower() in text_lower)
+            fomo_count += sum(
+                1 for kw in fomo_keywords if kw.lower() in text_lower
+            )
+            fud_count += sum(
+                1 for kw in fud_keywords if kw.lower() in text_lower
+            )
 
         fomo_score = min(1.0, fomo_count / (total * 2))  # Normalize
         fud_score = min(1.0, fud_count / (total * 2))
@@ -1051,7 +1089,9 @@ class SocialSentimentCollector:
             for kw in result.keywords:
                 keyword_counts[kw] = keyword_counts.get(kw, 0) + 1
 
-        trending = sorted(keyword_counts.items(), key=lambda x: x[1], reverse=True)[:10]
+        trending = sorted(
+            keyword_counts.items(), key=lambda x: x[1], reverse=True
+        )[:10]
         trending_keywords = [kw for kw, _ in trending]
 
         # Source breakdown
@@ -1108,14 +1148,18 @@ class SocialSentimentCollector:
             return cached
 
         # Get recent sentiment data
-        recent = self.storage.get_recent_sentiment(symbol, hours=lookback_hours)
+        recent = self.storage.get_recent_sentiment(
+            symbol, hours=lookback_hours
+        )
 
         if len(recent) < min_posts:
             return SentimentSignal(
                 signal="neutral",
                 confidence=0.0,
                 strength=0.0,
-                reasons=[f"Insufficient data: {len(recent)} posts (need {min_posts})"],
+                reasons=[
+                    f"Insufficient data: {len(recent)} posts (need {min_posts})"
+                ],
                 metrics={"post_count": len(recent)},
             )
 
@@ -1133,7 +1177,9 @@ class SocialSentimentCollector:
                 classification=row["classification"],
                 confidence=row["confidence"],
                 keywords=(
-                    json.loads(row["keywords_json"]) if row.get("keywords_json") else []
+                    json.loads(row["keywords_json"])
+                    if row.get("keywords_json")
+                    else []
                 ),
                 timestamp=datetime.fromisoformat(row["timestamp"]),
             )
@@ -1283,10 +1329,14 @@ class SocialSentimentCollector:
             }
 
         bullish = sum(
-            1 for r in recent if r["classification"] in ("bullish", "slightly_bullish")
+            1
+            for r in recent
+            if r["classification"] in ("bullish", "slightly_bullish")
         )
         bearish = sum(
-            1 for r in recent if r["classification"] in ("bearish", "slightly_bearish")
+            1
+            for r in recent
+            if r["classification"] in ("bearish", "slightly_bearish")
         )
         neutral = len(recent) - bullish - bearish
 
@@ -1304,7 +1354,9 @@ class SocialSentimentCollector:
 
 
 # Convenience function for strategy integration
-def get_sentiment_signal(symbol: str, db_path: str = "sentiment.db") -> SentimentSignal:
+def get_sentiment_signal(
+    symbol: str, db_path: str = "sentiment.db"
+) -> SentimentSignal:
     """Get sentiment signal for a symbol.
 
     Convenience function for strategy integration.

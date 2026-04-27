@@ -163,7 +163,9 @@ def evaluate_bot(bot: dict[str, str]) -> GraduationResult:
     tier = resolve_tier(bot["tier_cfg"])
     thresholds = TIER_THRESHOLDS[tier]
 
-    db_path = USER_DATA / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
+    db_path = (
+        USER_DATA / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
+    )
 
     empty = GraduationResult(
         bot_key=bot["key"],
@@ -183,7 +185,9 @@ def evaluate_bot(bot: dict[str, str]) -> GraduationResult:
     )
 
     if not db_path.exists():
-        empty.recommendations = ["No trade database found — run the bot first."]
+        empty.recommendations = [
+            "No trade database found — run the bot first."
+        ]
         return empty
 
     conn = sqlite3.connect(str(db_path))
@@ -238,7 +242,9 @@ def evaluate_bot(bot: dict[str, str]) -> GraduationResult:
         p_abs = float(row["close_profit_abs"] or 0.0)
 
         daily_returns[day_key] = daily_returns.get(day_key, 0.0) + p
-        weekly_profit_abs[week_key] = weekly_profit_abs.get(week_key, 0.0) + p_abs
+        weekly_profit_abs[week_key] = (
+            weekly_profit_abs.get(week_key, 0.0) + p_abs
+        )
 
         reason = str(row["exit_reason"] or "unknown")
         exit_reasons[reason] = exit_reasons.get(reason, 0) + 1
@@ -302,7 +308,9 @@ def evaluate_bot(bot: dict[str, str]) -> GraduationResult:
         ),
         CriterionResult(
             name="Sharpe ratio",
-            passed=(sharpe >= t["min_sharpe"]) if not sharpe_skipped else False,
+            passed=(
+                (sharpe >= t["min_sharpe"]) if not sharpe_skipped else False
+            ),
             value="insufficient data" if sharpe_skipped else f"{sharpe:.2f}",
             threshold=f">= {t['min_sharpe']:.1f}",
             details="Annualized mean/stdev of daily returns",
@@ -370,13 +378,17 @@ def evaluate_bot(bot: dict[str, str]) -> GraduationResult:
                 "Tighten risk: smaller stake, stricter stoploss, stronger protections."
             )
         elif c.name == "Consistency":
-            recs.append("Aim for steadier weekly P&L — fewer all-or-nothing trades.")
+            recs.append(
+                "Aim for steadier weekly P&L — fewer all-or-nothing trades."
+            )
         elif c.name == "Min time in paper":
             recs.append(
                 f"Need {t['min_days'] - days_active} more days of paper trading."
             )
         elif c.name == "No catastrophic loss":
-            recs.append("Investigate large loss days — cap downside with protections.")
+            recs.append(
+                "Investigate large loss days — cap downside with protections."
+            )
 
     return GraduationResult(
         bot_key=bot["key"],
@@ -500,7 +512,9 @@ def notify_ready_bots(results: list[GraduationResult]) -> None:
                 f"  {r.total_trades} trades, ${r.total_pnl:.2f} P&L, {r.days_active}d\n"
                 f"  Passed: {r.passed_count}/{r.total_count}\n"
             )
-        lines.append(f"Run: <code>trading-ctl.sh promote &lt;bot-key&gt;</code>")
+        lines.append(
+            "Run: <code>trading-ctl.sh promote &lt;bot-key&gt;</code>"
+        )
         alerter._send_message("\n".join(lines))
     except Exception as exc:
         print(f"Warning: Telegram notification failed: {exc}", file=sys.stderr)
@@ -512,7 +526,9 @@ def notify_ready_bots(results: list[GraduationResult]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Evaluate bot graduation readiness")
+    parser = argparse.ArgumentParser(
+        description="Evaluate bot graduation readiness"
+    )
     parser.add_argument("--bot", help="Evaluate a specific bot by key")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument(

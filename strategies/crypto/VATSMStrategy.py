@@ -76,10 +76,16 @@ class VATSMStrategy(IStrategy):
     # Hyperopt parameters
     buy_lookback = IntParameter(12, 24, default=18, space="buy")
     buy_vol_window = IntParameter(14, 30, default=20, space="buy")
-    buy_mom_threshold = DecimalParameter(0.5, 3.0, default=1.0, decimals=1, space="buy")
+    buy_mom_threshold = DecimalParameter(
+        0.5, 3.0, default=1.0, decimals=1, space="buy"
+    )
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
         {
             "method": "MaxDrawdown",
             "lookback_period": 60,
@@ -97,7 +103,9 @@ class VATSMStrategy(IStrategy):
     def informative_pairs(self):
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         # Precompute ROC for all lookback values (12-24)
         for lookback in range(12, 25):
             dataframe[f"roc_{lookback}"] = (
@@ -114,7 +122,9 @@ class VATSMStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         lookback = self.buy_lookback.value
         vol_win = self.buy_vol_window.value
         threshold = self.buy_mom_threshold.value
@@ -141,7 +151,9 @@ class VATSMStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         lookback = self.buy_lookback.value
         vol_win = self.buy_vol_window.value
 

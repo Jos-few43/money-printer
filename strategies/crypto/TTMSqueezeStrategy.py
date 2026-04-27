@@ -87,10 +87,16 @@ class TTMSqueezeStrategy(IStrategy):
     startup_candle_count: int = 40
 
     # Strategy parameters
-    buy_mom_threshold = DecimalParameter(0.0, 2.0, default=0.0, decimals=1, space="buy")
+    buy_mom_threshold = DecimalParameter(
+        0.0, 2.0, default=0.0, decimals=1, space="buy"
+    )
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
         {
             "method": "MaxDrawdown",
             "lookback_period": 60,
@@ -108,7 +114,9 @@ class TTMSqueezeStrategy(IStrategy):
     def informative_pairs(self):
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         sqz = pandas_ta.squeeze(
             dataframe["high"],
             dataframe["low"],
@@ -126,7 +134,9 @@ class TTMSqueezeStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
                 # Squeeze was active on the previous candle
@@ -149,7 +159,9 @@ class TTMSqueezeStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
                 # Momentum crosses below zero

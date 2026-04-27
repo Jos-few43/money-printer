@@ -1,7 +1,5 @@
 """Unit tests for options module."""
 
-import math
-
 import pytest
 
 from options import (
@@ -22,36 +20,52 @@ class TestBlackScholesPricer:
     def test_call_price_atm(self):
         """ATM call should have positive time value."""
         pricer = BlackScholesPricer(risk_free_rate=0.05)
-        price = pricer.price(S=100, K=100, T=0.25, sigma=0.2, option_type="call")
+        price = pricer.price(
+            S=100, K=100, T=0.25, sigma=0.2, option_type="call"
+        )
         assert price > 0
         assert price < 100
 
     def test_put_price_atm(self):
         """ATM put should have positive time value."""
         pricer = BlackScholesPricer(risk_free_rate=0.05)
-        price = pricer.price(S=100, K=100, T=0.25, sigma=0.2, option_type="put")
+        price = pricer.price(
+            S=100, K=100, T=0.25, sigma=0.2, option_type="put"
+        )
         assert price > 0
         assert price < 100
 
     def test_call_itm(self):
         """ITM call should have higher price than ATM."""
         pricer = BlackScholesPricer(risk_free_rate=0.05)
-        atm_price = pricer.price(S=100, K=100, T=0.25, sigma=0.2, option_type="call")
-        itm_price = pricer.price(S=110, K=100, T=0.25, sigma=0.2, option_type="call")
+        atm_price = pricer.price(
+            S=100, K=100, T=0.25, sigma=0.2, option_type="call"
+        )
+        itm_price = pricer.price(
+            S=110, K=100, T=0.25, sigma=0.2, option_type="call"
+        )
         assert itm_price > atm_price
 
     def test_put_itm(self):
         """ITM put should have higher price than ATM."""
         pricer = BlackScholesPricer(risk_free_rate=0.05)
-        atm_price = pricer.price(S=100, K=100, T=0.25, sigma=0.2, option_type="put")
-        itm_price = pricer.price(S=90, K=100, T=0.25, sigma=0.2, option_type="put")
+        atm_price = pricer.price(
+            S=100, K=100, T=0.25, sigma=0.2, option_type="put"
+        )
+        itm_price = pricer.price(
+            S=90, K=100, T=0.25, sigma=0.2, option_type="put"
+        )
         assert itm_price > atm_price
 
     def test_expired_option(self):
         """Expired option should have only intrinsic value."""
         pricer = BlackScholesPricer(risk_free_rate=0.05)
-        call_price = pricer.price(S=110, K=100, T=0, sigma=0.2, option_type="call")
-        put_price = pricer.price(S=90, K=100, T=0, sigma=0.2, option_type="put")
+        call_price = pricer.price(
+            S=110, K=100, T=0, sigma=0.2, option_type="call"
+        )
+        put_price = pricer.price(
+            S=90, K=100, T=0, sigma=0.2, option_type="put"
+        )
         assert call_price == 10
         assert put_price == 10
 
@@ -69,7 +83,9 @@ class TestBlackScholesPricer:
     def test_implied_volatility(self):
         """Implied volatility should converge to input sigma."""
         pricer = BlackScholesPricer(risk_free_rate=0.05)
-        price = pricer.price(S=100, K=100, T=0.25, sigma=0.25, option_type="call")
+        price = pricer.price(
+            S=100, K=100, T=0.25, sigma=0.25, option_type="call"
+        )
         iv = pricer.implied_volatility(
             price=price, S=100, K=100, T=0.25, option_type="call"
         )

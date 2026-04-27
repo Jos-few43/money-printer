@@ -11,7 +11,7 @@ Tests for:
 
 import pytest
 from datetime import datetime, timedelta
-from unittest.mock import MagicMock, patch, AsyncMock
+from unittest.mock import MagicMock
 import time
 
 pytestmark = pytest.mark.integration
@@ -76,7 +76,12 @@ class MockExchange:
         }
 
     def fetch_ohlcv(
-        self, symbol: str, timeframe: str = "1h", since=None, limit=100, params=None
+        self,
+        symbol: str,
+        timeframe: str = "1h",
+        since=None,
+        limit=100,
+        params=None,
     ):
         now = datetime.utcnow()
         ohlcv = []
@@ -303,7 +308,9 @@ class TestExchangeErrorHandling:
 
     def test_network_timeout_handling(self):
         exchange = MockExchange()
-        exchange.fetch_tickers = MagicMock(side_effect=Exception("Network timeout"))
+        exchange.fetch_tickers = MagicMock(
+            side_effect=Exception("Network timeout")
+        )
         with pytest.raises(Exception, match="Network timeout"):
             exchange.fetch_tickers()
 
@@ -324,7 +331,9 @@ class TestExchangeErrorHandling:
 
         original = exchange.fetch_tickers
         exchange.fetch_tickers = MagicMock(
-            side_effect=lambda *a, **k: {"BTC/USDT": {"bid": 50000, "ask": 50001}}
+            side_effect=lambda *a, **k: {
+                "BTC/USDT": {"bid": 50000, "ask": 50001}
+            }
         )
 
         for i in range(3):

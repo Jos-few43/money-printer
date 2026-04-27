@@ -6,7 +6,6 @@ Tests the full flow: DexPriceFetcher → UnifiedPriceFetcher → spreads.
 """
 
 import time
-import pytest
 from unittest.mock import MagicMock
 from arbitrage.price_fetcher import PriceFetcher
 from arbitrage.dex_price_fetcher import DexPriceFetcher
@@ -66,7 +65,9 @@ class TestDexIntegrationSmoke:
         assert "binanceus" in tickers
         assert "jupiter_sol" in tickers
 
-        opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
+        opps = uf.get_all_spreads(
+            tickers, min_volume_usd=0, trade_size_usd=1000
+        )
 
         eth_opps = [o for o in opps if "ETH" in o.route]
         assert len(eth_opps) >= 1
@@ -108,7 +109,9 @@ class TestDexIntegrationSmoke:
             cex_fetcher=mock_cex, dex_fetcher=mock_dex, slippage_pct=0.05
         )
         tickers = uf.fetch_all_tickers(["ETH/USDT"])
-        opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
+        opps = uf.get_all_spreads(
+            tickers, min_volume_usd=0, trade_size_usd=1000
+        )
 
         dex_dex = [o for o in opps if o.type == "dex_dex"]
         assert len(dex_dex) >= 1
@@ -148,6 +151,8 @@ class TestDexIntegrationSmoke:
         assert "binanceus" in tickers
         assert "bybit" in tickers
 
-        opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
+        opps = uf.get_all_spreads(
+            tickers, min_volume_usd=0, trade_size_usd=1000
+        )
         cex_cex = [o for o in opps if o.type == "cex_cex"]
         assert len(cex_cex) >= 1

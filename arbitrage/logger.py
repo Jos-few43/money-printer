@@ -32,15 +32,22 @@ class OpportunityLogger:
 
         if enable_llm:
             try:
-                from arbitrage.llm_client import generate_commentary, health_check
+                from arbitrage.llm_client import (
+                    generate_commentary,
+                    health_check,
+                )
 
                 if health_check():
                     self._llm_client = generate_commentary
                     logger.info("LLM commentary enabled")
                 else:
-                    logger.warning("LLM server unavailable, disabling commentary")
+                    logger.warning(
+                        "LLM server unavailable, disabling commentary"
+                    )
             except ImportError:
-                logger.warning("llm_client not available, disabling LLM commentary")
+                logger.warning(
+                    "llm_client not available, disabling LLM commentary"
+                )
 
     def log(self, opp: ArbOpportunity) -> None:
         # Generate LLM commentary if enabled and available

@@ -4,15 +4,11 @@ import argparse
 import json
 import logging
 import os
-import sqlite3
 import sys
-import time
-import math
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from glob import glob
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional, Dict, List, Tuple
+from typing import Dict, List
 
 import ccxt
 import talib.abstract as ta
@@ -24,6 +20,8 @@ import pandas as pd
 # Logging
 # ---------------------------------------------------------------------------
 
+
+log = logging.getLogger("auto_rebalance")
 
 # Performance tracking variables
 _trades_history = []  # List to store trade details for performance metrics
@@ -72,7 +70,9 @@ def _record_trade(
         "value_usdt": amount * price,
     }
     _trades_history.append(trade_record)
-    log.debug(f"Recorded trade: {action} {amount:.6f} {pair} @ {price:.4f} USDT")
+    log.debug(
+        f"Recorded trade: {action} {amount:.6f} {pair} @ {price:.4f} USDT"
+    )
 
 
 def _update_balances(client: ccxt.kraken) -> None:
@@ -186,7 +186,11 @@ def _check_emergency_stop() -> bool:
         return True
 
     # Check for excessive drawdown
-    if _peak_balance is not None and _current_balance is not None and _peak_balance > 0:
+    if (
+        _peak_balance is not None
+        and _current_balance is not None
+        and _peak_balance > 0
+    ):
         drawdown = (_peak_balance - _current_balance) / _peak_balance
         max_drawdown = 0.20  # 20% max drawdown threshold
         if drawdown > max_drawdown:
@@ -332,7 +336,9 @@ def get_balances(client: ccxt.kraken, log: logging.Logger) -> Dict[str, float]:
         free = balance.get("free", {})
         # Filter out zero balances and convert to float
         result = {
-            asset: float(amt) for asset, amt in free.items() if float(amt or 0) > 0
+            asset: float(amt)
+            for asset, amt in free.items()
+            if float(amt or 0) > 0
         }
         log.debug(f"Non-zero free balances: {list(result.keys())}")
         return result
@@ -406,7 +412,9 @@ def detect_dip_signal(market_data: MarketData, config: dict) -> TradeSignal:
         )
 
 
-def detect_rebound_signal(market_data: MarketData, config: dict) -> TradeSignal:
+def detect_rebound_signal(
+    market_data: MarketData, config: dict
+) -> TradeSignal:
     """Detect if we're in a rebound condition suitable for taking profit"""
     log = logging.getLogger(__name__)
     rsi_threshold = config.get("rebound_rsi_threshold", 70)
@@ -473,7 +481,11 @@ def stake_asset(
     try:
         # Import staking manager functions (we'll reuse them)
         sys.path.append(str(Path(__file__).parent))
-        from staking_manager import _best_strategy, query_strategies, _audit_log
+        from staking_manager import (
+            _best_strategy,
+            query_strategies,
+            _audit_log,
+        )
 
         # Get strategies and find best flex strategy for this asset
         strategies = query_strategies(client, log)
@@ -488,7 +500,10 @@ def stake_asset(
 
         # Create audit entry
         audit_path = (
-            Path(__file__).parent.parent / "user_data" / "logs" / "auto-rebalance.log"
+            Path(__file__).parent.parent
+            / "user_data"
+            / "logs"
+            / "auto-rebalance.log"
         )
         audit_entry = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -503,7 +518,6 @@ def stake_asset(
         if live:
             try:
                 # Convert asset to pair for Kraken
-                pair = f"{asset}/USDT" if asset != "USDT" else "USDT/USDT"
                 if asset == "USDT":
                     # For USDT, we need to stake directly
                     amount_to_stake = amount
@@ -578,7 +592,9 @@ def run_auto_rebalance(
             )
             pairs_to_monitor = usdt_pairs
 
-        log.info(f"Monitoring {len(pairs_to_monitor)} pairs for dip/rebound signals")
+        log.info(
+            f"Monitoring {len(pairs_to_monitor)} pairs for dip/rebound signals"
+        )
 
         # Track last signal time to avoid spamming
         last_signal_time = {}
@@ -592,7 +608,9 @@ def run_auto_rebalance(
                 # Check if we're in cooldown period
                 now = datetime.now(timezone.utc)
                 if pair in last_signal_time:
-                    time_since_last = (now - last_signal_time[pair]).total_seconds()
+                    time_since_last = (
+                        now - last_signal_time[pair]
+                    ).total_seconds()
                     if time_since_last < cooldown_seconds:
                         remaining = cooldown_seconds - time_since_last
                         log.debug(
@@ -650,12 +668,16 @@ def run_auto_rebalance(
                                 order = kraken_client.create_market_buy_order(
                                     pair, amount
                                 )
-                                filled_amount = float(order.get("filled") or amount)
+                                filled_amount = float(
+                                    order.get("filled") or amount
+                                )
 
                                 # Extract fee information from order
                                 fee_info = order.get("fee", {})
                                 fee_cost = (
-                                    float(fee_info.get("cost", 0)) if fee_info else 0
+                                    float(fee_info.get("cost", 0))
+                                    if fee_info
+                                    else 0
                                 )
                                 fee_currency = (
                                     fee_info.get("currency", "USDT")
@@ -692,7 +714,7 @@ def run_auto_rebalance(
                                         live=True,
                                     )
 
-                            except Exception as e:
+            except Exception as e:
                                 log.error(
                                     f"Failed to execute buy order for {pair}: {e}"
                                 )
@@ -717,7 +739,8 @@ def run_auto_rebalance(
                     actions_taken += 1
 
                 elif (
-                    rebound_signal.action == "SELL" and rebound_signal.confidence > 0.3
+                    rebound_signal.action == "SELL"
+                    and rebound_signal.confidence > 0.3
                 ):
                     log.info(
                         f"REBOUND DETECTED for {pair}: {rebound_signal.reason} (confidence: {rebound_signal.confidence:.2f})"
@@ -745,13 +768,17 @@ def run_auto_rebalance(
                             if live:
                                 try:
                                     # Execute market sell
-                                    order = kraken_client.create_market_sell_order(
-                                        pair, suggested_amount
+                                    order = (
+                                        kraken_client.create_market_sell_order(
+                                            pair, suggested_amount
+                                        )
                                     )
                                     filled_amount = float(
                                         order.get("filled") or suggested_amount
                                     )
-                                    received_usdt = filled_amount * market_data.close
+                                    received_usdt = (
+                                        filled_amount * market_data.close
+                                    )
 
                                     # Extract fee information from order
                                     fee_info = order.get("fee", {})
@@ -774,14 +801,16 @@ def run_auto_rebalance(
                                     # Optionally rebalance profits to high-yield assets
                                     if config.get(
                                         "take_profit_enabled", True
-                                    ) and config.get("rebalance_to_high_yield", True):
+                                    ) and config.get(
+                                        "rebalance_to_high_yield", True
+                                    ):
                                         # This would involve more complex logic to find high-yield opportunities
                                         # For now, we'll just log the opportunity
                                         log.info(
                                             f"Profit-taking opportunity: ${received_usdt:.2f} USDT available for rebalancing"
                                         )
 
-                                except Exception as e:
+            except Exception as e:
                                     log.error(
                                         f"Failed to execute sell order for {pair}: {e}"
                                     )
@@ -793,7 +822,9 @@ def run_auto_rebalance(
                                 # Optionally rebalance profits to high-yield assets (dry run)
                                 if config.get(
                                     "take_profit_enabled", True
-                                ) and config.get("rebalance_to_high_yield", True):
+                                ) and config.get(
+                                    "rebalance_to_high_yield", True
+                                ):
                                     log.info(
                                         f"[DRY RUN] Would rebalance ${suggested_usdt:.2f} USDT profits to high-yield assets"
                                     )
@@ -801,7 +832,9 @@ def run_auto_rebalance(
                         last_signal_time[pair] = now
                         actions_taken += 1
                     else:
-                        log.debug(f"No {base_asset} balance to sell for rebound signal")
+                        log.debug(
+                            f"No {base_asset} balance to sell for rebound signal"
+                        )
 
             except Exception as e:
                 log.error(f"Error processing pair {pair}: {e}")
@@ -814,11 +847,12 @@ def run_auto_rebalance(
 
         # Check for emergency stop conditions
         if _check_emergency_stop():
-            log.warning("Emergency stop conditions met - halting auto-rebalancing")
+            log.warning(
+                "Emergency stop conditions met - halting auto-rebalancing"
+            )
             return 1  # Return error code to indicate emergency stop
 
         return 0
-
     except Exception as e:
         log.error(f"Auto-rebalance failed: {e}")
         return 1
@@ -872,6 +906,62 @@ def main() -> int:
     api_key = os.environ.get("KRAKEN_API_KEY", "")
     api_secret = os.environ.get("KRAKEN_API_SECRET", "")
     if not api_key or not api_secret:
+        log.error(
+            "KRAKEN_API_KEY and KRAKEN_API_SECRET must be set in environment"
+        )
+        return 1
+
+    try:
+        config = _load_config(base_dir)
+    except Exception as e:
+        log.error(f"Failed to load config: {e}")
+        return 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Auto-rebalancing bot: buys dips, takes profits on rebounds, and stakes flex",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Commands:
+  run     Run one cycle of auto-rebalancing
+  test    Test signal generation for a specific pair
+
+Environment variables:
+  KRAKEN_API_KEY     Kraken API key
+  KRAKEN_API_SECRET  Kraken API secret
+        """,
+    )
+    parser.add_argument(
+        "command",
+        choices=["run", "test"],
+        help="Command to run",
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Execute real trades/stakes (default: dry-run)",
+    )
+    parser.add_argument(
+        "--pair",
+        type=str,
+        help="Specific pair to test (for test command)",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Enable debug logging",
+    )
+    args = parser.parse_args()
+
+    log = _setup_logging(args.verbose)
+    base_dir = Path(__file__).resolve().parent.parent
+
+    # Check required env vars
+    api_key = os.environ.get("KRAKEN_API_KEY", "")
+    api_secret = os.environ.get("KRAKEN_API_SECRET", "")
+    if not api_key or not api_secret:
         log.error("KRAKEN_API_KEY and KRAKEN_API_SECRET must be set in environment")
         return 1
 
@@ -887,9 +977,7 @@ def main() -> int:
         if not args.pair:
             log.error("--pair required for test command")
             return 1
-        # Test mode: just show signals without trading
         log.info(f"Testing signal generation for {args.pair}")
-        # We'll run one cycle but with live=false and just logging
         return run_auto_rebalance(
             base_dir, config, log, live=False, test_pair=args.pair
         )

@@ -11,13 +11,10 @@ Features:
 """
 
 import numpy as np
-import pandas as pd
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, Callable
-from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Tuple
+from datetime import datetime
 from collections import defaultdict
-import heapq
-import json
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -83,7 +80,9 @@ class LiquidityAnalyzer:
         """Update order book for an exchange"""
         key = f"{exchange}:{symbol}"
         self.order_books[key] = {
-            "bids": sorted(bids, key=lambda x: x[0], reverse=True)[: self.depth_levels],
+            "bids": sorted(bids, key=lambda x: x[0], reverse=True)[
+                : self.depth_levels
+            ],
             "asks": sorted(asks, key=lambda x: x[0])[: self.depth_levels],
             "timestamp": datetime.now(),
         }
@@ -98,8 +97,12 @@ class LiquidityAnalyzer:
         for exchange in exchanges:
             key = f"{exchange}:{symbol}"
             book = self.order_books.get(key, {"bids": [], "asks": []})
-            all_bids.extend([(price, vol, exchange) for price, vol in book["bids"]])
-            all_asks.extend([(price, vol, exchange) for price, vol in book["asks"]])
+            all_bids.extend(
+                [(price, vol, exchange) for price, vol in book["bids"]]
+            )
+            all_asks.extend(
+                [(price, vol, exchange) for price, vol in book["asks"]]
+            )
 
         # Sort and aggregate
         all_bids.sort(key=lambda x: x[0], reverse=True)
@@ -112,7 +115,9 @@ class LiquidityAnalyzer:
         total_bid = sum(vol for _, vol in merged_bids)
         total_ask = sum(vol for _, vol in merged_asks)
         spread = (
-            merged_asks[0][0] - merged_bids[0][0] if merged_asks and merged_bids else 0
+            merged_asks[0][0] - merged_bids[0][0]
+            if merged_asks and merged_bids
+            else 0
         )
 
         agg = AggregatedLiquidity(
@@ -192,7 +197,9 @@ class LiquidityAnalyzer:
             logger.warning(f"Insufficient liquidity for {volume} {symbol}")
 
         avg_price = weighted_sum / total_filled if total_filled > 0 else 0
-        slippage_bps = abs(avg_price - reference_price) / reference_price * 10000
+        slippage_bps = (
+            abs(avg_price - reference_price) / reference_price * 10000
+        )
 
         return avg_price, slippage_bps, list(venues_used)
 
@@ -270,11 +277,14 @@ class SmartOrderRouter:
         venues = preferred_venues or list(self.venue_priorities.keys())
 
         # Check if we can execute on single venue
-        single_venue_result = self._try_single_venue(symbol, side, volume, venues)
+        single_venue_result = self._try_single_venue(
+            symbol, side, volume, venues
+        )
 
         if (
             single_venue_result
-            and single_venue_result["expected_slippage_bps"] <= self.max_slippage_bps
+            and single_venue_result["expected_slippage_bps"]
+            <= self.max_slippage_bps
         ):
             return single_venue_result
 
@@ -301,7 +311,9 @@ class SmartOrderRouter:
             )
 
             priority = self.venue_priorities.get(venue, 0.5)
-            adjusted_slippage = slippage / priority  # Prioritize preferred venues
+            adjusted_slippage = (
+                slippage / priority
+            )  # Prioritize preferred venues
 
             if adjusted_slippage < best_slippage:
                 best_slippage = adjusted_slippage
@@ -312,7 +324,11 @@ class SmartOrderRouter:
             return {
                 "strategy": "single_venue",
                 "splits": [
-                    {"venue": best_venue, "volume": volume, "price": best_price}
+                    {
+                        "venue": best_venue,
+                        "volume": volume,
+                        "price": best_price,
+                    }
                 ],
                 "expected_slippage_bps": best_slippage,
                 "total_cost": best_slippage,
@@ -338,7 +354,8 @@ class SmartOrderRouter:
         if total_score == 0:
             # Equal split if no liquidity data
             splits = [
-                {"venue": v, "volume": volume / len(venues), "price": 0} for v in venues
+                {"venue": v, "volume": volume / len(venues), "price": 0}
+                for v in venues
             ]
         else:
             splits = []
@@ -398,11 +415,15 @@ class SmartOrderRouter:
                 break
 
             fill_vol = min(remaining, vol)
-            splits.append({"venue": "aggregated", "volume": fill_vol, "price": price})
+            splits.append(
+                {"venue": "aggregated", "volume": fill_vol, "price": price}
+            )
             remaining -= fill_vol
 
         if remaining > 0:
-            logger.warning(f"Sweep cannot fill complete volume, {remaining} remaining")
+            logger.warning(
+                f"Sweep cannot fill complete volume, {remaining} remaining"
+            )
 
         return {
             "strategy": "sweep",
@@ -442,11 +463,13 @@ class ExecutionQualityTracker:
 
         # Update rolling averages
         stats["avg_slippage"] = (
-            stats["avg_slippage"] * (stats["count"] - 1) + execution.slippage_bps
+            stats["avg_slippage"] * (stats["count"] - 1)
+            + execution.slippage_bps
         ) / stats["count"]
 
         stats["avg_time"] = (
-            stats["avg_time"] * (stats["count"] - 1) + execution.execution_time_ms
+            stats["avg_time"] * (stats["count"] - 1)
+            + execution.execution_time_ms
         ) / stats["count"]
 
     def get_venue_rankings(self) -> List[Tuple[str, float]]:
@@ -558,14 +581,21 @@ class OrderSizeOptimizer:
         return schedule
 
     def twap_schedule(
-        self, total_volume: float, time_horizon_minutes: int, n_slices: int = 12
+        self,
+        total_volume: float,
+        time_horizon_minutes: int,
+        n_slices: int = 12,
     ) -> List[Dict]:
         """Create TWAP (Time-Weighted Average Price) schedule"""
         slice_volume = total_volume / n_slices
         interval = time_horizon_minutes / n_slices
 
         return [
-            {"volume": slice_volume, "delay_minutes": i * interval, "type": "TWAP"}
+            {
+                "volume": slice_volume,
+                "delay_minutes": i * interval,
+                "type": "TWAP",
+            }
             for i in range(n_slices)
         ]
 
@@ -603,7 +633,8 @@ class OrderSizeOptimizer:
             schedule.append(
                 {
                     "volume": total_volume * weight,
-                    "delay_minutes": i * (time_horizon_minutes / len(volume_profile)),
+                    "delay_minutes": i
+                    * (time_horizon_minutes / len(volume_profile)),
                     "type": "VWAP",
                     "weight": weight,
                 }
@@ -634,8 +665,12 @@ def create_liquidity_filter(
     """
 
     def filter_pair(pair: str, **kwargs) -> bool:
-        score = liquidity_analyzer.get_liquidity_score(pair, ["kraken", "binance"])
-        agg = liquidity_analyzer.aggregate_liquidity(pair, ["kraken", "binance"])
+        score = liquidity_analyzer.get_liquidity_score(
+            pair, ["kraken", "binance"]
+        )
+        agg = liquidity_analyzer.aggregate_liquidity(
+            pair, ["kraken", "binance"]
+        )
         spread_bps = (
             (agg.spread / ((agg.bids[0][0] + agg.asks[0][0]) / 2)) * 10000
             if agg.bids and agg.asks
@@ -675,7 +710,9 @@ def optimize_entry_with_routing(
     total_value = sum(s["price"] * s["volume"] for s in route["splits"])
     total_volume = sum(s["volume"] for s in route["splits"])
 
-    avg_price = total_value / total_volume if total_volume > 0 else current_price
+    avg_price = (
+        total_value / total_volume if total_volume > 0 else current_price
+    )
     slippage = (
         abs(avg_price - current_price) / current_price * 10000
         if current_price > 0
@@ -721,7 +758,7 @@ if __name__ == "__main__":
     price, slippage, venues = analyzer.estimate_market_impact(
         "BTC/EUR", 5.0, "buy", ["kraken", "binance"]
     )
-    print(f"\nMarket impact for 5 BTC:")
+    print("\nMarket impact for 5 BTC:")
     print(f"  Average price: {price:.2f}")
     print(f"  Slippage: {slippage:.2f} bps")
 

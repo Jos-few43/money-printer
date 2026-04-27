@@ -16,15 +16,13 @@ Usage:
     print(f"Total P&L: {summary['total_pnl']:.2f}")
 """
 
-import json
 import logging
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-import pandas as pd
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -116,7 +114,11 @@ class PortfolioDashboard:
                 "initial_capital": self.initial_capital,
                 "current_value": self._calculate_current_value(),
                 "total_return_pct": (
-                    (self._calculate_current_value() / self.initial_capital - 1) * 100
+                    (
+                        self._calculate_current_value() / self.initial_capital
+                        - 1
+                    )
+                    * 100
                 ),
                 "total_trades": closed_stats.get("total_trades", 0),
                 "winning_trades": closed_stats.get("winning_trades", 0),
@@ -179,7 +181,9 @@ class PortfolioDashboard:
             max_dd = drawdowns[max_dd_idx]
 
             # Find drawdown duration
-            peak_idx = np.where(equity[:max_dd_idx] == running_max[max_dd_idx])[0]
+            peak_idx = np.where(
+                equity[:max_dd_idx] == running_max[max_dd_idx]
+            )[0]
             if len(peak_idx) > 0:
                 dd_duration = max_dd_idx - peak_idx[-1]
             else:
@@ -270,14 +274,22 @@ class PortfolioDashboard:
             rows = cursor.fetchall()
 
             if not rows:
-                return {"sharpe_ratio": 0, "sortino_ratio": 0, "profit_factor": 0}
+                return {
+                    "sharpe_ratio": 0,
+                    "sortino_ratio": 0,
+                    "profit_factor": 0,
+                }
 
             pnls = np.array([r["pnl"] for r in rows])
-            returns = np.array([r["pnl_pct"] for r in rows if r["pnl_pct"] is not None])
+            returns = np.array(
+                [r["pnl_pct"] for r in rows if r["pnl_pct"] is not None]
+            )
 
             # Sharpe ratio (assuming 0% risk-free rate)
             if len(returns) > 1 and returns.std() > 0:
-                sharpe = returns.mean() / returns.std() * np.sqrt(252)  # Annualized
+                sharpe = (
+                    returns.mean() / returns.std() * np.sqrt(252)
+                )  # Annualized
             else:
                 sharpe = 0
 

@@ -17,7 +17,13 @@ from arbitrage.dex_price_fetcher import DexPriceFetcher
 logger = logging.getLogger(__name__)
 
 # DEX venue names for type classification
-DEX_VENUES = {"jupiter_sol", "uniswap_eth", "uniswap_base", "uniswap_arb", "uniswap_op"}
+DEX_VENUES = {
+    "jupiter_sol",
+    "uniswap_eth",
+    "uniswap_base",
+    "uniswap_arb",
+    "uniswap_op",
+}
 
 
 class UnifiedPriceFetcher:
@@ -52,7 +58,11 @@ class UnifiedPriceFetcher:
         """Total fee for a venue as a fraction (swap fee + gas as % of trade)."""
         if venue in DEX_VENUES:
             fees = self.dex_fetcher.get_venue_fees(venue)
-            gas_pct = fees["gas_cost_usd"] / trade_size_usd if trade_size_usd > 0 else 0
+            gas_pct = (
+                fees["gas_cost_usd"] / trade_size_usd
+                if trade_size_usd > 0
+                else 0
+            )
             return fees["swap_fee_pct"] + gas_pct
         else:
             return EXCHANGE_FEES.get(venue, {"taker": 0.002})["taker"]
@@ -100,7 +110,10 @@ class UnifiedPriceFetcher:
                         min_vol = min(t_buy["volume"], t_sell["volume"])
                         spread_type = self._classify_pair(v_buy, v_sell)
                         # Only apply volume filter if both are CEX
-                        if spread_type == "cex_cex" and min_vol < min_volume_usd:
+                        if (
+                            spread_type == "cex_cex"
+                            and min_vol < min_volume_usd
+                        ):
                             continue
 
                         gross = (bid - ask) / ask

@@ -27,7 +27,9 @@ class CosmosStaking:
 
             for delegation in delegations:
                 validator = delegation.get("validator_address", "")
-                amount = Decimal(str(delegation.get("shares", 0))) / Decimal(1000000)
+                amount = Decimal(str(delegation.get("shares", 0))) / Decimal(
+                    1000000
+                )
 
                 # Get validator info for APY
                 validator_info = self._get_validator_info(validator)

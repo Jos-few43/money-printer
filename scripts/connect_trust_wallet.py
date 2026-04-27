@@ -31,7 +31,9 @@ def collect_addresses() -> Optional[Dict[str, str]]:
     ]
 
     for chain_id, example, name in chains:
-        addr = input(f"\n{name} address (e.g., {example}) or Enter to skip: ").strip()
+        addr = input(
+            f"\n{name} address (e.g., {example}) or Enter to skip: "
+        ).strip()
         if addr and len(addr) > 10:
             addresses[chain_id] = addr
             print(f"  ✓ Added: {addr[:20]}...")
@@ -88,7 +90,9 @@ def test_connection():
         if positions:
             print(f"\n✅ Found {len(positions)} staking positions:")
             for pos in positions[:5]:
-                print(f"  • {pos.asset}: {pos.amount} @ {pos.rewards_apy:.2f}% APY")
+                print(
+                    f"  • {pos.asset}: {pos.amount} @ {pos.rewards_apy:.2f}% APY"
+                )
         else:
             print("\n⚠️  No staking positions found")
             print("   Positions appear once staking begins")
@@ -110,7 +114,9 @@ def main():
     if config_path.exists():
         with open(config_path) as f:
             existing = json.load(f)
-        print(f"\n⚠️  Existing config found ({existing.get('updated_at', 'unknown')})")
+        print(
+            f"\n⚠️  Existing config found ({existing.get('updated_at', 'unknown')})"
+        )
         if input("Overwrite? [y/N]: ").strip().lower() != "y":
             test_connection()
             return

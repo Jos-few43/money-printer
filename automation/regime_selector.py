@@ -139,11 +139,16 @@ class RegimeStrategySelector:
         volatility_regime = self._resolve_volatility_regime(
             regime_data, effective_regime
         )
-        if self.manual_override and self.manual_override.volatility_regime is not None:
+        if (
+            self.manual_override
+            and self.manual_override.volatility_regime is not None
+        ):
             volatility_regime = self.manual_override.volatility_regime
 
         strategies = self.get_strategies_for_bucket(strategy_bucket)
-        position_multiplier = self.get_position_size_multiplier(volatility_regime)
+        position_multiplier = self.get_position_size_multiplier(
+            volatility_regime
+        )
 
         next_check_at = current_time + self.check_interval
         new_state = RegimeSelectionState(
@@ -192,7 +197,9 @@ class RegimeStrategySelector:
             if self.current_state is not None
             else 1.0
         )
-        baseline_risk = getattr(position_sizer, "baseline_risk_per_trade", None)
+        baseline_risk = getattr(
+            position_sizer, "baseline_risk_per_trade", None
+        )
         if baseline_risk is None:
             baseline_risk = position_sizer.risk_per_trade
             setattr(position_sizer, "baseline_risk_per_trade", baseline_risk)
@@ -238,7 +245,9 @@ class RegimeStrategySelector:
         )
         self._persist_state()
 
-    def clear_manual_override(self, reason: str = "Manual override cleared") -> None:
+    def clear_manual_override(
+        self, reason: str = "Manual override cleared"
+    ) -> None:
         if self.manual_override is None:
             return
         logger.info("Manual regime override cleared: %s", reason)
@@ -278,7 +287,10 @@ class RegimeStrategySelector:
         *,
         poll_interval_seconds: int = 60,
     ) -> None:
-        if self._scheduler_thread is not None and self._scheduler_thread.is_alive():
+        if (
+            self._scheduler_thread is not None
+            and self._scheduler_thread.is_alive()
+        ):
             return
 
         self._stop_event.clear()
@@ -300,7 +312,9 @@ class RegimeStrategySelector:
                             volumes=volumes,
                         )
                 except Exception as exc:  # noqa: BLE001
-                    logger.exception("Regime scheduler iteration failed: %s", exc)
+                    logger.exception(
+                        "Regime scheduler iteration failed: %s", exc
+                    )
                 self._stop_event.wait(poll_interval_seconds)
             logger.info("Regime scheduler stopped")
 
@@ -341,7 +355,9 @@ class RegimeStrategySelector:
         if effective_regime == RegimeType.LOW_VOLATILITY:
             return VolatilityRegime.LOW
 
-        raw_volatility = regime_data.get("volatility_regime", VolatilityRegime.NORMAL)
+        raw_volatility = regime_data.get(
+            "volatility_regime", VolatilityRegime.NORMAL
+        )
         return self._ensure_volatility_regime(raw_volatility)
 
     def _parse_override_regime(
@@ -393,7 +409,9 @@ class RegimeStrategySelector:
         by_value = {member.value: member for member in VolatilityRegime}
         return by_value.get(text, VolatilityRegime.NORMAL)
 
-    def _log_transition_if_needed(self, new_state: RegimeSelectionState) -> None:
+    def _log_transition_if_needed(
+        self, new_state: RegimeSelectionState
+    ) -> None:
         if self.current_state is None:
             return
 
@@ -453,13 +471,21 @@ class RegimeStrategySelector:
 
         payload = {
             "last_checked_at": (
-                self.last_checked_at.isoformat() if self.last_checked_at else None
+                self.last_checked_at.isoformat()
+                if self.last_checked_at
+                else None
             ),
-            "check_interval_hours": int(self.check_interval.total_seconds() // 3600),
-            "current_state": asdict(self.current_state) if self.current_state else None,
+            "check_interval_hours": int(
+                self.check_interval.total_seconds() // 3600
+            ),
+            "current_state": (
+                asdict(self.current_state) if self.current_state else None
+            ),
             "manual_override": serialized_override,
         }
-        self.state_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        self.state_file.write_text(
+            json.dumps(payload, indent=2), encoding="utf-8"
+        )
 
     def _load_state(self) -> None:
         if not self.state_file.exists():
@@ -475,9 +501,15 @@ class RegimeStrategySelector:
             if isinstance(raw_state, dict):
                 self.current_state = RegimeSelectionState(
                     timestamp=str(raw_state.get("timestamp")),
-                    detected_regime=str(raw_state.get("detected_regime", "ranging")),
-                    effective_regime=str(raw_state.get("effective_regime", "ranging")),
-                    strategy_bucket=str(raw_state.get("strategy_bucket", "ranging")),
+                    detected_regime=str(
+                        raw_state.get("detected_regime", "ranging")
+                    ),
+                    effective_regime=str(
+                        raw_state.get("effective_regime", "ranging")
+                    ),
+                    strategy_bucket=str(
+                        raw_state.get("strategy_bucket", "ranging")
+                    ),
                     volatility_regime=str(
                         raw_state.get(
                             "volatility_regime", VolatilityRegime.NORMAL.value
@@ -486,16 +518,24 @@ class RegimeStrategySelector:
                     position_size_multiplier=float(
                         raw_state.get("position_size_multiplier", 1.0)
                     ),
-                    active_strategies=list(raw_state.get("active_strategies", [])),
+                    active_strategies=list(
+                        raw_state.get("active_strategies", [])
+                    ),
                     confidence=float(raw_state.get("confidence", 0.0)),
-                    manual_override=bool(raw_state.get("manual_override", False)),
+                    manual_override=bool(
+                        raw_state.get("manual_override", False)
+                    ),
                     next_check_at=str(raw_state.get("next_check_at", "")),
                 )
 
             raw_override = data.get("manual_override")
             if isinstance(raw_override, dict):
                 override_regime = self._ensure_regime_type(
-                    str(raw_override.get("effective_regime", RegimeType.RANGING.value))
+                    str(
+                        raw_override.get(
+                            "effective_regime", RegimeType.RANGING.value
+                        )
+                    )
                 )
                 override_vol = raw_override.get("volatility_regime")
                 self.manual_override = ManualRegimeOverride(

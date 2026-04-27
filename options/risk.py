@@ -113,7 +113,9 @@ class RiskAnalyzer:
 
         max_loss = stock_leg.strike * abs(stock_leg.quantity) - call_credit
 
-        breakeven = stock_leg.strike - call_credit / (abs(call_leg.quantity) * 100)
+        breakeven = stock_leg.strike - call_credit / (
+            abs(call_leg.quantity) * 100
+        )
 
         return StrategyRisk(
             max_profit=max_profit,
@@ -130,7 +132,9 @@ class RiskAnalyzer:
 
         if call_leg.direction == "long":
             total_cost = (
-                (call_leg.premium + put_leg.premium) * abs(call_leg.quantity) * 100
+                (call_leg.premium + put_leg.premium)
+                * abs(call_leg.quantity)
+                * 100
             )
             max_loss = total_cost
             max_profit = float("inf")
@@ -143,7 +147,9 @@ class RiskAnalyzer:
             )
         else:
             total_credit = (
-                (call_leg.premium + put_leg.premium) * abs(call_leg.quantity) * 100
+                (call_leg.premium + put_leg.premium)
+                * abs(call_leg.quantity)
+                * 100
             )
             max_profit = total_credit
             max_loss = float("inf")
@@ -170,7 +176,9 @@ class RiskAnalyzer:
 
         if call_leg.direction == "long":
             total_cost = (
-                (call_leg.premium + put_leg.premium) * abs(call_leg.quantity) * 100
+                (call_leg.premium + put_leg.premium)
+                * abs(call_leg.quantity)
+                * 100
             )
             max_loss = total_cost
             max_profit = float("inf")
@@ -183,7 +191,9 @@ class RiskAnalyzer:
             )
         else:
             total_credit = (
-                (call_leg.premium + put_leg.premium) * abs(call_leg.quantity) * 100
+                (call_leg.premium + put_leg.premium)
+                * abs(call_leg.quantity)
+                * 100
             )
             max_profit = total_credit
             max_loss = float("inf")
@@ -243,7 +253,9 @@ class RiskAnalyzer:
         short_leg = strategy.legs[1]
 
         net_debit = (
-            (long_leg.premium - short_leg.premium) * abs(long_leg.quantity) * 100
+            (long_leg.premium - short_leg.premium)
+            * abs(long_leg.quantity)
+            * 100
         )
 
         width = abs(long_leg.strike - short_leg.strike)
@@ -251,9 +263,13 @@ class RiskAnalyzer:
         max_loss = net_debit
 
         if spread_type == "bull_call":
-            breakeven = long_leg.strike + net_debit / (abs(long_leg.quantity) * 100)
+            breakeven = long_leg.strike + net_debit / (
+                abs(long_leg.quantity) * 100
+            )
         else:
-            breakeven = long_leg.strike - net_debit / (abs(long_leg.quantity) * 100)
+            breakeven = long_leg.strike - net_debit / (
+                abs(long_leg.quantity) * 100
+            )
 
         return StrategyRisk(
             max_profit=max_profit,
@@ -267,7 +283,9 @@ class RiskAnalyzer:
         """Generic analysis for unknown strategy types."""
         strikes = sorted(set(leg.strike for leg in strategy.legs))
 
-        test_prices = strikes + [s * 0.9 for s in strikes] + [s * 1.1 for s in strikes]
+        test_prices = (
+            strikes + [s * 0.9 for s in strikes] + [s * 1.1 for s in strikes]
+        )
         test_prices = sorted(set(test_prices))
 
         payoffs = [cls._payoff_at_expiry(strategy, p) for p in test_prices]
@@ -281,11 +299,15 @@ class RiskAnalyzer:
             payoff1, payoff2 = payoffs[i], payoffs[i + 1]
 
             if payoff1 * payoff2 < 0:
-                breakeven = p1 + (p2 - p1) * abs(payoff1) / abs(payoff2 - payoff1)
+                breakeven = p1 + (p2 - p1) * abs(payoff1) / abs(
+                    payoff2 - payoff1
+                )
                 breakeven_points.append(breakeven)
 
         return StrategyRisk(
-            max_profit=max_profit if max_profit != float("inf") else float("inf"),
+            max_profit=(
+                max_profit if max_profit != float("inf") else float("inf")
+            ),
             max_loss=abs(max_loss) if max_loss < 0 else max_loss,
             breakeven_points=breakeven_points,
             risk_reward_ratio=None,

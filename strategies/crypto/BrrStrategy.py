@@ -105,7 +105,11 @@ class BrrStrategy(IStrategy):
     sell_rsi = IntParameter(60, 90, default=70, space="sell")
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
         {
             "method": "MaxDrawdown",
             "lookback_period": 60,
@@ -133,7 +137,9 @@ class BrrStrategy(IStrategy):
         """
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Adds several different TA indicators to the given DataFrame
 
@@ -160,7 +166,9 @@ class BrrStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Based on TA indicators, populates the entry signal for the given dataframe
         :param dataframe: DataFrame
@@ -179,7 +187,9 @@ class BrrStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Based on TA indicators, populates the exit signal for the given dataframe
         :param dataframe: DataFrame
@@ -189,7 +199,9 @@ class BrrStrategy(IStrategy):
         dataframe.loc[
             (
                 (
-                    qtpylib.crossed_above(dataframe["rsi"], self.sell_rsi.value)
+                    qtpylib.crossed_above(
+                        dataframe["rsi"], self.sell_rsi.value
+                    )
                 )  # Signal: RSI crosses above sell_rsi
                 & (dataframe["volume"] > 0)  # Make sure Volume is not 0
             ),

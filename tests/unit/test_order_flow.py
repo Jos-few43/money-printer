@@ -11,8 +11,7 @@ Tests for:
 """
 
 import pytest
-from datetime import datetime, timedelta
-from unittest.mock import MagicMock
+from datetime import datetime
 import math
 
 from order_flow.analyzer import (
@@ -170,7 +169,9 @@ class TestOrderBookImbalance:
         bids = [(50000.0 - i, 10.0) for i in range(10)]
         asks = [(50001.0 + i, 10.0) for i in range(10)]
         result_5 = analyzer.calculate_order_book_imbalance(bids, asks, depth=5)
-        result_10 = analyzer.calculate_order_book_imbalance(bids, asks, depth=10)
+        result_10 = analyzer.calculate_order_book_imbalance(
+            bids, asks, depth=10
+        )
         assert result_5["bid_volume"] == 50.0
         assert result_10["bid_volume"] == 100.0
 
@@ -248,25 +249,41 @@ class TestFootprintBar:
         }
         bid_volumes = {50000.0: 10.0, 49995.0: 5.0}
         ask_volumes = {50005.0: 8.0, 50010.0: 12.0}
-        footprint = analyzer.create_footprint_bar(ohlcv, bid_volumes, ask_volumes)
+        footprint = analyzer.create_footprint_bar(
+            ohlcv, bid_volumes, ask_volumes
+        )
         assert footprint.open == 50000.0
         assert footprint.high == 50010.0
         assert len(footprint.volume_by_price) == 4
 
     def test_footprint_delta_calculation(self):
         analyzer = OrderFlowAnalyzer()
-        ohlcv = {"open": 50000.0, "high": 50010.0, "low": 49990.0, "close": 50005.0}
+        ohlcv = {
+            "open": 50000.0,
+            "high": 50010.0,
+            "low": 49990.0,
+            "close": 50005.0,
+        }
         bid_volumes = {50000.0: 10.0}
         ask_volumes = {50005.0: 15.0}
-        footprint = analyzer.create_footprint_bar(ohlcv, bid_volumes, ask_volumes)
+        footprint = analyzer.create_footprint_bar(
+            ohlcv, bid_volumes, ask_volumes
+        )
         assert footprint.delta == 5.0
 
     def test_footprint_imbalance(self):
         analyzer = OrderFlowAnalyzer()
-        ohlcv = {"open": 50000.0, "high": 50010.0, "low": 49990.0, "close": 50005.0}
+        ohlcv = {
+            "open": 50000.0,
+            "high": 50010.0,
+            "low": 49990.0,
+            "close": 50005.0,
+        }
         bid_volumes = {50000.0: 10.0}
         ask_volumes = {50005.0: 30.0}
-        footprint = analyzer.create_footprint_bar(ohlcv, bid_volumes, ask_volumes)
+        footprint = analyzer.create_footprint_bar(
+            ohlcv, bid_volumes, ask_volumes
+        )
         assert footprint.imbalance > 0.5
 
 
@@ -283,7 +300,9 @@ class TestLiquidityAnalysis:
         analyzer = OrderFlowAnalyzer()
         bids = [(50000.0 - i * 10, 10.0) for i in range(20)]
         asks = [(50001.0 + i * 10, 10.0) for i in range(20)]
-        profile = analyzer.analyze_liquidity(bids, asks, 50000.5, order_size=50.0)
+        profile = analyzer.analyze_liquidity(
+            bids, asks, 50000.5, order_size=50.0
+        )
         assert profile.slippage_estimate >= 0
 
     def test_depth_ratio_calculation(self):
@@ -429,7 +448,9 @@ class TestOrderFlowSignalProvider:
             "bids": [(50000.0, 100.0), (49999.0, 50.0)],
             "asks": [(50001.0, 20.0), (50002.0, 10.0)],
         }
-        trades = [{"price": 50000.0, "volume": 10.0, "side": "buy"} for _ in range(5)]
+        trades = [
+            {"price": 50000.0, "volume": 10.0, "side": "buy"} for _ in range(5)
+        ]
         signal = provider.generate_signal(order_book, trades, threshold=0.65)
         assert signal["signal"] == "buy"
         assert signal["strength"] > 0
@@ -441,7 +462,10 @@ class TestOrderFlowSignalProvider:
             "bids": [(50000.0, 20.0), (49999.0, 10.0)],
             "asks": [(50001.0, 100.0), (50002.0, 50.0)],
         }
-        trades = [{"price": 50000.0, "volume": 10.0, "side": "sell"} for _ in range(5)]
+        trades = [
+            {"price": 50000.0, "volume": 10.0, "side": "sell"}
+            for _ in range(5)
+        ]
         signal = provider.generate_signal(order_book, trades, threshold=0.65)
         assert signal["signal"] == "sell"
         assert signal["strength"] > 0

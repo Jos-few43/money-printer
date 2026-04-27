@@ -21,15 +21,24 @@ def main():
         help="Exchanges to collect from",
     )
     parser.add_argument(
-        "--db", "-d", default="arbitrage/ticker_data.db", help="SQLite database path"
+        "--db",
+        "-d",
+        default="arbitrage/ticker_data.db",
+        help="SQLite database path",
     )
     parser.add_argument(
-        "--interval", "-i", type=int, default=60, help="Seconds between snapshots"
+        "--interval",
+        "-i",
+        type=int,
+        default=60,
+        help="Seconds between snapshots",
     )
     parser.add_argument(
         "--batch", "-b", type=int, default=100, help="Snapshots per flush"
     )
-    parser.add_argument("--pairs", "-p", nargs="+", help="Override default pairs")
+    parser.add_argument(
+        "--pairs", "-p", nargs="+", help="Override default pairs"
+    )
     parser.add_argument("--verbose", "-v", action="store_true")
     args = parser.parse_args()
 

@@ -47,9 +47,9 @@ class TronStaking:
                 frozen_balance = account.get("frozen", [])
 
                 for freeze in frozen_balance:
-                    amount = Decimal(str(freeze.get("frozen_balance", 0))) / Decimal(
-                        10**6
-                    )
+                    amount = Decimal(
+                        str(freeze.get("frozen_balance", 0))
+                    ) / Decimal(10**6)
                     expire_time = freeze.get("expire_time", 0)
 
                     # Get rewards (approximate)
@@ -86,10 +86,13 @@ class TronStaking:
                                 asset="TRX",
                                 chain="tron",
                                 validator=sr_address,
-                                amount=Decimal(str(vote_count)) / Decimal(10**6),
+                                amount=Decimal(str(vote_count))
+                                / Decimal(10**6),
                                 rewards_apy=4.0,  # Approximate for SR voting
                                 rewards_accrued=Decimal(0),
-                                usd_value=float(vote_count) / 10**6 * trx_price,
+                                usd_value=float(vote_count)
+                                / 10**6
+                                * trx_price,
                                 last_updated=datetime.utcnow(),
                             )
                         )

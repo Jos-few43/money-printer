@@ -11,7 +11,9 @@ from freqtrade.strategy import (
 )
 
 # Add project root to path for arbitrage module
-_project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
+_project_root = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "../..")
+)
 if _project_root not in sys.path:
     sys.path.insert(0, _project_root)
 
@@ -51,9 +53,13 @@ class ArbitrageStrategy(IStrategy):
     startup_candle_count = 0
 
     # Hyperopt parameters
-    min_spread_pct = DecimalParameter(0.1, 1.0, default=0.3, decimals=2, space="buy")
+    min_spread_pct = DecimalParameter(
+        0.1, 1.0, default=0.3, decimals=2, space="buy"
+    )
     min_volume_usd = IntParameter(1000, 100000, default=10000, space="buy")
-    slippage_pct = DecimalParameter(0.01, 0.2, default=0.05, decimals=2, space="buy")
+    slippage_pct = DecimalParameter(
+        0.01, 0.2, default=0.05, decimals=2, space="buy"
+    )
     trade_size_usd = IntParameter(500, 50000, default=1000, space="buy")
 
     MONITOR_EXCHANGES = ["binanceus", "kraken", "coinbase"]
@@ -105,7 +111,9 @@ class ArbitrageStrategy(IStrategy):
                         slippage_pct=self.slippage_pct.value,
                     )
                     self._use_unified = True
-                    logger.info("DEX monitoring enabled for chains: %s", enabled_chains)
+                    logger.info(
+                        "DEX monitoring enabled for chains: %s", enabled_chains
+                    )
                 else:
                     self.price_fetcher = cex_fetcher
                     logger.info("No DEX chains configured — CEX-only mode")
@@ -121,7 +129,9 @@ class ArbitrageStrategy(IStrategy):
     def informative_pairs(self):
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         pairs = self.dp.current_whitelist() if self.dp else [metadata["pair"]]
 
         if self._use_unified:
@@ -140,7 +150,9 @@ class ArbitrageStrategy(IStrategy):
 
             for exchange_name, ex_tickers in tickers.items():
                 tri = self.price_fetcher.get_triangular_opportunities(
-                    ex_tickers, exchange_name, min_volume_usd=self.min_volume_usd.value
+                    ex_tickers,
+                    exchange_name,
+                    min_volume_usd=self.min_volume_usd.value,
                 )
                 all_opps.extend(tri)
 
@@ -156,21 +168,28 @@ class ArbitrageStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         min_spread = self.min_spread_pct.value
 
         dataframe.loc[
-            (dataframe["arb_best_net_pct"] >= min_spread) & (dataframe["volume"] > 0),
+            (dataframe["arb_best_net_pct"] >= min_spread)
+            & (dataframe["volume"] > 0),
             ["enter_long", "enter_tag"],
         ] = (1, self._get_entry_tag())
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         return dataframe
 
     def _get_entry_tag(self) -> str:
         if not self._last_opportunities:
             return "arb_unknown"
         best = self._last_opportunities[0]
-        return f"arb_{best.type}_{best.route.replace('/', '_').replace(':', '_')}"
+        return (
+            f"arb_{best.type}_{best.route.replace('/', '_').replace(':', '_')}"
+        )

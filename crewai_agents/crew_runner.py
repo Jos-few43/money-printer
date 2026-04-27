@@ -16,7 +16,6 @@ import sys
 import json
 import argparse
 from pathlib import Path
-from typing import List, Optional
 
 # Add crewai_agents to path
 sys.path.insert(0, str(Path(__file__).parent))
@@ -28,7 +27,9 @@ try:
     CREWAI_AVAILABLE = True
 except ImportError:
     CREWAI_AVAILABLE = False
-    print("CrewAI not installed. Install with: pip install crewai crewai-tools")
+    print(
+        "CrewAI not installed. Install with: pip install crewai crewai-tools"
+    )
     sys.exit(1)
 
 from config import (
@@ -84,7 +85,9 @@ def run_single_task(task_name: str, work_dir: str = None):
     agent = create_crewai_agent(agent_config)
     task = create_crewai_task(task_config, agent)
 
-    crew = Crew(agents=[agent], tasks=[task], process=Process.sequential, verbose=True)
+    crew = Crew(
+        agents=[agent], tasks=[task], process=Process.sequential, verbose=True
+    )
 
     result = crew.kickoff()
 
@@ -183,9 +186,14 @@ def main():
     parser.add_argument(
         "--all", action="store_true", help="Run all tasks in priority order"
     )
-    parser.add_argument("--list", action="store_true", help="List all available tasks")
     parser.add_argument(
-        "--export", type=str, metavar="FILE", help="Export task list to JSON file"
+        "--list", action="store_true", help="List all available tasks"
+    )
+    parser.add_argument(
+        "--export",
+        type=str,
+        metavar="FILE",
+        help="Export task list to JSON file",
     )
     parser.add_argument(
         "--work-dir",

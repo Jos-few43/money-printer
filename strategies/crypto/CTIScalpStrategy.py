@@ -82,7 +82,11 @@ class CTIScalpStrategy(IStrategy):
     sell_stochrsi_threshold = IntParameter(70, 95, default=80, space="sell")
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
         {
             "method": "MaxDrawdown",
             "lookback_period": 60,
@@ -100,12 +104,16 @@ class CTIScalpStrategy(IStrategy):
     def informative_pairs(self):
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         # Coral Trend Index — correlation-based trend direction [-1, 1]
         dataframe["cti"] = pandas_ta.cti(dataframe["close"], length=20)
 
         # Stochastic RSI
-        stochrsi = ta.STOCHRSI(dataframe, timeperiod=14, fastk_period=3, fastd_period=3)
+        stochrsi = ta.STOCHRSI(
+            dataframe, timeperiod=14, fastk_period=3, fastd_period=3
+        )
         dataframe["stochrsi_k"] = stochrsi["fastk"]
         dataframe["stochrsi_d"] = stochrsi["fastd"]
 
@@ -114,11 +122,16 @@ class CTIScalpStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
                 # StochRSI was below oversold threshold on previous candle
-                (dataframe["stochrsi_k"].shift(1) < self.buy_stochrsi_threshold.value)
+                (
+                    dataframe["stochrsi_k"].shift(1)
+                    < self.buy_stochrsi_threshold.value
+                )
                 &
                 # StochRSI K crosses above D (momentum turning up)
                 (dataframe["stochrsi_k"] > dataframe["stochrsi_d"])
@@ -137,7 +150,9 @@ class CTIScalpStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
                 # StochRSI reaches overbought

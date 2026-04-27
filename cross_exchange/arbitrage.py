@@ -20,15 +20,12 @@ Usage:
     )
 """
 
-import json
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from pathlib import Path
 from typing import Optional
 
 import numpy as np
-import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -166,7 +163,9 @@ class CrossExchangeArbitrage:
             if snapshot.pair == pair:
                 if exchanges is None or snapshot.exchange in exchanges:
                     # Check if data is fresh (< 30 seconds)
-                    age = (datetime.utcnow() - snapshot.timestamp).total_seconds()
+                    age = (
+                        datetime.utcnow() - snapshot.timestamp
+                    ).total_seconds()
                     if age < 30:
                         snapshots.append(snapshot)
 
@@ -215,8 +214,12 @@ class CrossExchangeArbitrage:
             return None
 
         # Get fees
-        buy_fees = self.DEFAULT_FEES.get(buy_snap.exchange, {}).get("taker", 0.002)
-        sell_fees = self.DEFAULT_FEES.get(sell_snap.exchange, {}).get("taker", 0.002)
+        buy_fees = self.DEFAULT_FEES.get(buy_snap.exchange, {}).get(
+            "taker", 0.002
+        )
+        sell_fees = self.DEFAULT_FEES.get(sell_snap.exchange, {}).get(
+            "taker", 0.002
+        )
 
         # Calculate max trade size (limited by available liquidity)
         max_size = min(buy_snap.ask_volume, sell_snap.bid_volume)
@@ -296,9 +299,13 @@ class CrossExchangeArbitrage:
 
                     # Profit opportunity
                     if implied_rate < rate3:
-                        profit_pct = (rate3 - implied_rate) / implied_rate * 100
+                        profit_pct = (
+                            (rate3 - implied_rate) / implied_rate * 100
+                        )
 
-                        fees = self.DEFAULT_FEES.get(exchange, {}).get("taker", 0.002)
+                        fees = self.DEFAULT_FEES.get(exchange, {}).get(
+                            "taker", 0.002
+                        )
                         net_profit = profit_pct - (fees * 3 * 100)
 
                         if net_profit > self.min_profit_pct:
@@ -318,7 +325,9 @@ class CrossExchangeArbitrage:
                                 )
                             )
 
-        return sorted(opportunities, key=lambda x: x.net_profit_pct, reverse=True)
+        return sorted(
+            opportunities, key=lambda x: x.net_profit_pct, reverse=True
+        )
 
     def _get_rate(
         self,
@@ -392,7 +401,9 @@ class CrossExchangeArbitrage:
             Statistics dictionary
         """
         cutoff = datetime.utcnow() - timedelta(hours=hours)
-        recent = [opp for opp in self.opportunity_history if opp.timestamp > cutoff]
+        recent = [
+            opp for opp in self.opportunity_history if opp.timestamp > cutoff
+        ]
 
         if not recent:
             return {"opportunities_found": 0}
@@ -418,7 +429,9 @@ class CrossExchangeArbitrage:
         for opp in opportunities:
             pair_counts[opp.pair] = pair_counts.get(opp.pair, 0) + 1
 
-        sorted_pairs = sorted(pair_counts.items(), key=lambda x: x[1], reverse=True)
+        sorted_pairs = sorted(
+            pair_counts.items(), key=lambda x: x[1], reverse=True
+        )
         return sorted_pairs[:n]
 
 

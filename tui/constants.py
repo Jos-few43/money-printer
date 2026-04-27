@@ -139,7 +139,9 @@ def discover_strategies() -> list[tuple[str, str]]:
             for match in re.finditer(r"class (\w+Strategy)\(", text):
                 name = match.group(1)
                 strategies.append((name, name))
-    return strategies or [("BollingerBounceStrategy", "BollingerBounceStrategy")]
+    return strategies or [
+        ("BollingerBounceStrategy", "BollingerBounceStrategy")
+    ]
 
 
 def discover_options(

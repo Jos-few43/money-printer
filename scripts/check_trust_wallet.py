@@ -81,7 +81,9 @@ def check_yields(args):
     for chain, positions in yields.items():
         print(f"{chain.upper()}:")
         for pos in positions:
-            print(f"  {pos['asset']}: {pos['apy']:.2f}% APY (${pos['usd_value']:,.2f})")
+            print(
+                f"  {pos['asset']}: {pos['apy']:.2f}% APY (${pos['usd_value']:,.2f})"
+            )
             print(f"    Validator: {pos['validator'][:30]}...")
         print()
 
@@ -120,7 +122,7 @@ def generate_proposals(args):
 
     if args.save:
         engine.save_proposals(proposals)
-        print(f"Proposals saved to database for review.")
+        print("Proposals saved to database for review.")
 
     print(f"{'=' * 80}\n")
 
@@ -144,13 +146,17 @@ def pending_proposals(args):
         print(f"  From: {prop['from_validator']}")
         print(f"  To: {prop['to_validator']}")
         print(f"  Amount: {prop['amount']}")
-        print(f"  Expected Improvement: {prop['expected_apy_improvement']:.2f}%")
+        print(
+            f"  Expected Improvement: {prop['expected_apy_improvement']:.2f}%"
+        )
         print(f"  Created: {prop['created_at']}")
         print()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Trust Wallet Staking Monitor")
+    parser = argparse.ArgumentParser(
+        description="Trust Wallet Staking Monitor"
+    )
     parser.add_argument(
         "-v", "--verbose", action="store_true", help="Enable verbose logging"
     )
@@ -158,7 +164,9 @@ def main():
     subparsers = parser.add_subparsers(dest="command", help="Commands")
 
     # Check command
-    check_parser = subparsers.add_parser("check", help="Check all staking positions")
+    check_parser = subparsers.add_parser(
+        "check", help="Check all staking positions"
+    )
     check_parser.add_argument(
         "-a",
         "--addresses",

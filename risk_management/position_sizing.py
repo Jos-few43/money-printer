@@ -28,9 +28,6 @@ import logging
 from dataclasses import dataclass
 from typing import Literal, Optional
 
-import numpy as np
-import pandas as pd
-
 logger = logging.getLogger(__name__)
 
 
@@ -127,9 +124,13 @@ class PositionSizer:
                 pair,
             )
         elif self.method == "volatility":
-            return self._volatility_based(portfolio_value, entry_price, atr, pair)
+            return self._volatility_based(
+                portfolio_value, entry_price, atr, pair
+            )
         elif self.method == "heat_based":
-            return self._heat_based(portfolio_value, entry_price, stop_loss, pair)
+            return self._heat_based(
+                portfolio_value, entry_price, stop_loss, pair
+            )
         else:
             raise ValueError(f"Unknown sizing method: {self.method}")
 
@@ -157,10 +158,14 @@ class PositionSizer:
         pair: Optional[str],
     ) -> PositionSizeResult:
         """Apply position size constraints and check portfolio heat."""
-        risk_pct = risk_amount / portfolio_value if portfolio_value > 0 else 1.0
+        risk_pct = (
+            risk_amount / portfolio_value if portfolio_value > 0 else 1.0
+        )
 
         # Check minimum position size
-        position_pct = position_value / portfolio_value if portfolio_value > 0 else 1.0
+        position_pct = (
+            position_value / portfolio_value if portfolio_value > 0 else 1.0
+        )
         if position_pct < self.min_position_pct:
             return PositionSizeResult(
                 size=0,
@@ -235,9 +240,13 @@ class PositionSizer:
         pair: Optional[str],
     ) -> PositionSizeResult:
         """Fixed fractional position sizing."""
-        stop_distance = self._calculate_stop_distance(entry_price, stop_loss, atr)
+        stop_distance = self._calculate_stop_distance(
+            entry_price, stop_loss, atr
+        )
         risk_amount = portfolio_value * self.risk_per_trade
-        position_value = risk_amount / stop_distance if stop_distance > 0 else 0
+        position_value = (
+            risk_amount / stop_distance if stop_distance > 0 else 0
+        )
         size = position_value / entry_price if entry_price > 0 else 0
 
         return self._apply_constraints(
@@ -276,9 +285,13 @@ class PositionSizer:
         # Use fractional Kelly
         adjusted_kelly = kelly_pct * self.kelly_fraction
 
-        stop_distance = self._calculate_stop_distance(entry_price, stop_loss, None)
+        stop_distance = self._calculate_stop_distance(
+            entry_price, stop_loss, None
+        )
         risk_amount = portfolio_value * adjusted_kelly
-        position_value = risk_amount / stop_distance if stop_distance > 0 else 0
+        position_value = (
+            risk_amount / stop_distance if stop_distance > 0 else 0
+        )
         size = position_value / entry_price if entry_price > 0 else 0
 
         return self._apply_constraints(
@@ -301,7 +314,9 @@ class PositionSizer:
 
         stop_distance = self._calculate_stop_distance(entry_price, None, atr)
         risk_amount = portfolio_value * self.risk_per_trade
-        position_value = risk_amount / stop_distance if stop_distance > 0 else 0
+        position_value = (
+            risk_amount / stop_distance if stop_distance > 0 else 0
+        )
         size = position_value / entry_price if entry_price > 0 else 0
 
         return self._apply_constraints(
@@ -333,7 +348,9 @@ class PositionSizer:
         position_value = portfolio_value * available_heat
         size = position_value / entry_price if entry_price > 0 else 0
 
-        stop_distance = self._calculate_stop_distance(entry_price, stop_loss, None)
+        stop_distance = self._calculate_stop_distance(
+            entry_price, stop_loss, None
+        )
         risk_amount = position_value * stop_distance
 
         return self._apply_constraints(

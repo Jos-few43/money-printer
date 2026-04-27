@@ -12,7 +12,9 @@ class BacktestControls(Static):
     def compose(self) -> ComposeResult:
         yield Static("BACKTEST / HYPEROPT", classes="section-title")
         yield Label("Strategy:")
-        yield Select(discover_strategies(), id="bt-strategy", value=Select.BLANK)
+        yield Select(
+            discover_strategies(), id="bt-strategy", value=Select.BLANK
+        )
         yield Label("Exchange:")
         yield Select(
             discover_options("exchange", exclude_patterns=["live", "paper"]),

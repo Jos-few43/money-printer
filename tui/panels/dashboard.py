@@ -9,7 +9,8 @@ from textual.widgets import DataTable, RichLog, Sparkline, Static
 class BotStatusPanel(Static):
     def compose(self) -> ComposeResult:
         yield Static(
-            "BOT STATUS  [dim]s=start/stop  g=go live[/]", classes="section-title"
+            "BOT STATUS  [dim]s=start/stop  g=go live[/]",
+            classes="section-title",
         )
         yield DataTable(id="bot-table", cursor_type="row")
 

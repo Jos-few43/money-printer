@@ -38,7 +38,9 @@ class TradeRecord:
 
 
 class TradeJournal:
-    def __init__(self, db_path: str = "user_data/trade_journal.sqlite") -> None:
+    def __init__(
+        self, db_path: str = "user_data/trade_journal.sqlite"
+    ) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize_schema()
@@ -113,7 +115,9 @@ class TradeJournal:
             return "bear"
         if any(token in reason for token in ("range", "chop", "sideways")):
             return "range"
-        if any(token in reason for token in ("volatile", "high-vol", "squeeze")):
+        if any(
+            token in reason for token in ("volatile", "high-vol", "squeeze")
+        ):
             return "volatile"
         return "unknown"
 
@@ -163,17 +167,25 @@ class TradeJournal:
         return record
 
     def log_trade(self, trade: TradeRecord | dict[str, Any]) -> int:
-        payload = trade if isinstance(trade, TradeRecord) else TradeRecord(**trade)
+        payload = (
+            trade if isinstance(trade, TradeRecord) else TradeRecord(**trade)
+        )
 
         if payload.total_fees is None:
-            payload.total_fees = float(payload.entry_fee) + float(payload.exit_fee)
+            payload.total_fees = float(payload.entry_fee) + float(
+                payload.exit_fee
+            )
         if payload.market_regime == "unknown" and payload.entry_reason:
-            payload.market_regime = self._infer_market_regime(payload.entry_reason)
+            payload.market_regime = self._infer_market_regime(
+                payload.entry_reason
+            )
 
         payload = self._calculate_pnl_fields(payload)
         now = self._now_iso()
         payload_dict = asdict(payload)
-        payload_dict["signal_context"] = json.dumps(payload.signal_context or {})
+        payload_dict["signal_context"] = json.dumps(
+            payload.signal_context or {}
+        )
 
         with self._connect() as conn:
             cursor = conn.cursor()
@@ -230,7 +242,10 @@ class TradeJournal:
                 },
             )
 
-            if payload.source_trade_id is not None and payload.source_db is not None:
+            if (
+                payload.source_trade_id is not None
+                and payload.source_db is not None
+            ):
                 cursor.execute(
                     "SELECT id FROM trades WHERE source_db = ? AND source_trade_id = ?",
                     (payload.source_db, payload.source_trade_id),
@@ -250,7 +265,9 @@ class TradeJournal:
     ) -> int:
         source_path = Path(source_db_path)
         if not source_path.exists():
-            raise FileNotFoundError(f"Freqtrade DB not found: {source_db_path}")
+            raise FileNotFoundError(
+                f"Freqtrade DB not found: {source_db_path}"
+            )
 
         source_conn = sqlite3.connect(str(source_path))
         source_conn.row_factory = sqlite3.Row
@@ -284,10 +301,14 @@ class TradeJournal:
                     strategy=strategy,
                     market_regime=self._infer_market_regime(entry_reason),
                     entry_price=float(row["open_rate"]),
-                    exit_price=float(row["close_rate"]) if row["close_rate"] else None,
+                    exit_price=(
+                        float(row["close_rate"]) if row["close_rate"] else None
+                    ),
                     size=float(row["amount"]),
                     entry_time=str(row["open_date"]),
-                    exit_time=str(row["close_date"]) if row["close_date"] else None,
+                    exit_time=(
+                        str(row["close_date"]) if row["close_date"] else None
+                    ),
                     entry_fee=entry_fee,
                     exit_fee=exit_fee,
                     total_fees=entry_fee + exit_fee,
@@ -312,7 +333,9 @@ class TradeJournal:
 
         return inserted
 
-    def add_annotation(self, trade_id: int, annotation: str, tag: str = "") -> int:
+    def add_annotation(
+        self, trade_id: int, annotation: str, tag: str = ""
+    ) -> int:
         now = self._now_iso()
         with self._connect() as conn:
             cursor = conn.cursor()
@@ -445,8 +468,12 @@ class TradeJournal:
             gross_loss = abs(float(losses.sum())) if not losses.empty else 0.0
             profit_factor = gross_profit / gross_loss if gross_loss else 0.0
 
-            sorted_group = cast(pd.DataFrame, group_df.sort_values(by="exit_time"))
-            equity = cast(pd.Series, sorted_group["net_pnl"]).fillna(0.0).cumsum()
+            sorted_group = cast(
+                pd.DataFrame, group_df.sort_values(by="exit_time")
+            )
+            equity = (
+                cast(pd.Series, sorted_group["net_pnl"]).fillna(0.0).cumsum()
+            )
             dd_stats = self._drawdown_from_equity(equity)
 
             best_idx = pnl.idxmax() if not pnl.empty else None
@@ -480,7 +507,9 @@ class TradeJournal:
                     "expectancy": expectancy,
                     "best_trade": best_trade,
                     "worst_trade": worst_trade,
-                    "total_net_pnl": float(pnl.sum()) if not pnl.empty else 0.0,
+                    "total_net_pnl": (
+                        float(pnl.sum()) if not pnl.empty else 0.0
+                    ),
                     "profit_factor": profit_factor,
                     **dd_stats,
                 }
@@ -489,7 +518,9 @@ class TradeJournal:
         metrics.sort(key=lambda item: item["total_net_pnl"], reverse=True)
         return metrics
 
-    def drawdown_analysis(self, strategy: Optional[str] = None) -> dict[str, Any]:
+    def drawdown_analysis(
+        self, strategy: Optional[str] = None
+    ) -> dict[str, Any]:
         trades = self.fetch_trades(strategy=strategy, closed_only=True)
         if trades.empty:
             return {
@@ -501,9 +532,15 @@ class TradeJournal:
             }
 
         trades = cast(pd.DataFrame, trades.sort_values(by="exit_time"))
-        trades["equity"] = cast(pd.Series, trades["net_pnl"]).fillna(0.0).cumsum()
-        dd_stats = self._drawdown_from_equity(cast(pd.Series, trades["equity"]))
-        equity_curve_df = cast(pd.DataFrame, trades[["exit_time", "equity"]]).copy()
+        trades["equity"] = (
+            cast(pd.Series, trades["net_pnl"]).fillna(0.0).cumsum()
+        )
+        dd_stats = self._drawdown_from_equity(
+            cast(pd.Series, trades["equity"])
+        )
+        equity_curve_df = cast(
+            pd.DataFrame, trades[["exit_time", "equity"]]
+        ).copy()
         equity_curve_df["exit_time"] = pd.to_datetime(
             equity_curve_df["exit_time"], errors="coerce"
         ).dt.strftime("%Y-%m-%dT%H:%M:%S%z")
@@ -515,7 +552,9 @@ class TradeJournal:
             "equity_curve": equity_curve,
         }
 
-    def export_trades(self, output_path: str, strategy: Optional[str] = None) -> Path:
+    def export_trades(
+        self, output_path: str, strategy: Optional[str] = None
+    ) -> Path:
         output = Path(output_path)
         output.parent.mkdir(parents=True, exist_ok=True)
         dataframe = self.fetch_trades(strategy=strategy)
@@ -528,7 +567,9 @@ class TradeJournal:
             except ModuleNotFoundError:
                 self._write_excel_xml(dataframe, output)
         else:
-            raise ValueError("Unsupported export format. Use .csv, .xlsx, or .xls")
+            raise ValueError(
+                "Unsupported export format. Use .csv, .xlsx, or .xls"
+            )
 
         return output
 
@@ -551,7 +592,9 @@ class TradeJournal:
                     isinstance(value, float) and pd.isna(value)
                 )
                 if is_missing:
-                    cell_xml.append('<Cell><Data ss:Type="String"></Data></Cell>')
+                    cell_xml.append(
+                        '<Cell><Data ss:Type="String"></Data></Cell>'
+                    )
                     continue
 
                 if isinstance(value, (int, float)):

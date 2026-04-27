@@ -22,7 +22,7 @@ Usage:
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Optional
 
 import numpy as np
@@ -102,9 +102,13 @@ class OptionsPricer:
         d2 = d1 - sigma * np.sqrt(T)
 
         if option_type == "call":
-            price = S * stats.norm.cdf(d1) - K * np.exp(-r * T) * stats.norm.cdf(d2)
+            price = S * stats.norm.cdf(d1) - K * np.exp(
+                -r * T
+            ) * stats.norm.cdf(d2)
         else:
-            price = K * np.exp(-r * T) * stats.norm.cdf(-d2) - S * stats.norm.cdf(-d1)
+            price = K * np.exp(-r * T) * stats.norm.cdf(
+                -d2
+            ) - S * stats.norm.cdf(-d1)
 
         return price
 
@@ -143,13 +147,13 @@ class OptionsPricer:
 
         # Theta
         if option_type == "call":
-            theta = -S * stats.norm.pdf(d1) * sigma / (2 * np.sqrt(T)) - r * K * np.exp(
-                -r * T
-            ) * stats.norm.cdf(d2)
+            theta = -S * stats.norm.pdf(d1) * sigma / (
+                2 * np.sqrt(T)
+            ) - r * K * np.exp(-r * T) * stats.norm.cdf(d2)
         else:
-            theta = -S * stats.norm.pdf(d1) * sigma / (2 * np.sqrt(T)) + r * K * np.exp(
-                -r * T
-            ) * stats.norm.cdf(-d2)
+            theta = -S * stats.norm.pdf(d1) * sigma / (
+                2 * np.sqrt(T)
+            ) + r * K * np.exp(-r * T) * stats.norm.cdf(-d2)
         theta = theta / 365  # Convert to daily
 
         # Vega
@@ -359,7 +363,9 @@ class PortfolioHedger:
         futures_contracts = -hedge_delta_needed  # Short to reduce delta
 
         # Alternative: OTM puts
-        put_contracts = -hedge_delta_needed / 0.5 if hedge_delta_needed < 0 else 0
+        put_contracts = (
+            -hedge_delta_needed / 0.5 if hedge_delta_needed < 0 else 0
+        )
 
         return {
             "current_delta": current_delta,
@@ -423,7 +429,9 @@ class PortfolioHedger:
 class DynamicHedgeManager:
     """Manage dynamic delta hedging over time."""
 
-    def __init__(self, target_delta: float = 0.0, rebalance_threshold: float = 0.1):
+    def __init__(
+        self, target_delta: float = 0.0, rebalance_threshold: float = 0.1
+    ):
         """Initialize hedge manager.
 
         Args:

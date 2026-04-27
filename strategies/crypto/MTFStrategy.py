@@ -72,7 +72,11 @@ class MTFStrategy(IStrategy):
     exit_rsi = IntParameter(50, 70, default=55, space="sell")
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
         {
             "method": "MaxDrawdown",
             "lookback_period": 60,
@@ -92,13 +96,17 @@ class MTFStrategy(IStrategy):
         return [(pair, "4h") for pair in pairs]
 
     @informative("4h")
-    def populate_indicators_4h(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators_4h(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """4h regime indicators — fixed EMA(21) and EMA(50)."""
         dataframe["ema_21"] = ta.EMA(dataframe, timeperiod=21)
         dataframe["ema_50"] = ta.EMA(dataframe, timeperiod=50)
         return dataframe
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         # 15m Bollinger Bands (fixed 20, 2.0)
         bb = qtpylib.bollinger_bands(
             qtpylib.typical_price(dataframe), window=20, stds=2
@@ -112,12 +120,14 @@ class MTFStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         # 4h regime: EMA(21) rising AND price above EMA(50)
         # @informative columns are prefixed with "{col}_4h"
-        regime_bullish = (dataframe["ema_21_4h"] > dataframe["ema_21_4h"].shift(3)) & (
-            dataframe["close"] > dataframe["ema_50_4h"]
-        )
+        regime_bullish = (
+            dataframe["ema_21_4h"] > dataframe["ema_21_4h"].shift(3)
+        ) & (dataframe["close"] > dataframe["ema_50_4h"])
 
         # 15m mean-reversion entry
         entry_signal = (
@@ -133,11 +143,13 @@ class MTFStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         # 4h trend flipped bearish
-        regime_bearish = (dataframe["ema_21_4h"] < dataframe["ema_21_4h"].shift(3)) | (
-            dataframe["close"] < dataframe["ema_50_4h"]
-        )
+        regime_bearish = (
+            dataframe["ema_21_4h"] < dataframe["ema_21_4h"].shift(3)
+        ) | (dataframe["close"] < dataframe["ema_50_4h"])
 
         dataframe.loc[
             (

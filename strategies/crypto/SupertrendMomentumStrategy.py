@@ -43,7 +43,9 @@ except ImportError:
     TelegramAlertsMixin = object
 
 
-def supertrend(dataframe: DataFrame, period: int, multiplier: float) -> DataFrame:
+def supertrend(
+    dataframe: DataFrame, period: int, multiplier: float
+) -> DataFrame:
     """Calculate Supertrend indicator."""
     atr = ta.ATR(dataframe, timeperiod=period)
     hl2 = (dataframe["high"] + dataframe["low"]) / 2
@@ -178,7 +180,9 @@ class SupertrendMomentumStrategy(IStrategy):
             f"Supertrend: {supertrend_value:.8f} | ST Dir: {st_direction} | RSI: {rsi_value:.2f}"
         )
         self.dp.send_msg(message)
-        self.on_telegram_alert(message, context={"pair": pair, "direction": direction})
+        self.on_telegram_alert(
+            message, context={"pair": pair, "direction": direction}
+        )
 
     def informative_pairs(self):
         """
@@ -193,7 +197,9 @@ class SupertrendMomentumStrategy(IStrategy):
         """
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Adds several different TA indicators to the given DataFrame
 
@@ -214,7 +220,9 @@ class SupertrendMomentumStrategy(IStrategy):
         dataframe["st_direction"] = st_result["direction"]
 
         # RSI — momentum confirmation with configurable period
-        dataframe["rsi"] = ta.RSI(dataframe, timeperiod=self.buy_rsi_period.value)
+        dataframe["rsi"] = ta.RSI(
+            dataframe, timeperiod=self.buy_rsi_period.value
+        )
 
         # ADX — trend strength filter (optional)
         if self.buy_use_adx.value:
@@ -222,7 +230,9 @@ class SupertrendMomentumStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Based on TA indicators, populates the entry signal for the given dataframe
         :param dataframe: DataFrame
@@ -259,7 +269,9 @@ class SupertrendMomentumStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Based on TA indicators, populates the exit signal for the given dataframe
         :param dataframe: DataFrame
@@ -281,7 +293,8 @@ class SupertrendMomentumStrategy(IStrategy):
             )
 
         dataframe.loc[
-            reduce(lambda x, y: x | y, exit_conditions) & (dataframe["volume"] > 0),
+            reduce(lambda x, y: x | y, exit_conditions)
+            & (dataframe["volume"] > 0),
             "exit_long",
         ] = 1
 

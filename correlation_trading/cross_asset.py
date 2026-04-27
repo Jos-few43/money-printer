@@ -15,9 +15,9 @@ Features:
 import numpy as np
 import pandas as pd
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, Set
-from datetime import datetime, timedelta
-from collections import defaultdict, deque
+from typing import Dict, List, Optional
+from datetime import datetime
+from collections import defaultdict
 from scipy import stats
 import logging
 
@@ -115,8 +115,13 @@ class CorrelationAnalyzer:
 
         corr_matrix = self.correlation_history[window]
 
-        if asset_a not in corr_matrix.columns or asset_b not in corr_matrix.columns:
-            raise ValueError(f"Assets not in correlation matrix: {asset_a}, {asset_b}")
+        if (
+            asset_a not in corr_matrix.columns
+            or asset_b not in corr_matrix.columns
+        ):
+            raise ValueError(
+                f"Assets not in correlation matrix: {asset_a}, {asset_b}"
+            )
 
         correlation = corr_matrix.loc[asset_a, asset_b]
 
@@ -149,7 +154,9 @@ class CorrelationAnalyzer:
                 corr = corr_matrix.loc[asset_a, asset_b]
 
                 if abs(corr) >= threshold:
-                    pair_data = self.get_pair_correlation(asset_a, asset_b, window)
+                    pair_data = self.get_pair_correlation(
+                        asset_a, asset_b, window
+                    )
                     pairs.append(pair_data)
 
         # Sort by absolute correlation
@@ -158,7 +165,11 @@ class CorrelationAnalyzer:
         return pairs
 
     def detect_correlation_regime_change(
-        self, asset_a: str, asset_b: str, short_window: int = 30, long_window: int = 90
+        self,
+        asset_a: str,
+        asset_b: str,
+        short_window: int = 30,
+        long_window: int = 90,
     ) -> Dict:
         """Detect if correlation regime has changed"""
         short_corr = self.get_pair_correlation(asset_a, asset_b, short_window)
@@ -184,7 +195,11 @@ class CorrelationAnalyzer:
             "signal": (
                 "trade_divergence"
                 if regime == "weakening"
-                else "trade_convergence" if regime == "strengthening" else "hold"
+                else (
+                    "trade_convergence"
+                    if regime == "strengthening"
+                    else "hold"
+                )
             ),
         }
 
@@ -261,8 +276,11 @@ class CrossAssetPairsStrategy:
                     pair=f"{pair.asset_a}/{pair.asset_b}",
                     signal_type="divergence",
                     direction="short_a_long_b",
-                    strength=min(abs(current_zscore) / self.stop_loss_zscore, 1.0),
-                    expected_return=abs(current_zscore) * 0.01,  # 1% per z-score
+                    strength=min(
+                        abs(current_zscore) / self.stop_loss_zscore, 1.0
+                    ),
+                    expected_return=abs(current_zscore)
+                    * 0.01,  # 1% per z-score
                     confidence=abs(pair.correlation),
                     rationale=f"Spread z-score: {current_zscore:.2f}, correlation: {pair.correlation:.2f}",
                 )
@@ -272,7 +290,9 @@ class CrossAssetPairsStrategy:
                     pair=f"{pair.asset_a}/{pair.asset_b}",
                     signal_type="divergence",
                     direction="long_a_short_b",
-                    strength=min(abs(current_zscore) / self.stop_loss_zscore, 1.0),
+                    strength=min(
+                        abs(current_zscore) / self.stop_loss_zscore, 1.0
+                    ),
                     expected_return=abs(current_zscore) * 0.01,
                     confidence=abs(pair.correlation),
                     rationale=f"Spread z-score: {current_zscore:.2f}, correlation: {pair.correlation:.2f}",
@@ -331,7 +351,9 @@ class CrossAssetPairsStrategy:
             correlation=pair.correlation,
             entry_date=datetime.now(),
             expected_hedge_ratio=(
-                abs(hedge_weight / primary_weight) if primary_weight != 0 else 0
+                abs(hedge_weight / primary_weight)
+                if primary_weight != 0
+                else 0
             ),
         )
 
@@ -371,13 +393,17 @@ class DynamicHedger:
         if abs(pair.correlation) < self.correlation_threshold:
             # Weak correlation = less effective hedge
             hedge_ratio *= 0.7
-            rationale = f"Weak correlation ({pair.correlation:.2f}), reducing hedge"
+            rationale = (
+                f"Weak correlation ({pair.correlation:.2f}), reducing hedge"
+            )
         elif abs(pair.correlation) > 0.85:
             # Strong correlation = more effective hedge
             hedge_ratio *= 1.2
             rationale = f"Strong correlation ({pair.correlation:.2f}), increasing hedge"
         else:
-            rationale = f"Normal correlation ({pair.correlation:.2f}), standard hedge"
+            rationale = (
+                f"Normal correlation ({pair.correlation:.2f}), standard hedge"
+            )
 
         # Adjust based on beta
         if pair.beta > 1.2:
@@ -485,7 +511,9 @@ class CrossAssetPortfolio:
                 self.net_exposure[asset] += weight
                 self.net_exposure[best_hedge] += position.hedge_weight
 
-                logger.info(f"Added hedged position: {asset} hedged with {best_hedge}")
+                logger.info(
+                    f"Added hedged position: {asset} hedged with {best_hedge}"
+                )
             else:
                 # No suitable hedge found
                 self.net_exposure[asset] += weight
@@ -619,7 +647,10 @@ if __name__ == "__main__":
     portfolio = CrossAssetPortfolio(analyzer)
 
     portfolio.add_position(
-        "BTC", weight=0.4, auto_hedge=True, hedge_candidates=["ETH", "SPY", "GLD"]
+        "BTC",
+        weight=0.4,
+        auto_hedge=True,
+        hedge_candidates=["ETH", "SPY", "GLD"],
     )
 
     report = portfolio.get_exposure_report()

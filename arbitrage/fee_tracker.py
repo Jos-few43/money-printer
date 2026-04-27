@@ -52,7 +52,11 @@ class FeeTracker:
         """)
 
     def record_fees(
-        self, exchange: str, taker_rate: float, maker_rate: float, volume_usd: float
+        self,
+        exchange: str,
+        taker_rate: float,
+        maker_rate: float,
+        volume_usd: float,
     ):
         conn = self._get_conn()
         conn.execute(
@@ -61,7 +65,13 @@ class FeeTracker:
             (exchange, timestamp, taker_fee_rate, maker_fee_rate, volume_30d_usd)
             VALUES (?, ?, ?, ?, ?)
         """,
-            (exchange, datetime.now().timestamp(), taker_rate, maker_rate, volume_usd),
+            (
+                exchange,
+                datetime.now().timestamp(),
+                taker_rate,
+                maker_rate,
+                volume_usd,
+            ),
         )
         conn.commit()
         logger.info(

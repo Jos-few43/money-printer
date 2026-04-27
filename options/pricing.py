@@ -39,7 +39,9 @@ class BlackScholesPricer:
         """Calculate d1 parameter."""
         if T <= 0 or sigma <= 0:
             return 0.0
-        return (np.log(S / K) + (r + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
+        return (np.log(S / K) + (r + 0.5 * sigma**2) * T) / (
+            sigma * np.sqrt(T)
+        )
 
     @staticmethod
     def _d2(d1: float, sigma: float, T: float) -> float:
@@ -81,11 +83,13 @@ class BlackScholesPricer:
         d2 = self._d2(d1, sigma, T)
 
         if option_type == "call":
-            price = S * stats.norm.cdf(d1) - K * np.exp(-rate * T) * stats.norm.cdf(d2)
+            price = S * stats.norm.cdf(d1) - K * np.exp(
+                -rate * T
+            ) * stats.norm.cdf(d2)
         else:
-            price = K * np.exp(-rate * T) * stats.norm.cdf(-d2) - S * stats.norm.cdf(
-                -d1
-            )
+            price = K * np.exp(-rate * T) * stats.norm.cdf(
+                -d2
+            ) - S * stats.norm.cdf(-d1)
 
         return max(0.0, price)
 
@@ -114,7 +118,9 @@ class BlackScholesPricer:
         rate = r if r is not None else self.r
 
         if T <= 0:
-            intrinsic = max(0.0, S - K) if option_type == "call" else max(0.0, K - S)
+            intrinsic = (
+                max(0.0, S - K) if option_type == "call" else max(0.0, K - S)
+            )
             delta = (
                 1.0
                 if (option_type == "call" and S > K)
@@ -133,15 +139,15 @@ class BlackScholesPricer:
         d2 = self._d2(d1, sigma, T)
 
         if option_type == "call":
-            price = S * float(stats.norm.cdf(d1)) - K * np.exp(-rate * T) * float(
-                stats.norm.cdf(d2)
-            )
+            price = S * float(stats.norm.cdf(d1)) - K * np.exp(
+                -rate * T
+            ) * float(stats.norm.cdf(d2))
             intrinsic = max(0.0, S - K)
             delta = float(stats.norm.cdf(d1))
         else:
-            price = K * np.exp(-rate * T) * float(stats.norm.cdf(-d2)) - S * float(
-                stats.norm.cdf(-d1)
-            )
+            price = K * np.exp(-rate * T) * float(
+                stats.norm.cdf(-d2)
+            ) - S * float(stats.norm.cdf(-d1))
             intrinsic = max(0.0, K - S)
             delta = float(stats.norm.cdf(d1)) - 1
 

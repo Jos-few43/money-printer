@@ -83,7 +83,9 @@ class SideShiftService(SwapService):
         try:
             data = self._get("/coins")
             if isinstance(data, list):
-                self._supported_coins = {c.get("coin", "").upper() for c in data}
+                self._supported_coins = {
+                    c.get("coin", "").upper() for c in data
+                }
             else:
                 self._supported_coins = set()
         except Exception:
@@ -109,7 +111,9 @@ class SideShiftService(SwapService):
             return {
                 "available": True,
                 "min": float(data.get("min", 0)),
-                "max": float(data.get("max", 0)) if data.get("max") else 999999,
+                "max": (
+                    float(data.get("max", 0)) if data.get("max") else 999999
+                ),
             }
         except requests.HTTPError as e:
             if e.response and e.response.status_code in (400, 404):
@@ -143,7 +147,9 @@ class SideShiftService(SwapService):
             rate=rate,
             min_amount=float(pair_data.get("min", 0)),
             max_amount=(
-                float(pair_data.get("max", 0)) if pair_data.get("max") else 999999
+                float(pair_data.get("max", 0))
+                if pair_data.get("max")
+                else 999999
             ),
             network_fee=network_fee,
             estimated_minutes=10,

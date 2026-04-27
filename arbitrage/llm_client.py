@@ -76,7 +76,9 @@ def analyze_market(
         LLMMResponse with analysis text
     """
     if not opportunities:
-        return LLMMResponse(success=True, content="No opportunities to analyze.")
+        return LLMMResponse(
+            success=True, content="No opportunities to analyze."
+        )
 
     # Build summary of opportunities
     opp_summaries = []

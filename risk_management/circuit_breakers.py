@@ -56,7 +56,9 @@ class CircuitBreakerState:
     exchange_down: bool = False
     exchange_down_since: Optional[str] = None
 
-    last_updated: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
+    last_updated: str = field(
+        default_factory=lambda: datetime.now(UTC).isoformat()
+    )
     last_trigger: Optional[CircuitBreakerTrigger] = None
     trigger_log: list[CircuitBreakerTrigger] = field(default_factory=list)
 
@@ -81,14 +83,18 @@ class CircuitBreaker:
         base_dir = Path(__file__).resolve().parent.parent
 
         self.daily_loss_limit_pct = daily_loss_limit_pct
-        self.consecutive_loss_pause_threshold = consecutive_loss_pause_threshold
+        self.consecutive_loss_pause_threshold = (
+            consecutive_loss_pause_threshold
+        )
         self.loss_reduce_50_threshold = loss_reduce_50_threshold
         self.loss_reduce_75_threshold = loss_reduce_75_threshold
         self.vix_spike_threshold = vix_spike_threshold
         self.vix_spike_multiple = vix_spike_multiple
         self.api_error_threshold = api_error_threshold
         self.api_error_window = timedelta(minutes=api_error_window_minutes)
-        self.exchange_downtime_threshold_seconds = exchange_downtime_threshold_seconds
+        self.exchange_downtime_threshold_seconds = (
+            exchange_downtime_threshold_seconds
+        )
 
         self.state_file = state_file or (
             base_dir / "user_data" / "circuit_breaker_state.json"
@@ -118,7 +124,9 @@ class CircuitBreaker:
         self._update_daily_loss()
         self._persist_state()
 
-    def reset_daily_counters(self, baseline_equity: Optional[float] = None) -> None:
+    def reset_daily_counters(
+        self, baseline_equity: Optional[float] = None
+    ) -> None:
         """Reset daily counters (typically once per trading day)."""
         if baseline_equity is not None:
             self.day_start_equity = max(baseline_equity, 1e-9)
@@ -142,7 +150,10 @@ class CircuitBreaker:
         else:
             self.state.consecutive_losses = 0
 
-        if self.state.consecutive_losses > self.consecutive_loss_pause_threshold:
+        if (
+            self.state.consecutive_losses
+            > self.consecutive_loss_pause_threshold
+        ):
             self.state.paused = True
             self.state.stop_new_entries = True
             self.state.active = True
@@ -154,7 +165,9 @@ class CircuitBreaker:
                 ),
             )
 
-        self.state.position_size_multiplier = self.get_position_size_multiplier()
+        self.state.position_size_multiplier = (
+            self.get_position_size_multiplier()
+        )
         self._persist_state()
 
     def update_equity(self, current_equity: float) -> None:
@@ -191,7 +204,9 @@ class CircuitBreaker:
             and vix_value >= rolling_vix_average * self.vix_spike_multiple
         )
 
-        self.state.vix_spike_detected = bool(threshold_trigger or relative_trigger)
+        self.state.vix_spike_detected = bool(
+            threshold_trigger or relative_trigger
+        )
         if self.state.vix_spike_detected:
             self.state.active = True
             self._log_trigger(
@@ -312,7 +327,9 @@ class CircuitBreaker:
     def get_state_snapshot(self) -> dict:
         """Return state as a JSON-serializable dict."""
         snapshot = asdict(self.state)
-        snapshot["trigger_log"] = [asdict(entry) for entry in self.state.trigger_log]
+        snapshot["trigger_log"] = [
+            asdict(entry) for entry in self.state.trigger_log
+        ]
         if self.state.last_trigger:
             snapshot["last_trigger"] = asdict(self.state.last_trigger)
         return snapshot
@@ -332,25 +349,37 @@ class CircuitBreaker:
             data = json.loads(self.state_file.read_text(encoding="utf-8"))
             self.state.active = bool(data.get("active", False))
             self.state.paused = bool(data.get("paused", False))
-            self.state.manual_kill_switch = bool(data.get("manual_kill_switch", False))
-            self.state.stop_new_entries = bool(data.get("stop_new_entries", False))
+            self.state.manual_kill_switch = bool(
+                data.get("manual_kill_switch", False)
+            )
+            self.state.stop_new_entries = bool(
+                data.get("stop_new_entries", False)
+            )
             self.state.daily_loss_pct = float(data.get("daily_loss_pct", 0.0))
-            self.state.consecutive_losses = int(data.get("consecutive_losses", 0))
+            self.state.consecutive_losses = int(
+                data.get("consecutive_losses", 0)
+            )
             self.state.position_size_multiplier = float(
                 data.get("position_size_multiplier", 1.0)
             )
             self.state.vix_value = data.get("vix_value")
-            self.state.vix_spike_detected = bool(data.get("vix_spike_detected", False))
+            self.state.vix_spike_detected = bool(
+                data.get("vix_spike_detected", False)
+            )
             self.state.api_error_count = int(data.get("api_error_count", 0))
             self.state.exchange_down = bool(data.get("exchange_down", False))
             self.state.exchange_down_since = data.get("exchange_down_since")
-            self.state.last_updated = data.get("last_updated", self.state.last_updated)
+            self.state.last_updated = data.get(
+                "last_updated", self.state.last_updated
+            )
 
             raw_last_trigger = data.get("last_trigger")
             if isinstance(raw_last_trigger, dict):
                 self.state.last_trigger = CircuitBreakerTrigger(
                     timestamp=str(raw_last_trigger.get("timestamp", "")),
-                    trigger_type=str(raw_last_trigger.get("trigger_type", "unknown")),
+                    trigger_type=str(
+                        raw_last_trigger.get("trigger_type", "unknown")
+                    ),
                     message=str(raw_last_trigger.get("message", "")),
                 )
 
@@ -360,7 +389,9 @@ class CircuitBreaker:
                     self.state.trigger_log.append(
                         CircuitBreakerTrigger(
                             timestamp=str(entry.get("timestamp", "")),
-                            trigger_type=str(entry.get("trigger_type", "unknown")),
+                            trigger_type=str(
+                                entry.get("trigger_type", "unknown")
+                            ),
                             message=str(entry.get("message", "")),
                         )
                     )
@@ -369,11 +400,15 @@ class CircuitBreaker:
             logger.warning("Could not load circuit breaker state: %s", exc)
 
     def _persist_state(self) -> None:
-        self.state.position_size_multiplier = self.get_position_size_multiplier()
+        self.state.position_size_multiplier = (
+            self.get_position_size_multiplier()
+        )
         self.state.last_updated = datetime.now(UTC).isoformat()
 
         payload = self.get_state_snapshot()
-        self.state_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        self.state_file.write_text(
+            json.dumps(payload, indent=2), encoding="utf-8"
+        )
 
     def _update_daily_loss(self) -> None:
         if self.day_start_equity is None or self.current_equity is None:
@@ -382,13 +417,16 @@ class CircuitBreaker:
 
         self.state.daily_loss_pct = max(
             0.0,
-            (self.day_start_equity - self.current_equity) / self.day_start_equity,
+            (self.day_start_equity - self.current_equity)
+            / self.day_start_equity,
         )
 
     def _prune_api_errors(self, now: datetime) -> None:
         cutoff = now - self.api_error_window
         self._api_error_timestamps = [
-            timestamp for timestamp in self._api_error_timestamps if timestamp >= cutoff
+            timestamp
+            for timestamp in self._api_error_timestamps
+            if timestamp >= cutoff
         ]
 
     def _run_emergency_stop_script(self) -> bool:
@@ -436,4 +474,6 @@ class CircuitBreaker:
         self.state.last_trigger = entry
         self.state.trigger_log.append(entry)
         self.state.trigger_log = self.state.trigger_log[-100:]
-        logger.warning("Circuit breaker triggered [%s]: %s", trigger_type, message)
+        logger.warning(
+            "Circuit breaker triggered [%s]: %s", trigger_type, message
+        )

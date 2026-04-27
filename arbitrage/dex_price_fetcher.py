@@ -40,7 +40,9 @@ class DexPriceFetcher:
                     "JUPITER_API_KEY", ""
                 )
                 jup = JupiterFetcher(
-                    api_url=cfg.get("jupiter_api_url", "https://api.jup.ag/price/v3"),
+                    api_url=cfg.get(
+                        "jupiter_api_url", "https://api.jup.ag/price/v3"
+                    ),
                     api_key=api_key,
                 )
                 self.chain_fetchers["jupiter_sol"] = jup
@@ -62,7 +64,9 @@ class DexPriceFetcher:
                 if alchemy_key and chain in alchemy_urls:
                     rpc_url = alchemy_urls[chain]
                 if not rpc_url:
-                    logger.warning("No RPC URL configured for %s — skipping", chain)
+                    logger.warning(
+                        "No RPC URL configured for %s — skipping", chain
+                    )
                     continue
                 venue = _UNISWAP_VENUE[chain]
                 uni = UniswapFetcher(
@@ -93,4 +97,6 @@ class DexPriceFetcher:
 
     def get_venue_fees(self, venue: str) -> dict:
         """Get fee info for a venue: {swap_fee_pct, gas_cost_usd}."""
-        return self._venue_fees.get(venue, {"swap_fee_pct": 0.003, "gas_cost_usd": 5.0})
+        return self._venue_fees.get(
+            venue, {"swap_fee_pct": 0.003, "gas_cost_usd": 5.0}
+        )

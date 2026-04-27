@@ -79,11 +79,15 @@ def query_strategies(client: ccxt.kraken, log: logging.Logger) -> list[dict]:
     return items
 
 
-def query_balances(client: ccxt.kraken, log: logging.Logger) -> dict[str, float]:
+def query_balances(
+    client: ccxt.kraken, log: logging.Logger
+) -> dict[str, float]:
     """Return dict of asset -> free balance (only assets with balance > 0)."""
     balance = client.fetch_balance()
     free = balance.get("free", {})
-    result = {asset: float(amt) for asset, amt in free.items() if float(amt or 0) > 0}
+    result = {
+        asset: float(amt) for asset, amt in free.items() if float(amt or 0) > 0
+    }
     log.debug("Non-zero free balances: %s", list(result.keys()))
     return result
 
@@ -110,7 +114,8 @@ def _best_strategy(
     candidates = [
         s
         for s in strategies
-        if s.get("asset") == asset and s.get("lock_type", {}).get("type") == lock_type
+        if s.get("asset") == asset
+        and s.get("lock_type", {}).get("type") == lock_type
     ]
     if not candidates:
         return None
@@ -132,7 +137,11 @@ def cmd_status(client: ccxt.kraken, log: logging.Logger) -> int:
         asset = alloc.get("native_asset", "")
         amt_obj = alloc.get("amount_allocated", {})
         total_obj = amt_obj.get("total", {})
-        native = total_obj.get("native", "0") if isinstance(total_obj, dict) else "0"
+        native = (
+            total_obj.get("native", "0")
+            if isinstance(total_obj, dict)
+            else "0"
+        )
         staked[asset] = staked.get(asset, 0.0) + float(native or "0")
 
     # Collect all relevant assets (union of free balances and staked assets)
@@ -222,7 +231,9 @@ def cmd_stake(
     balances = query_balances(client, log)
 
     # Filter out excluded assets and USDT (don't stake USDT by default)
-    stakeable_assets = [a for a in balances if a not in excluded and a != "USDT"]
+    stakeable_assets = [
+        a for a in balances if a not in excluded and a != "USDT"
+    ]
 
     prices = _get_usdt_prices(client, stakeable_assets, log)
 
@@ -234,7 +245,10 @@ def cmd_stake(
 
         if usdt_value < min_usdt:
             log.debug(
-                "SKIP %s: USDT value %.4f < min %.4f", asset, usdt_value, min_usdt
+                "SKIP %s: USDT value %.4f < min %.4f",
+                asset,
+                usdt_value,
+                min_usdt,
             )
             continue
 
@@ -395,7 +409,11 @@ def cmd_optimize(
 
         amt_obj = alloc.get("amount_allocated", {})
         total_obj = amt_obj.get("total", {})
-        native = total_obj.get("native", "0") if isinstance(total_obj, dict) else "0"
+        native = (
+            total_obj.get("native", "0")
+            if isinstance(total_obj, dict)
+            else "0"
+        )
         amount = float(native or "0")
 
         if amount <= 0:
@@ -429,7 +447,9 @@ def cmd_optimize(
             continue
 
         bonded_id = bonded_strat.get("id", "")
-        bonded_apr = float(bonded_strat.get("apr_estimate", {}).get("high", "0") or "0")
+        bonded_apr = float(
+            bonded_strat.get("apr_estimate", {}).get("high", "0") or "0"
+        )
 
         total_flex = sum(f["amount"] for f in flex_list)
         if total_flex < 0.000001:
@@ -619,7 +639,9 @@ def cmd_yield(
                 order = client.create_market_buy_order(
                     pair, None, params={"quoteOrderQty": per_asset_budget}
                 )
-                bought_amount = float(order.get("filled") or order.get("amount") or 0)
+                bought_amount = float(
+                    order.get("filled") or order.get("amount") or 0
+                )
                 order_id = order.get("id", "")
                 log.info(
                     "BOUGHT %s: %.6f via %s (order %s)",
@@ -711,7 +733,9 @@ def main() -> int:
     api_key = os.environ.get("KRAKEN_API_KEY", "")
     api_secret = os.environ.get("KRAKEN_API_SECRET", "")
     if not api_key or not api_secret:
-        log.error("KRAKEN_API_KEY and KRAKEN_API_SECRET must be set in environment")
+        log.error(
+            "KRAKEN_API_KEY and KRAKEN_API_SECRET must be set in environment"
+        )
         return 1
 
     client = _kraken_client()

@@ -42,7 +42,10 @@ class ExchangeFlowTracker:
         self.client = httpx.Client(timeout=30.0)
 
     def fetch_glassnode_flows(
-        self, symbol: str, exchange: str = "aggregated", lookback_hours: int = 24
+        self,
+        symbol: str,
+        exchange: str = "aggregated",
+        lookback_hours: int = 24,
     ) -> Optional[ExchangeFlow]:
         """Fetch exchange flows from Glassnode API.
 
@@ -92,7 +95,9 @@ class ExchangeFlowTracker:
             )
             resp.raise_for_status()
             outflow_data = resp.json()
-            outflow = float(outflow_data[-1].get("v", 0)) if outflow_data else 0
+            outflow = (
+                float(outflow_data[-1].get("v", 0)) if outflow_data else 0
+            )
 
             # Get price for USD conversion
             price = self._get_price(symbol)
@@ -182,7 +187,9 @@ class ExchangeBalanceTracker:
             }
         )
 
-    def get_balance_trend(self, exchange: str, symbol: str, hours: int = 24) -> dict:
+    def get_balance_trend(
+        self, exchange: str, symbol: str, hours: int = 24
+    ) -> dict:
         """Get balance trend for an exchange.
 
         Returns:
@@ -222,7 +229,9 @@ class ExchangeBalanceTracker:
             "end_balance": last,
         }
 
-    def get_accumulation_signal(self, symbol: str, threshold_pct: float = 5.0) -> str:
+    def get_accumulation_signal(
+        self, symbol: str, threshold_pct: float = 5.0
+    ) -> str:
         """Detect accumulation/distribution across all exchanges.
 
         Returns:
@@ -232,7 +241,9 @@ class ExchangeBalanceTracker:
         total_start = 0
 
         for exchange in self.balances:
-            trend = self.get_balance_trend(exchange, symbol, hours=168)  # 7 days
+            trend = self.get_balance_trend(
+                exchange, symbol, hours=168
+            )  # 7 days
             total_change += trend.get("change_pct", 0)
             total_start += trend.get("start_balance", 0)
 

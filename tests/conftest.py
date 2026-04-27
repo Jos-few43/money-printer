@@ -9,7 +9,7 @@ import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Generator
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 import numpy as np
@@ -186,7 +186,11 @@ def sample_news_items() -> list[dict]:
 @pytest.fixture
 def sample_sentiment_scores() -> list[dict]:
     return [
-        {"score": 0.8, "magnitude": 0.9, "timestamp": datetime.utcnow().isoformat()},
+        {
+            "score": 0.8,
+            "magnitude": 0.9,
+            "timestamp": datetime.utcnow().isoformat(),
+        },
         {
             "score": -0.3,
             "magnitude": 0.6,

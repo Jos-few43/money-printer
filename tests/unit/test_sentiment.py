@@ -114,7 +114,9 @@ class TestAnalyzeText:
 
     def test_neutral_text(self):
         analyzer = SentimentAnalyzer()
-        result = analyzer.analyze_text("Bitcoin consolidation in range", source="news")
+        result = analyzer.analyze_text(
+            "Bitcoin consolidation in range", source="news"
+        )
         assert -0.3 < result["score"] < 0.3
 
     def test_mixed_signals(self):
@@ -150,7 +152,11 @@ class TestAnalyzeText:
     def test_various_texts(self, text, expected_score_range):
         analyzer = SentimentAnalyzer()
         result = analyzer.analyze_text(text, source="test")
-        assert expected_score_range[0] <= result["score"] <= expected_score_range[1]
+        assert (
+            expected_score_range[0]
+            <= result["score"]
+            <= expected_score_range[1]
+        )
 
 
 class TestAnalyzeBatch:
@@ -384,7 +390,9 @@ class TestFearGreedCalculator:
 
 class TestNewsAggregator:
     def test_init_creates_cache_dir(self, tmp_path):
-        aggregator = NewsAggregator(cache_dir=str(tmp_path / "sentiment_cache"))
+        aggregator = NewsAggregator(
+            cache_dir=str(tmp_path / "sentiment_cache")
+        )
         assert aggregator.cache_dir.exists()
 
     def test_fetch_cryptopanic_no_api_key(self):

@@ -78,7 +78,7 @@ def main():
     if not params:
         sys.exit(1)
 
-    print(f"\nFound optimization results:")
+    print("\nFound optimization results:")
     print(f"  Total profit: {params.get('total_profit', 'N/A')}")
     print(f"  Win rate: {params.get('win_rate', 'N/A')}")
     print(f"  Profit factor: {params.get('profit_factor', 'N/A')}")

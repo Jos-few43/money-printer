@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional
 import json
 import logging
 import sqlite3
@@ -58,7 +58,9 @@ class TrustWalletConnector:
         for chain, address in self.addresses.items():
             if chain in self.clients:
                 try:
-                    chain_positions = self.clients[chain].get_staking_positions(address)
+                    chain_positions = self.clients[
+                        chain
+                    ].get_staking_positions(address)
                     positions.extend(chain_positions)
                 except Exception as e:
                     self.logger.error(f"Error fetching {chain} positions: {e}")
@@ -149,7 +151,9 @@ class MultiChainStakingTracker:
                     (pos.asset, pos.chain, pos.validator, pos.rewards_apy),
                 )
 
-    def get_positions(self, chain: Optional[str] = None) -> List[StakingPosition]:
+    def get_positions(
+        self, chain: Optional[str] = None
+    ) -> List[StakingPosition]:
         """Retrieve positions from database."""
         with sqlite3.connect(self.db_path) as conn:
             if chain:
@@ -242,10 +246,14 @@ class RebalancingEngine:
             self.config = json.load(f)
         self.logger = logging.getLogger(__name__)
 
-    def generate_proposals(self, positions: List[StakingPosition]) -> List[Dict]:
+    def generate_proposals(
+        self, positions: List[StakingPosition]
+    ) -> List[Dict]:
         """Generate rebalancing proposals based on yield differences."""
         proposals = []
-        min_threshold = self.config["yield_optimization"]["rebalance_trigger_pct"]
+        min_threshold = self.config["yield_optimization"][
+            "rebalance_trigger_pct"
+        ]
 
         # Group by chain
         by_chain = {}

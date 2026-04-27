@@ -11,7 +11,11 @@ from tui.panels.dashboard import (
     TimerStatusPanel,
     TopStrategiesPanel,
 )
-from tui.panels.trades import RecentTradesTable, OpenTradesPanel, ArbOpportunities
+from tui.panels.trades import (
+    RecentTradesTable,
+    OpenTradesPanel,
+    ArbOpportunities,
+)
 from tui.panels.balances import (
     ExchangeBalancesPanel,
     StakingPanel,
@@ -20,7 +24,11 @@ from tui.panels.balances import (
     AlertsPanel,
 )
 from tui.panels.logs import LogBotSelector, LogViewer
-from tui.panels.backtest import BacktestControls, BacktestOutput, BacktestResultsPanel
+from tui.panels.backtest import (
+    BacktestControls,
+    BacktestOutput,
+    BacktestResultsPanel,
+)
 from tui.panels.strategies import StrategyComparisonTable, StrategyDetailPanel
 from tui.panels.arb_monitor import ArbSpreadTable, ArbStatsPanel
 

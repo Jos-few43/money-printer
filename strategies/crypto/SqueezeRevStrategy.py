@@ -71,7 +71,11 @@ class SqueezeRevStrategy(IStrategy):
     rsi_exit = IntParameter(55, 75, default=65, space="sell")
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
         {
             "method": "MaxDrawdown",
             "lookback_period": 60,
@@ -89,7 +93,9 @@ class SqueezeRevStrategy(IStrategy):
     def informative_pairs(self):
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         typical = qtpylib.typical_price(dataframe)
 
         # Bollinger Bands (fixed 20, 2.0)
@@ -114,7 +120,9 @@ class SqueezeRevStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
                 dataframe["squeeze_on"]
@@ -127,7 +135,9 @@ class SqueezeRevStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
                 (~dataframe["squeeze_on"])

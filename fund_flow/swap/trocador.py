@@ -67,7 +67,11 @@ class TrocadorService(SwapService):
         data = self._get("/coins")
         if isinstance(data, list):
             return sorted(
-                set(c.get("ticker", "").upper() for c in data if c.get("ticker"))
+                set(
+                    c.get("ticker", "").upper()
+                    for c in data
+                    if c.get("ticker")
+                )
             )
         return []
 
@@ -89,7 +93,9 @@ class TrocadorService(SwapService):
                     "available": True,
                     "min": float(best.get("minimum", 0)),
                     "max": (
-                        float(best.get("maximum", 0)) if best.get("maximum") else 999999
+                        float(best.get("maximum", 0))
+                        if best.get("maximum")
+                        else 999999
                     ),
                 }
             return {"available": False, "min": 0, "max": 0}
@@ -131,7 +137,11 @@ class TrocadorService(SwapService):
             to_amount=to_amount,
             rate=rate,
             min_amount=float(best.get("minimum", 0)),
-            max_amount=float(best.get("maximum", 0)) if best.get("maximum") else 999999,
+            max_amount=(
+                float(best.get("maximum", 0))
+                if best.get("maximum")
+                else 999999
+            ),
             network_fee=float(best.get("network_fee", 0) or 0),
             estimated_minutes=float(best.get("duration", 15) or 15),
         )

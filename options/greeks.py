@@ -26,7 +26,9 @@ class GreeksCalculator:
         """Calculate d1 parameter."""
         if T <= 0 or sigma <= 0:
             return 0.0
-        return (np.log(S / K) + (r + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
+        return (np.log(S / K) + (r + 0.5 * sigma**2) * T) / (
+            sigma * np.sqrt(T)
+        )
 
     @staticmethod
     def _d2(d1: float, sigma: float, T: float) -> float:

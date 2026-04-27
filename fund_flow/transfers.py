@@ -5,7 +5,7 @@ import logging
 import os
 import socket
 import time
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 
 import ccxt
 
@@ -154,12 +154,16 @@ def check_withdrawal_capability(exchange_name: str) -> dict:
     }
 
 
-def get_deposit_address(exchange_name: str, asset: str, network: str = "") -> dict:
+def get_deposit_address(
+    exchange_name: str, asset: str, network: str = ""
+) -> dict:
     """Get deposit address for an asset on an exchange."""
     exchange = get_exchange_client(exchange_name)
 
     if not exchange.has.get("fetchDepositAddress"):
-        raise RuntimeError(f"{exchange_name} does not support fetchDepositAddress")
+        raise RuntimeError(
+            f"{exchange_name} does not support fetchDepositAddress"
+        )
 
     if not network:
         network = NETWORK_MAP.get(asset, asset)
@@ -234,7 +238,9 @@ def execute_withdrawal(
         params["network"] = network
 
     try:
-        result = exchange.withdraw(asset, amount, address, tag=tag, params=params)
+        result = exchange.withdraw(
+            asset, amount, address, tag=tag, params=params
+        )
         tx_id = result.get("id", "") or result.get("txid", "")
 
         _log_transfer(
@@ -422,7 +428,9 @@ def get_cached_deposit_address(
     """
     # Check cache
     if config and config.exchange_deposit_addresses:
-        cached = config.exchange_deposit_addresses.get(exchange_name, {}).get(asset)
+        cached = config.exchange_deposit_addresses.get(exchange_name, {}).get(
+            asset
+        )
         if cached and cached.get("address"):
             cached_at = cached.get("cached_at", 0)
             if time.time() - cached_at < _DEPOSIT_CACHE_TTL:
@@ -445,7 +453,9 @@ def get_cached_deposit_address(
         try:
             with open(DEFAULT_CONFIG_PATH) as f:
                 raw = json.load(f)
-            raw["exchange_deposit_addresses"] = config.exchange_deposit_addresses
+            raw["exchange_deposit_addresses"] = (
+                config.exchange_deposit_addresses
+            )
             with open(DEFAULT_CONFIG_PATH, "w") as f:
                 json.dump(raw, f, indent=4)
         except Exception as e:

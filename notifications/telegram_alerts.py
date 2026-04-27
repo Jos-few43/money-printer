@@ -83,7 +83,9 @@ class TelegramAlerter:
         self._enabled = bool(bot_token and chat_id)
 
         if not self._enabled:
-            logger.warning("Telegram alerter disabled - missing token or chat_id")
+            logger.warning(
+                "Telegram alerter disabled - missing token or chat_id"
+            )
 
     def _rate_limited(self) -> bool:
         """Check if we're rate limited."""
@@ -135,7 +137,9 @@ class TelegramAlerter:
         """Send trade entry notification."""
         emoji = "🟢" if notification.side == "long" else "🔴"
         strategy_info = (
-            f" | <b>{notification.strategy}</b>" if notification.strategy else ""
+            f" | <b>{notification.strategy}</b>"
+            if notification.strategy
+            else ""
         )
 
         text = f"""{emoji} <b>Trade Entry</b>{strategy_info}
@@ -159,7 +163,9 @@ class TelegramAlerter:
         emoji = "🟢" if notification.pnl >= 0 else "🔴"
         pnl_emoji = "✅" if notification.pnl >= 0 else "❌"
         strategy_info = (
-            f" | <b>{notification.strategy}</b>" if notification.strategy else ""
+            f" | <b>{notification.strategy}</b>"
+            if notification.strategy
+            else ""
         )
 
         text = f"""{emoji} <b>Trade Exit</b>{strategy_info}
@@ -205,7 +211,9 @@ class TelegramAlerter:
 
         return self._send_message(text)
 
-    def send_error(self, error_message: str, strategy: Optional[str] = None) -> bool:
+    def send_error(
+        self, error_message: str, strategy: Optional[str] = None
+    ) -> bool:
         """Send error notification."""
         strategy_info = f" | <b>{strategy}</b>" if strategy else ""
 
@@ -227,7 +235,9 @@ class TelegramAlerter:
         portfolio_value: float,
     ) -> bool:
         """Send daily P&L summary."""
-        win_rate = (winning_trades / total_trades * 100) if total_trades > 0 else 0
+        win_rate = (
+            (winning_trades / total_trades * 100) if total_trades > 0 else 0
+        )
         emoji = "🟢" if total_pnl >= 0 else "🔴"
 
         text = f"""{emoji} <b>Daily Trading Summary</b>
@@ -241,7 +251,9 @@ class TelegramAlerter:
 
         return self._send_message(text)
 
-    def send_system_status(self, message: str, is_healthy: bool = True) -> bool:
+    def send_system_status(
+        self, message: str, is_healthy: bool = True
+    ) -> bool:
         """Send system status update."""
         emoji = "✅" if is_healthy else "⚠️"
 

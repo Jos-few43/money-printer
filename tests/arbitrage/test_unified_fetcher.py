@@ -1,8 +1,6 @@
 import time
-import pytest
 from unittest.mock import MagicMock
 from arbitrage.unified_fetcher import UnifiedPriceFetcher
-from arbitrage.price_fetcher import ArbOpportunity
 
 
 class TestUnifiedPriceFetcher:
@@ -34,7 +32,12 @@ class TestUnifiedPriceFetcher:
         }
         mock_dex.fetch_all_tickers.return_value = {
             "jupiter_sol": {
-                "ETH/USDT": {"bid": 3510, "ask": 3510, "volume": 0, "timestamp": now_ms}
+                "ETH/USDT": {
+                    "bid": 3510,
+                    "ask": 3510,
+                    "volume": 0,
+                    "timestamp": now_ms,
+                }
             },
         }
         result = uf.fetch_all_tickers(["ETH/USDT"])
@@ -56,7 +59,12 @@ class TestUnifiedPriceFetcher:
                 }
             },
             "jupiter_sol": {
-                "ETH/USDT": {"bid": 3550, "ask": 3550, "volume": 0, "timestamp": now_ms}
+                "ETH/USDT": {
+                    "bid": 3550,
+                    "ask": 3550,
+                    "volume": 0,
+                    "timestamp": now_ms,
+                }
             },
         }
         mock_dex.get_venue_fees.return_value = {
@@ -64,7 +72,9 @@ class TestUnifiedPriceFetcher:
             "gas_cost_usd": 0.001,
         }
 
-        opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
+        opps = uf.get_all_spreads(
+            tickers, min_volume_usd=0, trade_size_usd=1000
+        )
         assert len(opps) >= 1
         opp = opps[0]
         assert opp.type == "cex_dex"
@@ -76,10 +86,20 @@ class TestUnifiedPriceFetcher:
 
         tickers = {
             "jupiter_sol": {
-                "ETH/USDT": {"bid": 3500, "ask": 3500, "volume": 0, "timestamp": now_ms}
+                "ETH/USDT": {
+                    "bid": 3500,
+                    "ask": 3500,
+                    "volume": 0,
+                    "timestamp": now_ms,
+                }
             },
             "uniswap_base": {
-                "ETH/USDT": {"bid": 3550, "ask": 3550, "volume": 0, "timestamp": now_ms}
+                "ETH/USDT": {
+                    "bid": 3550,
+                    "ask": 3550,
+                    "volume": 0,
+                    "timestamp": now_ms,
+                }
             },
         }
         mock_dex.get_venue_fees.side_effect = lambda v: {
@@ -87,7 +107,9 @@ class TestUnifiedPriceFetcher:
             "uniswap_base": {"swap_fee_pct": 0.003, "gas_cost_usd": 0.05},
         }[v]
 
-        opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
+        opps = uf.get_all_spreads(
+            tickers, min_volume_usd=0, trade_size_usd=1000
+        )
         dex_dex = [o for o in opps if o.type == "dex_dex"]
         assert len(dex_dex) >= 1
 
@@ -119,10 +141,14 @@ class TestUnifiedPriceFetcher:
             "gas_cost_usd": 5.0,
         }
 
-        opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
+        opps = uf.get_all_spreads(
+            tickers, min_volume_usd=0, trade_size_usd=1000
+        )
         eth_opps = [o for o in opps if "uniswap_eth" in o.route]
         if eth_opps:
-            assert eth_opps[0].net_profit_pct < 0.2  # gas ate most of the spread
+            assert (
+                eth_opps[0].net_profit_pct < 0.2
+            )  # gas ate most of the spread
 
     def test_no_spreads_when_no_opportunities(self):
         uf, mock_cex, mock_dex = self._make_fetcher()
@@ -138,7 +164,12 @@ class TestUnifiedPriceFetcher:
                 }
             },
             "jupiter_sol": {
-                "ETH/USDT": {"bid": 3500, "ask": 3500, "volume": 0, "timestamp": now_ms}
+                "ETH/USDT": {
+                    "bid": 3500,
+                    "ask": 3500,
+                    "volume": 0,
+                    "timestamp": now_ms,
+                }
             },
         }
         mock_dex.get_venue_fees.return_value = {
@@ -146,5 +177,7 @@ class TestUnifiedPriceFetcher:
             "gas_cost_usd": 0.001,
         }
 
-        opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
+        opps = uf.get_all_spreads(
+            tickers, min_volume_usd=0, trade_size_usd=1000
+        )
         assert len(opps) == 0

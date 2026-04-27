@@ -59,7 +59,9 @@ class ChangeNowService(SwapService):
     def get_supported_currencies(self) -> list[str]:
         """Get list of supported currency tickers."""
         data = self._get("/exchange/currencies", {"active": "true"})
-        return sorted(set(c["ticker"].upper() for c in data if c.get("ticker")))
+        return sorted(
+            set(c["ticker"].upper() for c in data if c.get("ticker"))
+        )
 
     def get_pair_info(self, from_cur: str, to_cur: str) -> dict:
         """Get min/max amounts for a pair."""
@@ -78,7 +80,9 @@ class ChangeNowService(SwapService):
                 "available": True,
                 "min": float(data.get("minAmount", 0)),
                 "max": (
-                    float(data.get("maxAmount", 0)) if data.get("maxAmount") else 999999
+                    float(data.get("maxAmount", 0))
+                    if data.get("maxAmount")
+                    else 999999
                 ),
             }
         except requests.HTTPError as e:

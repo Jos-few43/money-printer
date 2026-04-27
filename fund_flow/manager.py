@@ -6,20 +6,23 @@ import os
 import sqlite3
 import sys
 import time
-from dataclasses import asdict
 from datetime import datetime, timezone, timedelta
 
-from .config import FundFlowConfig, load_config, load_wallet_addresses, PROJECT_ROOT
+from .config import (
+    FundFlowConfig,
+    load_config,
+    load_wallet_addresses,
+    PROJECT_ROOT,
+)
 from .transfers import (
     TransferProposal,
     fetch_exchange_balance,
     get_deposit_address,
     execute_withdrawal,
-    check_withdrawal_capability,
     send_from_xmr_wallet,
     get_cached_deposit_address,
 )
-from .xmr_wallet import XMRWalletClient, XMRWalletError
+from .xmr_wallet import XMRWalletClient
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +56,9 @@ class FundFlowManager:
                 result["exchanges"][exchange_name] = bal
                 result["total_usdt"] += bal.get("usdt_value", 0)
             except Exception as e:
-                logger.warning("Failed to fetch %s balance: %s", exchange_name, e)
+                logger.warning(
+                    "Failed to fetch %s balance: %s", exchange_name, e
+                )
                 result["exchanges"][exchange_name] = {
                     "free": {},
                     "total": {},
@@ -78,9 +83,21 @@ class FundFlowManager:
             sys.path.insert(0, PROJECT_ROOT)
 
         chain_modules = {
-            "solana": ("wallet_integration.chains.solana", "SolanaStaking", "SOL"),
-            "cosmos": ("wallet_integration.chains.cosmos", "CosmosStaking", "ATOM"),
-            "cardano": ("wallet_integration.chains.cardano", "CardanoStaking", "ADA"),
+            "solana": (
+                "wallet_integration.chains.solana",
+                "SolanaStaking",
+                "SOL",
+            ),
+            "cosmos": (
+                "wallet_integration.chains.cosmos",
+                "CosmosStaking",
+                "ATOM",
+            ),
+            "cardano": (
+                "wallet_integration.chains.cardano",
+                "CardanoStaking",
+                "ADA",
+            ),
             "tron": ("wallet_integration.chains.tron", "TronStaking", "TRX"),
         }
 
@@ -96,7 +113,9 @@ class FundFlowManager:
                 positions = client.get_staking_positions(address)
 
                 total_staked = sum(float(p.amount) for p in positions)
-                total_rewards = sum(float(p.rewards_accrued) for p in positions)
+                total_rewards = sum(
+                    float(p.rewards_accrued) for p in positions
+                )
                 avg_apy = (
                     sum(p.rewards_apy for p in positions) / len(positions)
                     if positions
@@ -294,7 +313,9 @@ class FundFlowManager:
                         if diff / total * 100 > t.rebalance_trigger_pct:
                             higher = name_a if val_a > val_b else name_b
                             lower = name_b if val_a > val_b else name_a
-                            transfer_amount = round(diff * 0.25, 2)  # move 25% of diff
+                            transfer_amount = round(
+                                diff * 0.25, 2
+                            )  # move 25% of diff
                             if transfer_amount >= 20:
                                 proposals.append(
                                     TransferProposal(
@@ -403,9 +424,11 @@ class FundFlowManager:
         print(f"\n{'DRY RUN — ' if dry_run else ''}Rebalancing Proposals:\n")
         for i, p in enumerate(proposals, 1):
             print(f"  {i}. [{p.type}] {p.reason}")
-            print(f"     {p.asset} ${p.amount:.2f}: {p.source} -> {p.destination}")
+            print(
+                f"     {p.asset} ${p.amount:.2f}: {p.source} -> {p.destination}"
+            )
             if p.status == "manual":
-                print(f"     ** MANUAL ACTION REQUIRED **")
+                print("     ** MANUAL ACTION REQUIRED **")
             print()
 
         if dry_run:
@@ -413,11 +436,15 @@ class FundFlowManager:
             return
 
         if not self.config.enabled:
-            print("Fund flow is disabled in config. Set enabled: true to execute.")
+            print(
+                "Fund flow is disabled in config. Set enabled: true to execute."
+            )
             return
 
         if self.config.mode != "execute":
-            print(f"Mode is '{self.config.mode}'. Set mode: 'execute' to auto-execute.")
+            print(
+                f"Mode is '{self.config.mode}'. Set mode: 'execute' to auto-execute."
+            )
             return
 
         for p in proposals:
@@ -429,7 +456,11 @@ class FundFlowManager:
                 self._handle_cross_exchange(p, balances)
 
     def cmd_withdraw(
-        self, asset: str, amount: float, exchange_name: str, dry_run: bool = True
+        self,
+        asset: str,
+        amount: float,
+        exchange_name: str,
+        dry_run: bool = True,
     ):
         """Manual withdrawal command."""
         dest = self.config.withdrawal_destinations.get(asset)
@@ -517,14 +548,18 @@ class FundFlowManager:
                         proposal.destination, "XMR", self.config
                     )
                     if not deposit_info.get("address"):
-                        print(f"  No XMR deposit address for {proposal.destination}")
+                        print(
+                            f"  No XMR deposit address for {proposal.destination}"
+                        )
                         return
 
                     amount = proposal.amount
                     print(
                         f"\n  AUTO-SEND XMR: {amount:.6f} XMR → {proposal.destination}"
                     )
-                    print(f"  Deposit address: {deposit_info['address'][:20]}...")
+                    print(
+                        f"  Deposit address: {deposit_info['address'][:20]}..."
+                    )
 
                     if self.config.safety.require_confirmation:
                         confirm = input("  Type YES to confirm: ")
@@ -562,17 +597,23 @@ class FundFlowManager:
         except Exception as e:
             print(f"  Could not fetch deposit address: {e}")
 
-    def _handle_exchange_withdrawal(self, proposal: TransferProposal, balances: dict):
+    def _handle_exchange_withdrawal(
+        self, proposal: TransferProposal, balances: dict
+    ):
         """Execute exchange→wallet withdrawal."""
         dest = self.config.withdrawal_destinations.get(proposal.asset)
         if not dest or not dest.address:
             print(f"  No destination address for {proposal.asset} — skipping")
             return
 
-        amount = min(proposal.amount, self.config.safety.max_single_withdrawal_usdt)
+        amount = min(
+            proposal.amount, self.config.safety.max_single_withdrawal_usdt
+        )
 
         if self.config.safety.require_confirmation:
-            print(f"\n  WITHDRAW {amount} {proposal.asset} from {proposal.source}")
+            print(
+                f"\n  WITHDRAW {amount} {proposal.asset} from {proposal.source}"
+            )
             print(f"  To: {dest.address}")
             confirm = input("  Type YES to confirm: ")
             if confirm != "YES":
@@ -592,20 +633,30 @@ class FundFlowManager:
         else:
             print(f"  FAILED: {result.error}")
 
-    def _handle_cross_exchange(self, proposal: TransferProposal, balances: dict):
+    def _handle_cross_exchange(
+        self, proposal: TransferProposal, balances: dict
+    ):
         """Handle exchange→exchange transfer (withdraw from A, deposit to B)."""
         try:
-            deposit_info = get_deposit_address(proposal.destination, proposal.asset)
+            deposit_info = get_deposit_address(
+                proposal.destination, proposal.asset
+            )
         except Exception as e:
-            print(f"  Cannot get deposit address for {proposal.destination}: {e}")
+            print(
+                f"  Cannot get deposit address for {proposal.destination}: {e}"
+            )
             return
 
-        amount = min(proposal.amount, self.config.safety.max_single_withdrawal_usdt)
+        amount = min(
+            proposal.amount, self.config.safety.max_single_withdrawal_usdt
+        )
 
         if self.config.safety.require_confirmation:
             print(f"\n  CROSS-EXCHANGE: {amount} {proposal.asset}")
             print(f"  From: {proposal.source}")
-            print(f"  To: {proposal.destination} ({deposit_info['address'][:20]}...)")
+            print(
+                f"  To: {proposal.destination} ({deposit_info['address'][:20]}...)"
+            )
             confirm = input("  Type YES to confirm: ")
             if confirm != "YES":
                 print("  Skipped.")
@@ -649,7 +700,11 @@ class FundFlowManager:
         print("  " + "-" * 80)
 
         for r in rates:
-            eta = f"{r.estimated_minutes:.0f}m" if r.estimated_minutes > 0 else "inst"
+            eta = (
+                f"{r.estimated_minutes:.0f}m"
+                if r.estimated_minutes > 0
+                else "inst"
+            )
             fee = f"{r.fee_estimate:.4f}" if r.fee_estimate > 0 else "-"
             print(
                 f"  {r.source:<25s}  {r.source_type:<5s}  {r.rate:>12.6f}  "
@@ -690,7 +745,9 @@ class FundFlowManager:
         }
 
         if service not in service_map:
-            print(f"Unknown service: {service}. Options: {', '.join(service_map)}")
+            print(
+                f"Unknown service: {service}. Options: {', '.join(service_map)}"
+            )
             return
 
         svc = service_map[service]()
@@ -732,10 +789,12 @@ class FundFlowManager:
                 receive_address,
                 refund_address=refund,
             )
-            print(f"\n  Order created!")
+            print("\n  Order created!")
             print(f"  Order ID:      {order.id}")
             print(f"  Deposit to:    {order.send_address}")
-            print(f"  Send exactly:  {order.send_amount} {order.send_currency}")
+            print(
+                f"  Send exactly:  {order.send_amount} {order.send_currency}"
+            )
             print(f"  Status:        {order.status}")
 
             # If XMR wallet RPC is available, offer to send automatically
@@ -780,7 +839,9 @@ class FundFlowManager:
             print(f"  Service:  {order.service}")
             print(f"  Status:   {order.status}")
             print(f"  Send:     {order.send_amount} {order.send_currency}")
-            print(f"  Receive:  {order.receive_amount} {order.receive_currency}")
+            print(
+                f"  Receive:  {order.receive_amount} {order.receive_currency}"
+            )
             if order.tx_id_in:
                 print(f"  TX In:    {order.tx_id_in}")
             if order.tx_id_out:

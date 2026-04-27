@@ -9,7 +9,9 @@ logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DEFAULT_CONFIG_PATH = os.path.join(PROJECT_ROOT, "config", "fund-flow.json")
-DEFAULT_LOG_PATH = os.path.join(PROJECT_ROOT, "user_data", "fund-flow-log.json")
+DEFAULT_LOG_PATH = os.path.join(
+    PROJECT_ROOT, "user_data", "fund-flow-log.json"
+)
 WALLET_ADDRESSES_PATH = os.path.join(
     PROJECT_ROOT, "config", "trust_wallet_addresses.json"
 )
@@ -50,9 +52,13 @@ class WithdrawalDest:
 class FundFlowConfig:
     enabled: bool = False
     mode: str = "suggest"  # "suggest" or "execute"
-    capital_allocation: CapitalAllocation = field(default_factory=CapitalAllocation)
+    capital_allocation: CapitalAllocation = field(
+        default_factory=CapitalAllocation
+    )
     thresholds: Thresholds = field(default_factory=Thresholds)
-    withdrawal_destinations: dict[str, WithdrawalDest] = field(default_factory=dict)
+    withdrawal_destinations: dict[str, WithdrawalDest] = field(
+        default_factory=dict
+    )
     exchange_deposit_addresses: dict[str, dict] = field(default_factory=dict)
     safety: SafetyConfig = field(default_factory=SafetyConfig)
     log_path: str = DEFAULT_LOG_PATH
@@ -104,7 +110,9 @@ def load_config(path: str = DEFAULT_CONFIG_PATH) -> FundFlowConfig:
     if "safety" in raw:
         s = raw["safety"]
         cfg.safety = SafetyConfig(
-            max_single_withdrawal_usdt=s.get("max_single_withdrawal_usdt", 500),
+            max_single_withdrawal_usdt=s.get(
+                "max_single_withdrawal_usdt", 500
+            ),
             max_single_xmr_send=s.get("max_single_xmr_send", 1.0),
             require_confirmation=s.get("require_confirmation", True),
             whitelist_only=s.get("whitelist_only", True),

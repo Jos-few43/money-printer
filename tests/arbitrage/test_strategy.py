@@ -1,7 +1,9 @@
 import sys
 import os
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../strategies/crypto"))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(__file__), "../../strategies/crypto")
+)
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 
@@ -31,7 +33,6 @@ class TestArbitrageStrategyDexIntegration:
         assert hasattr(ArbitrageStrategy, "DEX_CHAINS")
 
     def test_strategy_creates_unified_fetcher_when_dex_config_present(self):
-        from ArbitrageStrategy import ArbitrageStrategy
         from arbitrage.unified_fetcher import UnifiedPriceFetcher
         from arbitrage.dex_price_fetcher import DexPriceFetcher
 

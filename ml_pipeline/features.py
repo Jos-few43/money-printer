@@ -29,7 +29,9 @@ class FeatureConfig:
     """Configuration for feature engineering."""
 
     # Price features
-    lookback_windows: list[int] = field(default_factory=lambda: [5, 10, 20, 50])
+    lookback_windows: list[int] = field(
+        default_factory=lambda: [5, 10, 20, 50]
+    )
     return_periods: list[int] = field(default_factory=lambda: [1, 5, 10, 20])
 
     # Volume features
@@ -98,7 +100,9 @@ class FeatureEngineer:
 
         # Volatility (rolling std of returns)
         for window in self.config.lookback_windows:
-            df[f"volatility_{window}d"] = df["close"].pct_change().rolling(window).std()
+            df[f"volatility_{window}d"] = (
+                df["close"].pct_change().rolling(window).std()
+            )
 
         # Price relative to moving averages
         for window in self.config.lookback_windows:
@@ -116,7 +120,9 @@ class FeatureEngineer:
         # Volume moving averages
         for window in self.config.volume_ma_windows:
             df[f"volume_ma_{window}"] = df["volume"].rolling(window).mean()
-            df[f"volume_ratio_{window}"] = df["volume"] / df[f"volume_ma_{window}"]
+            df[f"volume_ratio_{window}"] = (
+                df["volume"] / df[f"volume_ma_{window}"]
+            )
 
         # On-balance volume
         df["obv"] = (np.sign(df["close"].diff()) * df["volume"]).cumsum()
@@ -125,7 +131,9 @@ class FeatureEngineer:
         df["volume_trend"] = df["volume"].diff()
 
         # Price-volume correlation
-        df["price_volume_corr_20d"] = df["close"].rolling(20).corr(df["volume"])
+        df["price_volume_corr_20d"] = (
+            df["close"].rolling(20).corr(df["volume"])
+        )
 
         return df
 
@@ -133,9 +141,15 @@ class FeatureEngineer:
         """Add technical indicator features."""
         # RSI
         delta = df["close"].diff()
-        gain = (delta.where(delta > 0, 0)).rolling(window=self.config.rsi_period).mean()
+        gain = (
+            (delta.where(delta > 0, 0))
+            .rolling(window=self.config.rsi_period)
+            .mean()
+        )
         loss = (
-            (-delta.where(delta < 0, 0)).rolling(window=self.config.rsi_period).mean()
+            (-delta.where(delta < 0, 0))
+            .rolling(window=self.config.rsi_period)
+            .mean()
         )
         rs = gain / loss
         df["rsi"] = 100 - (100 / (1 + rs))
@@ -268,7 +282,9 @@ class FeatureEngineer:
         """
         if method == "correlation":
             # Calculate correlation with target
-            correlations = df.corrwith(target).abs().sort_values(ascending=False)
+            correlations = (
+                df.corrwith(target).abs().sort_values(ascending=False)
+            )
             selected = correlations.head(top_n).index.tolist()
         else:
             # Default: select all numeric columns
@@ -293,16 +309,18 @@ class FeatureEngineer:
         numeric_cols = df.select_dtypes(include=[np.number]).columns
 
         if method == "zscore":
-            df[numeric_cols] = (df[numeric_cols] - df[numeric_cols].mean()) / df[
-                numeric_cols
-            ].std()
+            df[numeric_cols] = (
+                df[numeric_cols] - df[numeric_cols].mean()
+            ) / df[numeric_cols].std()
         elif method == "minmax":
             df[numeric_cols] = (df[numeric_cols] - df[numeric_cols].min()) / (
                 df[numeric_cols].max() - df[numeric_cols].min()
             )
         elif method == "robust":
             median = df[numeric_cols].median()
-            iqr = df[numeric_cols].quantile(0.75) - df[numeric_cols].quantile(0.25)
+            iqr = df[numeric_cols].quantile(0.75) - df[numeric_cols].quantile(
+                0.25
+            )
             df[numeric_cols] = (df[numeric_cols] - median) / iqr
 
         return df

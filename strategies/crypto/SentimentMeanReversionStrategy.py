@@ -5,7 +5,6 @@ SentimentMeanReversionStrategy - Sentiment-based mean reversion
 import numpy as np
 import pandas as pd
 from datetime import datetime
-from typing import Optional
 import logging
 
 try:
@@ -50,7 +49,11 @@ class SentimentMeanReversionStrategy(IStrategy):
     fear_greed_threshold = IntParameter(20, 40, default=25, space="buy")
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
         {
             "method": "MaxDrawdown",
             "lookback_period": 60,
@@ -112,7 +115,8 @@ class SentimentMeanReversionStrategy(IStrategy):
             (price_change < -0.02) & (volatility > volatility.quantile(0.8)),
             -0.8,
             np.where(
-                (price_change > 0.02) & (volatility < volatility.quantile(0.3)),
+                (price_change > 0.02)
+                & (volatility < volatility.quantile(0.3)),
                 0.6,
                 0.0,
             ),
@@ -167,7 +171,9 @@ class SentimentMeanReversionStrategy(IStrategy):
             conditions.append(dataframe["slowd"] > 80)
 
         if conditions:
-            dataframe.loc[pd.concat(conditions, axis=1).all(axis=1), "sell"] = 1
+            dataframe.loc[
+                pd.concat(conditions, axis=1).all(axis=1), "sell"
+            ] = 1
 
         return dataframe
 

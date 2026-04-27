@@ -7,7 +7,9 @@ from arbitrage.dex_price_fetcher import DexPriceFetcher
 class TestDexPriceFetcher:
     def _mock_fetcher(self):
         """Create a DexPriceFetcher with mocked chain fetchers."""
-        with patch("arbitrage.dex_price_fetcher.JupiterFetcher") as MockJup, patch(
+        with patch(
+            "arbitrage.dex_price_fetcher.JupiterFetcher"
+        ) as MockJup, patch(
             "arbitrage.dex_price_fetcher.UniswapFetcher"
         ) as MockUni:
 
@@ -19,7 +21,9 @@ class TestDexPriceFetcher:
             fetcher = DexPriceFetcher(
                 chains=["solana"],
                 rpc_config={
-                    "solana": {"jupiter_api_url": "https://api.jup.ag/price/v2"}
+                    "solana": {
+                        "jupiter_api_url": "https://api.jup.ag/price/v2"
+                    }
                 },
             )
             return fetcher, mock_jup
@@ -32,7 +36,12 @@ class TestDexPriceFetcher:
         fetcher, mock_jup = self._mock_fetcher()
         now_ms = int(time.time() * 1000)
         mock_jup.fetch_tickers.return_value = {
-            "SOL/USDT": {"bid": 138.5, "ask": 138.5, "volume": 0, "timestamp": now_ms},
+            "SOL/USDT": {
+                "bid": 138.5,
+                "ask": 138.5,
+                "volume": 0,
+                "timestamp": now_ms,
+            },
         }
         result = fetcher.fetch_all_tickers(["SOL/USDT"])
         assert "jupiter_sol" in result

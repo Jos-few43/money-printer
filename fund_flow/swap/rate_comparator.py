@@ -5,7 +5,7 @@ import logging
 import os
 from dataclasses import dataclass
 
-from .base import SwapService, SwapQuote
+from .base import SwapService
 from .changenow import ChangeNowService
 from .sideshift import SideShiftService
 from .trocador import TrocadorService
@@ -21,7 +21,9 @@ CONFIG_PATH = os.path.join(
 class RateComparison:
     """A rate from any source (swap service or CEX)."""
 
-    source: str  # "changenow", "sideshift", "trocador:provider", "kraken", etc.
+    source: (
+        str  # "changenow", "sideshift", "trocador:provider", "kraken", etc.
+    )
     source_type: str  # "swap" or "cex"
     from_currency: str
     to_currency: str

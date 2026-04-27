@@ -56,7 +56,9 @@ class XMRWalletClient:
             payload["params"] = params
 
         try:
-            resp = requests.post(self.url, json=payload, auth=self.auth, timeout=30)
+            resp = requests.post(
+                self.url, json=payload, auth=self.auth, timeout=30
+            )
             resp.raise_for_status()
         except requests.ConnectionError:
             raise XMRWalletError(
@@ -69,7 +71,9 @@ class XMRWalletClient:
         data = resp.json()
         if "error" in data:
             err = data["error"]
-            raise XMRWalletError(f"RPC error {err.get('code')}: {err.get('message')}")
+            raise XMRWalletError(
+                f"RPC error {err.get('code')}: {err.get('message')}"
+            )
         return data.get("result", {})
 
     def get_balance(self) -> dict:

@@ -112,7 +112,9 @@ class WhaleTracker:
             return []
 
     def calculate_net_flow(
-        self, transactions: list[WhaleTransaction], exchange_addresses: dict[str, str]
+        self,
+        transactions: list[WhaleTransaction],
+        exchange_addresses: dict[str, str],
     ) -> dict[str, float]:
         """Calculate net flow to/from exchanges.
 
@@ -198,7 +200,9 @@ class WhaleAlertFeed:
 
         while self._running:
             try:
-                txs = tracker.fetch_recent_transactions(self.symbols, hours=0.1)
+                txs = tracker.fetch_recent_transactions(
+                    self.symbols, hours=0.1
+                )
                 for tx in txs:
                     callback(tx)
                 time.sleep(30)  # Poll every 30 seconds

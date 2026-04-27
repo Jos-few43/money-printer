@@ -20,15 +20,12 @@ Usage:
     )
 """
 
-import json
 import logging
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
-from pathlib import Path
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Optional
 
 import numpy as np
-import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +148,9 @@ class OrderFlowAnalyzer:
             "imbalance": imbalance,
             "bid_volume": bid_volume,
             "ask_volume": ask_volume,
-            "ratio": bid_volume / ask_volume if ask_volume > 0 else float("inf"),
+            "ratio": (
+                bid_volume / ask_volume if ask_volume > 0 else float("inf")
+            ),
             "signal": self._interpret_imbalance(imbalance),
         }
 
@@ -183,7 +182,9 @@ class OrderFlowAnalyzer:
             DeltaVolume analysis
         """
         buy_volume = sum(t["volume"] for t in trades if t.get("side") == "buy")
-        sell_volume = sum(t["volume"] for t in trades if t.get("side") == "sell")
+        sell_volume = sum(
+            t["volume"] for t in trades if t.get("side") == "sell"
+        )
 
         # Estimate from price movement if side not available
         if buy_volume == 0 and sell_volume == 0:
@@ -302,7 +303,9 @@ class OrderFlowAnalyzer:
             ask_depth_1pct=ask_1pct,
             bid_depth_5pct=bid_5pct,
             ask_depth_5pct=ask_5pct,
-            total_depth_ratio=bid_1pct / ask_1pct if ask_1pct > 0 else float("inf"),
+            total_depth_ratio=(
+                bid_1pct / ask_1pct if ask_1pct > 0 else float("inf")
+            ),
             slippage_estimate=slippage,
         )
 
@@ -317,7 +320,9 @@ class OrderFlowAnalyzer:
         if not levels:
             return 0
 
-        limit_price = mid_price * (1 + pct_distance if is_ask else 1 - pct_distance)
+        limit_price = mid_price * (
+            1 + pct_distance if is_ask else 1 - pct_distance
+        )
 
         total = 0
         for price, volume in levels:
@@ -394,7 +399,11 @@ class OrderFlowAnalyzer:
                             "volume": data["total"],
                             "buy_volume": data["buy_volume"],
                             "sell_volume": data["sell_volume"],
-                            "type": "ask_absorption" if at_high else "bid_absorption",
+                            "type": (
+                                "ask_absorption"
+                                if at_high
+                                else "bid_absorption"
+                            ),
                             "ratio": data["total"] / avg_volume,
                         }
                     )

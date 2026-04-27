@@ -98,7 +98,8 @@ BOT_CONFIGS = [
 # ---------------------------------------------------------------------------
 
 logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger("monitoring_dashboard")
 
@@ -277,8 +278,12 @@ def query_trades(db_path: Path, limit: int = 20) -> list[Trade]:
                     pair=row[0] or "",
                     strategy=row[1] or "",
                     exchange=row[2] or "",
-                    open_date=datetime.fromisoformat(row[3]) if row[3] else None,
-                    close_date=datetime.fromisoformat(row[4]) if row[4] else None,
+                    open_date=(
+                        datetime.fromisoformat(row[3]) if row[3] else None
+                    ),
+                    close_date=(
+                        datetime.fromisoformat(row[4]) if row[4] else None
+                    ),
                     open_rate=row[5] or 0.0,
                     close_rate=row[6],
                     amount=row[7] or 0.0,
@@ -332,7 +337,9 @@ def query_open_positions(db_path: Path) -> list[Position]:
                     current_price=entry_price,  # Would need live price API
                     amount=amount,
                     stake_amount=stake_amount,
-                    open_date=datetime.fromisoformat(row[6]) if row[6] else None,
+                    open_date=(
+                        datetime.fromisoformat(row[6]) if row[6] else None
+                    ),
                     unrealized_pnl=0.0,  # Would calculate with current price
                     unrealized_pnl_pct=0.0,
                 )
@@ -387,7 +394,11 @@ def query_pnl_summary(db_path: Path) -> dict:
             ).fetchone()[0]
         )
 
-        win_rate = (winning_trades / closed_trades * 100) if closed_trades > 0 else 0.0
+        win_rate = (
+            (winning_trades / closed_trades * 100)
+            if closed_trades > 0
+            else 0.0
+        )
 
         # Average profit
         avg_profit = total_profit / closed_trades if closed_trades > 0 else 0.0
@@ -424,7 +435,10 @@ def find_bot_processes() -> dict[str, Optional[int]]:
     try:
         # Find freqtrade processes
         result = subprocess.run(
-            ["pgrep", "-f", "freqtrade"], capture_output=True, text=True, timeout=5
+            ["pgrep", "-f", "freqtrade"],
+            capture_output=True,
+            text=True,
+            timeout=5,
         )
 
         if result.returncode == 0:
@@ -719,13 +733,31 @@ def get_onchain_signals() -> list[OnChainSignal]:
         # Return mock data for demo
         signals = [
             OnChainSignal(
-                "BTC", "buy", "accumulation", "neutral", 0.6, "medium", int(time.time())
+                "BTC",
+                "buy",
+                "accumulation",
+                "neutral",
+                0.6,
+                "medium",
+                int(time.time()),
             ),
             OnChainSignal(
-                "ETH", "neutral", "neutral", "positive", 0.1, "low", int(time.time())
+                "ETH",
+                "neutral",
+                "neutral",
+                "positive",
+                0.1,
+                "low",
+                int(time.time()),
             ),
             OnChainSignal(
-                "XMR", "buy", "accumulation", "negative", 0.8, "high", int(time.time())
+                "XMR",
+                "buy",
+                "accumulation",
+                "negative",
+                0.8,
+                "high",
+                int(time.time()),
             ),
         ]
 
@@ -747,7 +779,9 @@ def emergency_stop_all():
             return True, "Emergency stop executed successfully"
         else:
             # Fallback: kill all freqtrade processes
-            subprocess.run(["pkill", "-f", "--", "freqtrade"], check=True, timeout=10)
+            subprocess.run(
+                ["pkill", "-f", "--", "freqtrade"], check=True, timeout=10
+            )
             return True, "All freqtrade processes terminated"
     except Exception as e:
         logger.error(f"Emergency stop failed: {e}")
@@ -767,7 +801,10 @@ def set_manual_kill_switch(active: bool) -> tuple[bool, str]:
             )
             if stopped:
                 return True, "Kill switch activated and bots stopped"
-            return False, "Kill switch activated, but emergency-stop script failed"
+            return (
+                False,
+                "Kill switch activated, but emergency-stop script failed",
+            )
 
         breaker.deactivate_manual_kill_switch()
         return True, "Kill switch deactivated"
@@ -780,7 +817,9 @@ def toggle_bot(bot_name: str, action: str) -> tuple[bool, str]:
     """Toggle bot on/off."""
     try:
         # Find bot config
-        bot_config = next((b for b in BOT_CONFIGS if b["name"] == bot_name), None)
+        bot_config = next(
+            (b for b in BOT_CONFIGS if b["name"] == bot_name), None
+        )
         if not bot_config:
             return False, f"Bot {bot_name} not found"
 
@@ -802,7 +841,9 @@ def toggle_bot(bot_name: str, action: str) -> tuple[bool, str]:
         elif action == "start":
             # Start the bot (paper or live)
             script_name = (
-                "run-paper.sh" if bot_config["mode"] == "paper" else "run-live.sh"
+                "run-paper.sh"
+                if bot_config["mode"] == "paper"
+                else "run-live.sh"
             )
             script_path = SCRIPTS_DIR / script_name
 
@@ -886,7 +927,9 @@ def render_sidebar():
         st.markdown("---")
 
         # Emergency stop
-        if st.button("🚨 EMERGENCY STOP", type="primary", use_container_width=True):
+        if st.button(
+            "🚨 EMERGENCY STOP", type="primary", use_container_width=True
+        ):
             success, message = emergency_stop_all()
             if success:
                 st.success(message)
@@ -915,7 +958,9 @@ def render_sidebar():
         st.markdown("---")
 
         # Last update
-        st.caption(f"Last update: {datetime.now(UTC).strftime('%H:%M:%S')} UTC")
+        st.caption(
+            f"Last update: {datetime.now(UTC).strftime('%H:%M:%S')} UTC"
+        )
 
         return page
 
@@ -986,10 +1031,13 @@ def render_overview_page():
         st.metric("Consecutive Losses", breaker_state.consecutive_losses)
     with c3:
         st.metric(
-            "Position Multiplier", f"{breaker_state.position_size_multiplier:.2f}x"
+            "Position Multiplier",
+            f"{breaker_state.position_size_multiplier:.2f}x",
         )
     with c4:
-        entry_state = "Blocked" if breaker_state.stop_new_entries else "Allowed"
+        entry_state = (
+            "Blocked" if breaker_state.stop_new_entries else "Allowed"
+        )
         st.metric("New Entries", entry_state)
 
     if breaker_state.last_trigger_message:
@@ -1006,13 +1054,16 @@ def render_overview_page():
         st.metric("Volatility", regime_state.volatility_regime)
     with r3:
         st.metric(
-            "Position Multiplier", f"{regime_state.position_size_multiplier:.2f}x"
+            "Position Multiplier",
+            f"{regime_state.position_size_multiplier:.2f}x",
         )
     with r4:
         st.metric("Override", "ON" if regime_state.manual_override else "OFF")
 
     if regime_state.active_strategies:
-        st.caption("Active strategies: " + ", ".join(regime_state.active_strategies))
+        st.caption(
+            "Active strategies: " + ", ".join(regime_state.active_strategies)
+        )
     if regime_state.next_check_at:
         st.caption(f"Next regime check: {regime_state.next_check_at}")
 
@@ -1107,7 +1158,9 @@ def render_bots_page():
                         st.rerun()
 
             # Bot details
-            db_path = get_db_path(bot["strategy"], bot["exchange"], bot["mode"])
+            db_path = get_db_path(
+                bot["strategy"], bot["exchange"], bot["mode"]
+            )
             pnl = query_pnl_summary(db_path)
 
             col1, col2, col3, col4 = st.columns(4)
@@ -1237,7 +1290,9 @@ def render_trades_page():
                         else "-"
                     ),
                     "P&L %": (
-                        f"{trade.close_profit:.2f}%" if trade.close_profit else "-"
+                        f"{trade.close_profit:.2f}%"
+                        if trade.close_profit
+                        else "-"
                     ),
                     "Status": "Open" if trade.is_open else "Closed",
                     "Exit Reason": trade.exit_reason or "-",
@@ -1301,13 +1356,10 @@ def render_onchain_page():
         with target_col:
             # Determine color based on combined score
             if signal.combined_score > 0.3:
-                color = "green"
                 signal_text = "BULLISH"
             elif signal.combined_score < -0.3:
-                color = "red"
                 signal_text = "BEARISH"
             else:
-                color = "gray"
                 signal_text = "NEUTRAL"
 
             st.markdown(f"### {signal.symbol}")
@@ -1418,7 +1470,8 @@ def render_system_page():
         col1, col2, col3 = st.columns(3)
         with col1:
             st.metric(
-                "Monitor Status", "Healthy" if endpoint_status.healthy else "Unhealthy"
+                "Monitor Status",
+                "Healthy" if endpoint_status.healthy else "Unhealthy",
             )
         with col2:
             st.metric(
@@ -1451,9 +1504,13 @@ def render_system_page():
     with b1:
         st.metric("Active", "Yes" if breaker_state.active else "No")
     with b2:
-        st.metric("Kill Switch", "ON" if breaker_state.manual_kill_switch else "OFF")
+        st.metric(
+            "Kill Switch", "ON" if breaker_state.manual_kill_switch else "OFF"
+        )
     with b3:
-        st.metric("VIX Spike", "Yes" if breaker_state.vix_spike_detected else "No")
+        st.metric(
+            "VIX Spike", "Yes" if breaker_state.vix_spike_detected else "No"
+        )
     with b4:
         st.metric("API Errors", breaker_state.api_error_count)
 
