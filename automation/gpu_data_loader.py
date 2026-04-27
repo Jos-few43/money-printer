@@ -633,6 +633,7 @@ def load_and_process_for_backtest(
 # Debug helper
 def _gpu_kernel():
     """Dummy function to trigger GPU kernel compilation."""
+
     a = cp.ones(10)
     b = cp.ones(10)
     return (a + b).sum()
