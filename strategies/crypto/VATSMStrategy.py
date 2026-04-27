@@ -47,6 +47,7 @@ class VATSMStrategy(IStrategy):
 
     Timeframe: 4h
     """
+
     INTERFACE_VERSION = 3
 
     timeframe = "4h"
@@ -75,24 +76,41 @@ class VATSMStrategy(IStrategy):
     # Hyperopt parameters
     buy_lookback = IntParameter(12, 24, default=18, space="buy")
     buy_vol_window = IntParameter(14, 30, default=20, space="buy")
-    buy_mom_threshold = DecimalParameter(0.5, 3.0, default=1.0, decimals=1, space="buy")
+    buy_mom_threshold = DecimalParameter(
+        0.5, 3.0, default=1.0, decimals=1, space="buy"
+    )
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
-        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period": 24,
+            "trade_limit": 3,
+            "stop_duration": 60,
+        },
     ]
 
     def informative_pairs(self):
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         # Precompute ROC for all lookback values (12-24)
         for lookback in range(12, 25):
             dataframe[f"roc_{lookback}"] = (
-                (dataframe["close"] - dataframe["close"].shift(lookback))
-                / dataframe["close"].shift(lookback)
-            )
+                dataframe["close"] - dataframe["close"].shift(lookback)
+            ) / dataframe["close"].shift(lookback)
 
         # Precompute realized volatility for all window values (14-30)
         pct_change = dataframe["close"].pct_change()
@@ -104,7 +122,9 @@ class VATSMStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         lookback = self.buy_lookback.value
         vol_win = self.buy_vol_window.value
         threshold = self.buy_mom_threshold.value
@@ -118,9 +138,11 @@ class VATSMStrategy(IStrategy):
         dataframe.loc[
             (
                 # Normalized momentum exceeds threshold
-                (norm_mom > threshold) &
+                (norm_mom > threshold)
+                &
                 # Momentum was positive on previous candle too (confirmation)
-                (norm_mom.shift(1) > 0) &
+                (norm_mom.shift(1) > 0)
+                &
                 # Volume present
                 (dataframe["volume"] > 0)
             ),
@@ -129,7 +151,9 @@ class VATSMStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         lookback = self.buy_lookback.value
         vol_win = self.buy_vol_window.value
 
@@ -141,8 +165,9 @@ class VATSMStrategy(IStrategy):
         dataframe.loc[
             (
                 # Normalized momentum crosses below zero
-                (norm_mom < 0) &
-                (norm_mom.shift(1) >= 0) &
+                (norm_mom < 0)
+                & (norm_mom.shift(1) >= 0)
+                &
                 # Volume present
                 (dataframe["volume"] > 0)
             ),

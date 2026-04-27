@@ -71,15 +71,31 @@ class SqueezeRevStrategy(IStrategy):
     rsi_exit = IntParameter(55, 75, default=65, space="sell")
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
-        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period": 24,
+            "trade_limit": 3,
+            "stop_duration": 60,
+        },
     ]
 
     def informative_pairs(self):
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         typical = qtpylib.typical_price(dataframe)
 
         # Bollinger Bands (fixed 20, 2.0)
@@ -96,16 +112,17 @@ class SqueezeRevStrategy(IStrategy):
 
         # Squeeze detection: BB inside KC
         dataframe["squeeze_on"] = (
-            (dataframe["bb_lowerband"] > dataframe["kc_lower"])
-            & (dataframe["bb_upperband"] < dataframe["kc_upper"])
-        )
+            dataframe["bb_lowerband"] > dataframe["kc_lower"]
+        ) & (dataframe["bb_upperband"] < dataframe["kc_upper"])
 
         # RSI (fixed 14)
         dataframe["rsi"] = ta.RSI(dataframe, timeperiod=14)
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
                 dataframe["squeeze_on"]
@@ -118,7 +135,9 @@ class SqueezeRevStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
                 (~dataframe["squeeze_on"])

@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
-import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -121,12 +120,16 @@ class StrategyRotator:
             rows = cursor.fetchall()
             if not rows or len(rows) < 5:  # Need minimum trades
                 logger.warning(
-                    "Insufficient trades for %s (need 5, got %d)", strategy, len(rows)
+                    "Insufficient trades for %s (need 5, got %d)",
+                    strategy,
+                    len(rows),
                 )
                 return None
 
             pnls = np.array([r["pnl"] for r in rows])
-            returns = np.array([r["pnl_pct"] for r in rows if r["pnl_pct"] is not None])
+            returns = np.array(
+                [r["pnl_pct"] for r in rows if r["pnl_pct"] is not None]
+            )
 
             if len(returns) < 5:
                 return None
@@ -216,7 +219,9 @@ class StrategyRotator:
             kelly = (p * b - q) / b if b > 0 else 0
 
             # Apply fraction and bounds
-            kelly = max(0, min(kelly * self.kelly_fraction, self.max_allocation))
+            kelly = max(
+                0, min(kelly * self.kelly_fraction, self.max_allocation)
+            )
 
             return kelly
         finally:
@@ -278,9 +283,11 @@ class StrategyRotator:
                     strategy=strategy,
                     target_weight=kelly,
                     current_weight=self.current_allocations.get(strategy, 0),
-                    kelly_fraction=kelly / self.kelly_fraction
-                    if self.kelly_fraction > 0
-                    else 0,
+                    kelly_fraction=(
+                        kelly / self.kelly_fraction
+                        if self.kelly_fraction > 0
+                        else 0
+                    ),
                     adjustment_reason=reason,
                 )
             )
@@ -298,7 +305,10 @@ class StrategyRotator:
         now = datetime.utcnow()
 
         # Check if rotation needed
-        if self.last_rotation and (now - self.last_rotation) < self.rotation_interval:
+        if (
+            self.last_rotation
+            and (now - self.last_rotation) < self.rotation_interval
+        ):
             logger.info("Rotation not due yet (last: %s)", self.last_rotation)
             return []
 
@@ -330,9 +340,9 @@ class StrategyRotator:
         allocations = self.calculate_allocations()
 
         return {
-            "last_rotation": self.last_rotation.isoformat()
-            if self.last_rotation
-            else None,
+            "last_rotation": (
+                self.last_rotation.isoformat() if self.last_rotation else None
+            ),
             "next_rotation": (
                 (self.last_rotation + self.rotation_interval).isoformat()
                 if self.last_rotation
@@ -353,9 +363,9 @@ class StrategyRotator:
     def save_state(self, path: str = "rotation_state.json"):
         """Save rotation state to file."""
         state = {
-            "last_rotation": self.last_rotation.isoformat()
-            if self.last_rotation
-            else None,
+            "last_rotation": (
+                self.last_rotation.isoformat() if self.last_rotation else None
+            ),
             "current_allocations": self.current_allocations,
             "config": {
                 "rotation_interval_hours": self.rotation_interval.total_seconds()

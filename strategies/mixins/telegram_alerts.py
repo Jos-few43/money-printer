@@ -33,7 +33,9 @@ class TelegramAlertsMixin:
         exit_reason: str,
         direction: str = "exit",
     ) -> str:
-        emoji = self.get_telegram_emoji(direction=direction, profit_pct=profit_pct)
+        emoji = self.get_telegram_emoji(
+            direction=direction, profit_pct=profit_pct
+        )
         return (
             f"{emoji} {pair} | Profit: {profit_pct:+.2f}%\n"
             f"Entry: {entry_price:.8f} | Exit: {exit_price:.8f}\n"

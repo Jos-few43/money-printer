@@ -10,8 +10,6 @@ Tests for:
 """
 
 import pytest
-from unittest.mock import MagicMock, patch
-import math
 
 from risk_management.position_sizing import PositionSizer, PositionSizeResult
 
@@ -138,7 +136,9 @@ class TestFixedFractional:
     def test_various_inputs(
         self, portfolio_value, entry_price, stop_loss, risk_per_trade
     ):
-        sizer = PositionSizer(method="fixed_fractional", risk_per_trade=risk_per_trade)
+        sizer = PositionSizer(
+            method="fixed_fractional", risk_per_trade=risk_per_trade
+        )
         result = sizer.calculate(
             portfolio_value=portfolio_value,
             entry_price=entry_price,

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import pickle
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -115,7 +115,9 @@ class DataCollector:
         price_cols = set(price_df.columns)
         if not self.REQUIRED_PRICE_COLUMNS.issubset(price_cols):
             missing = sorted(self.REQUIRED_PRICE_COLUMNS - price_cols)
-            raise ValueError(f"Price source is missing required columns: {missing}")
+            raise ValueError(
+                f"Price source is missing required columns: {missing}"
+            )
 
         merged = price_df.copy()
         for source_name, frame in resolved.items():
@@ -145,7 +147,9 @@ class DataCollector:
     ) -> pd.DataFrame:
         core_cols = {"open", "high", "low", "close", "volume"}
         rename_map = {
-            col: f"{source_name}_{col}" for col in frame.columns if col not in core_cols
+            col: f"{source_name}_{col}"
+            for col in frame.columns
+            if col not in core_cols
         }
 
         prefixed = frame.rename(columns=rename_map)
@@ -186,7 +190,11 @@ class LSTMModelArtifact:
         output_activation = (
             "sigmoid" if self.problem_type == "classification" else "linear"
         )
-        loss = "binary_crossentropy" if self.problem_type == "classification" else "mse"
+        loss = (
+            "binary_crossentropy"
+            if self.problem_type == "classification"
+            else "mse"
+        )
 
         model = Sequential(
             [
@@ -207,7 +215,9 @@ class LSTMModelArtifact:
             batch_size=batch_size,
             verbose=0,
             callbacks=[
-                EarlyStopping(monitor="val_loss", patience=3, restore_best_weights=True)
+                EarlyStopping(
+                    monitor="val_loss", patience=3, restore_best_weights=True
+                )
             ],
         )
 
@@ -256,7 +266,9 @@ class LSTMModelArtifact:
     @classmethod
     def load(cls, meta_path: Path) -> "LSTMModelArtifact":
         if not HAS_TENSORFLOW:
-            raise RuntimeError("TensorFlow not installed; cannot load LSTM model")
+            raise RuntimeError(
+                "TensorFlow not installed; cannot load LSTM model"
+            )
 
         from tensorflow.keras.models import load_model
 
@@ -328,7 +340,9 @@ class ModelRegistry:
 
     def latest(self, target: str) -> ModelMetadata | None:
         entries = [
-            entry for entry in self._load_registry() if entry["target"] == target
+            entry
+            for entry in self._load_registry()
+            if entry["target"] == target
         ]
         if not entries:
             return None
@@ -347,9 +361,7 @@ class ModelRegistry:
         return bundle
 
     def _new_version(self, target: str) -> str:
-        return (
-            f"{target}-{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}-{uuid4().hex[:6]}"
-        )
+        return f"{target}-{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}-{uuid4().hex[:6]}"
 
     def _load_registry(self) -> list[dict[str, Any]]:
         with self.registry_path.open("r", encoding="utf-8") as handle:
@@ -434,7 +446,9 @@ class PricePredictionTrainer:
         report_path = self.config.model_dir / "model_comparison_report.csv"
         if not comparison.empty:
             comparison.to_csv(report_path, index=False)
-        return TrainingSummary(best_models=best_models, comparison_report=comparison)
+        return TrainingSummary(
+            best_models=best_models, comparison_report=comparison
+        )
 
     def load_model_for_target(self, target: str) -> dict[str, Any]:
         metadata = self.model_registry.latest(target)
@@ -455,9 +469,9 @@ class PricePredictionTrainer:
 
         if metadata.algorithm == "lstm":
             artifact = model
-            aligned = features.reindex(columns=artifact.feature_columns).replace(
-                [np.inf, -np.inf], np.nan
-            )
+            aligned = features.reindex(
+                columns=artifact.feature_columns
+            ).replace([np.inf, -np.inf], np.nan)
             aligned = aligned.fillna(method="ffill").fillna(method="bfill")
             return artifact.predict_aligned(aligned)
 
@@ -595,12 +609,18 @@ class PricePredictionTrainer:
             if problem_type == "classification":
                 fold_metrics.append(
                     {
-                        "accuracy": float(accuracy_score(y_true_eval, y_pred_eval)),
+                        "accuracy": float(
+                            accuracy_score(y_true_eval, y_pred_eval)
+                        ),
                         "precision": float(
-                            precision_score(y_true_eval, y_pred_eval, zero_division=0)
+                            precision_score(
+                                y_true_eval, y_pred_eval, zero_division=0
+                            )
                         ),
                         "recall": float(
-                            recall_score(y_true_eval, y_pred_eval, zero_division=0)
+                            recall_score(
+                                y_true_eval, y_pred_eval, zero_division=0
+                            )
                         ),
                     }
                 )
@@ -775,9 +795,12 @@ class PricePredictionTrainer:
     ) -> TrainedModelResult:
         if problem_type == "classification":
             return max(
-                results, key=lambda item: item.cv_metrics.get("accuracy", -np.inf)
+                results,
+                key=lambda item: item.cv_metrics.get("accuracy", -np.inf),
             )
-        return min(results, key=lambda item: item.cv_metrics.get("rmse", np.inf))
+        return min(
+            results, key=lambda item: item.cv_metrics.get("rmse", np.inf)
+        )
 
     def _build_targets(self, df: pd.DataFrame) -> dict[str, pd.Series]:
         horizon = self.config.target_horizon
@@ -787,7 +810,9 @@ class PricePredictionTrainer:
         direction = (future_return > 0).astype(float)
         return_magnitude = future_return.abs()
         volatility_forecast = (
-            returns.rolling(self.config.volatility_window).std().shift(-horizon)
+            returns.rolling(self.config.volatility_window)
+            .std()
+            .shift(-horizon)
         )
 
         return {
@@ -796,7 +821,9 @@ class PricePredictionTrainer:
             TARGET_VOLATILITY: volatility_forecast,
         }
 
-    def _prepare_feature_matrix(self, feature_df: pd.DataFrame) -> pd.DataFrame:
+    def _prepare_feature_matrix(
+        self, feature_df: pd.DataFrame
+    ) -> pd.DataFrame:
         numeric = feature_df.select_dtypes(include=[np.number]).copy()
         numeric = numeric.replace([np.inf, -np.inf], np.nan)
         numeric = numeric.dropna(axis=1, how="all")

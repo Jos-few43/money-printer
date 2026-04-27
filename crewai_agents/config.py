@@ -1,5 +1,4 @@
-import os
-from typing import List, Dict
+from typing import List
 from dataclasses import dataclass
 
 
@@ -47,7 +46,12 @@ AGENTS = {
         backstory="""You specialize in data engineering for financial systems. 
         You have expertise in pandas, numpy, database optimization, and real-time data streaming.
         You focus on data quality, validation, and performance.""",
-        tools=["file_read", "file_write", "python_execution", "database_query"],
+        tools=[
+            "file_read",
+            "file_write",
+            "python_execution",
+            "database_query",
+        ],
         allow_delegation=True,
     ),
     "devops_engineer": AgentConfig(

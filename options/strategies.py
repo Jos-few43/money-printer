@@ -1,7 +1,7 @@
 """Options strategy builders."""
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from enum import Enum
 from typing import Literal
 
@@ -116,7 +116,9 @@ class StrategyBuilder:
             Strategy object
         """
         T = self._time_to_expiry(days_to_expiry)
-        put_premium = self._price_option(current_price, strike, T, volatility, "put")
+        put_premium = self._price_option(
+            current_price, strike, T, volatility, "put"
+        )
 
         stock_leg = Leg(
             option_type="call",
@@ -168,7 +170,9 @@ class StrategyBuilder:
             Strategy object
         """
         T = self._time_to_expiry(days_to_expiry)
-        call_premium = self._price_option(current_price, strike, T, volatility, "call")
+        call_premium = self._price_option(
+            current_price, strike, T, volatility, "call"
+        )
 
         stock_leg = Leg(
             option_type="call",
@@ -222,8 +226,12 @@ class StrategyBuilder:
             Strategy object
         """
         T = self._time_to_expiry(days_to_expiry)
-        call_premium = self._price_option(current_price, strike, T, volatility, "call")
-        put_premium = self._price_option(current_price, strike, T, volatility, "put")
+        call_premium = self._price_option(
+            current_price, strike, T, volatility, "call"
+        )
+        put_premium = self._price_option(
+            current_price, strike, T, volatility, "put"
+        )
 
         call_leg = Leg(
             option_type="call",

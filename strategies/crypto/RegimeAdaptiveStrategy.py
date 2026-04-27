@@ -1,13 +1,11 @@
 # pragma pylint: disable=missing-docstring, invalid-name, pointless-string-statement
 # isort: skip_file
 # --- Do not remove these imports ---
-import numpy as np
-import pandas as pd
 from pandas import DataFrame
 from freqtrade.strategy import IStrategy, DecimalParameter, IntParameter
 from freqtrade.persistence import Trade
 from datetime import datetime, timedelta
-from typing import Optional, Tuple, Union
+from typing import Optional
 import logging
 
 # Import our macro indicators
@@ -16,8 +14,6 @@ import sys
 sys.path.insert(0, "/home/yish/money-printer")
 from macro_indicators.regime import (
     EconomicRegimeClassifier,
-    FedPolicyTracker,
-    YieldCurveAnalyzer,
 )
 
 logger = logging.getLogger(__name__)
@@ -82,9 +78,23 @@ class RegimeAdaptiveStrategy(IStrategy):
     atr_period = IntParameter(10, 20, default=14, space="buy")
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
-        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period": 24,
+            "trade_limit": 3,
+            "stop_duration": 60,
+        },
     ]
 
     def __init__(self, config: dict) -> None:
@@ -188,7 +198,10 @@ class RegimeAdaptiveStrategy(IStrategy):
         adjusted_stake = proposed_stake * self.regime_adjustment_factor
 
         # Additional adjustment for volatility regime
-        if self.current_regime and self.current_regime.crypto_impact_score < -0.3:
+        if (
+            self.current_regime
+            and self.current_regime.crypto_impact_score < -0.3
+        ):
             # High risk regime, further reduce
             adjusted_stake *= 0.8
 
@@ -202,7 +215,9 @@ class RegimeAdaptiveStrategy(IStrategy):
 
         return adjusted_stake
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Generate indicators based on current regime
         """
@@ -240,22 +255,33 @@ class RegimeAdaptiveStrategy(IStrategy):
         # Adjust buy/sell thresholds based on regime
         regime_mult = self.regime_adjustment_factor
 
-        dataframe["rsi_buy_threshold"] = self.rsi_buy_threshold.value * regime_mult
-        dataframe["rsi_sell_threshold"] = self.rsi_sell_threshold.value / regime_mult
+        dataframe["rsi_buy_threshold"] = (
+            self.rsi_buy_threshold.value * regime_mult
+        )
+        dataframe["rsi_sell_threshold"] = (
+            self.rsi_sell_threshold.value / regime_mult
+        )
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Generate entry signals with regime awareness
         """
         conditions = []
 
         # Dynamic entry based on regime
-        if self.current_regime and self.current_regime.regime == "recession_risk":
+        if (
+            self.current_regime
+            and self.current_regime.regime == "recession_risk"
+        ):
             # Very conservative - only strongest signals
             conditions.append(dataframe["rsi"] < 25)
-            conditions.append(dataframe["close"] < dataframe["bb_lower"] * 0.99)
+            conditions.append(
+                dataframe["close"] < dataframe["bb_lower"] * 0.99
+            )
             conditions.append(dataframe["macdhist"] > 0)
         elif self.current_regime and self.current_regime.regime == "slowdown":
             # Conservative
@@ -267,17 +293,23 @@ class RegimeAdaptiveStrategy(IStrategy):
             conditions.append(dataframe["rsi"] < self.rsi_buy_threshold.value)
             conditions.append(dataframe["close"] < dataframe["bb_lower"])
             conditions.append(dataframe["macd"] > dataframe["macdsignal"])
-            conditions.append(dataframe["macdhist"] > -0.5)  # MACD not too negative
+            conditions.append(
+                dataframe["macdhist"] > -0.5
+            )  # MACD not too negative
 
         # Volume filter
         conditions.append(dataframe["volume"] > 0)
 
         if conditions:
-            dataframe.loc[reduce(lambda x, y: x & y, conditions), "enter_long"] = 1
+            dataframe.loc[
+                reduce(lambda x, y: x & y, conditions), "enter_long"
+            ] = 1
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Generate exit signals
         """
@@ -296,7 +328,9 @@ class RegimeAdaptiveStrategy(IStrategy):
         conditions.append(dataframe["volume"] > 0)
 
         if conditions:
-            dataframe.loc[reduce(lambda x, y: x & y, conditions), "exit_long"] = 1
+            dataframe.loc[
+                reduce(lambda x, y: x & y, conditions), "exit_long"
+            ] = 1
 
         return dataframe
 

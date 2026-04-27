@@ -268,8 +268,12 @@ def build_log_entry(
         "from": weekly.from_date,
         "to": weekly.to_date,
         "reserve_pct": reserve_pct,
-        "reserve_usd": round(result.reserve_usd, 2) if result.reserve_usd else 0.0,
-        "xmr_amount": round(result.xmr_amount, 6) if result.xmr_amount else None,
+        "reserve_usd": (
+            round(result.reserve_usd, 2) if result.reserve_usd else 0.0
+        ),
+        "xmr_amount": (
+            round(result.xmr_amount, 6) if result.xmr_amount else None
+        ),
         "xmr_price": round(result.xmr_price, 4) if result.xmr_price else None,
         "message": result.message,
         "db_files": weekly.db_files,
@@ -287,7 +291,9 @@ def run(dry_run: bool, verbose: bool = False) -> ReserveResult:
 
     dbs = find_trade_dbs(base_dir)
     if not dbs:
-        log.warning("No Freqtrade SQLite databases found under %s/user_data/", base_dir)
+        log.warning(
+            "No Freqtrade SQLite databases found under %s/user_data/", base_dir
+        )
         return ReserveResult(
             action="skipped",
             xmr_amount=None,
@@ -323,7 +329,9 @@ def run(dry_run: bool, verbose: bool = False) -> ReserveResult:
             message=msg,
         )
         log_entry = build_log_entry(result.action, weekly, result, RESERVE_PCT)
-        log_to_file(base_dir / "user_data/logs/reserve-rebalance.log", log_entry)
+        log_to_file(
+            base_dir / "user_data/logs/reserve-rebalance.log", log_entry
+        )
         return result
 
     reserve_usd = weekly.total_profit_abs * (RESERVE_PCT / 100.0)
@@ -352,7 +360,9 @@ def run(dry_run: bool, verbose: bool = False) -> ReserveResult:
             message=msg,
         )
         log_entry = build_log_entry(result.action, weekly, result, RESERVE_PCT)
-        log_to_file(base_dir / "user_data/logs/reserve-rebalance.log", log_entry)
+        log_to_file(
+            base_dir / "user_data/logs/reserve-rebalance.log", log_entry
+        )
         return result
 
     if dry_run:
@@ -370,7 +380,9 @@ def run(dry_run: bool, verbose: bool = False) -> ReserveResult:
             message=msg,
         )
         log_entry = build_log_entry(result.action, weekly, result, RESERVE_PCT)
-        log_to_file(base_dir / "user_data/logs/reserve-rebalance.log", log_entry)
+        log_to_file(
+            base_dir / "user_data/logs/reserve-rebalance.log", log_entry
+        )
         return result
 
     # Live execution
@@ -403,7 +415,9 @@ def main() -> int:
         ),
     )
     parser.add_argument(
-        "--dry-run", action="store_true", help="Simulate without placing an order"
+        "--dry-run",
+        action="store_true",
+        help="Simulate without placing an order",
     )
     parser.add_argument(
         "-v", "--verbose", action="store_true", help="Enable debug logging"

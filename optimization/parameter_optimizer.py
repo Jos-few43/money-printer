@@ -20,7 +20,7 @@ import os
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from itertools import product
@@ -94,7 +94,9 @@ class ParameterOptimizer:
         output_root: str | Path = "user_data/hyperopt_results/automated",
     ) -> None:
         self.project_root = Path(project_root).resolve()
-        self.default_hyperopt_config = self._resolve_path(default_hyperopt_config)
+        self.default_hyperopt_config = self._resolve_path(
+            default_hyperopt_config
+        )
         self.output_root = self._resolve_path(output_root)
         self.strategy_path = self._resolve_path("strategies/crypto")
 
@@ -132,7 +134,9 @@ class ParameterOptimizer:
         if not jobs:
             return []
 
-        worker_count = max_workers or min(len(jobs), max(1, os.cpu_count() or 1))
+        worker_count = max_workers or min(
+            len(jobs), max(1, os.cpu_count() or 1)
+        )
         results: list[OptimizationResult] = []
 
         with ThreadPoolExecutor(max_workers=worker_count) as executor:
@@ -159,10 +163,14 @@ class ParameterOptimizer:
 
         return sorted(results, key=lambda item: item.strategy)
 
-    def discover_strategy_parameters(self, strategy: str) -> list[ParameterSpec]:
+    def discover_strategy_parameters(
+        self, strategy: str
+    ) -> list[ParameterSpec]:
         strategy_file = self.strategy_path / f"{strategy}.py"
         if not strategy_file.exists():
-            raise FileNotFoundError(f"Strategy file not found: {strategy_file}")
+            raise FileNotFoundError(
+                f"Strategy file not found: {strategy_file}"
+            )
 
         module = ast.parse(strategy_file.read_text(encoding="utf-8"))
         specs: list[ParameterSpec] = []
@@ -217,7 +225,9 @@ class ParameterOptimizer:
             "started_at": result.started_at,
             "completed_at": result.completed_at,
         }
-        output_path.write_text(json.dumps(output_payload, indent=2), encoding="utf-8")
+        output_path.write_text(
+            json.dumps(output_payload, indent=2), encoding="utf-8"
+        )
         return output_path
 
     def generate_report(
@@ -342,7 +352,9 @@ class ParameterOptimizer:
 
         best_params = self._extract_params(best_candidate)
         best_metrics = self._extract_metrics(best_candidate)
-        best_score = self._score_candidate(best_metrics, objective, drawdown_limit_pct)
+        best_score = self._score_candidate(
+            best_metrics, objective, drawdown_limit_pct
+        )
 
         completed_at = datetime.utcnow().isoformat()
         result = OptimizationResult(
@@ -389,7 +401,9 @@ class ParameterOptimizer:
         grid_points_per_numeric: int,
     ) -> OptimizationResult:
         started_at = datetime.utcnow().isoformat()
-        run_dir = self._build_run_dir(job.strategy, objective, OptimizationMethod.GRID)
+        run_dir = self._build_run_dir(
+            job.strategy, objective, OptimizationMethod.GRID
+        )
         run_dir.mkdir(parents=True, exist_ok=True)
 
         specs = self.discover_strategy_parameters(job.strategy)
@@ -404,7 +418,9 @@ class ParameterOptimizer:
             for spec in specs
         }
         param_names = list(values_by_param.keys())
-        grid_rows = list(product(*(values_by_param[name] for name in param_names)))
+        grid_rows = list(
+            product(*(values_by_param[name] for name in param_names))
+        )
 
         iterations: list[dict[str, Any]] = []
         best_payload: Optional[dict[str, Any]] = None
@@ -418,7 +434,9 @@ class ParameterOptimizer:
             metrics = self._evaluate_backtest_candidate(
                 job, run_dir, index, candidate_params
             )
-            score = self._score_candidate(metrics, objective, drawdown_limit_pct)
+            score = self._score_candidate(
+                metrics, objective, drawdown_limit_pct
+            )
 
             payload = {
                 "index": index,
@@ -433,7 +451,9 @@ class ParameterOptimizer:
                 best_payload = payload
 
         if best_payload is None:
-            raise RuntimeError("Grid search produced no candidate evaluations.")
+            raise RuntimeError(
+                "Grid search produced no candidate evaluations."
+            )
 
         completed_at = datetime.utcnow().isoformat()
         result = OptimizationResult(
@@ -481,7 +501,9 @@ class ParameterOptimizer:
                     job.strategy: candidate_params,
                 }
             }
-            temp_cfg_path.write_text(json.dumps(temp_cfg, indent=2), encoding="utf-8")
+            temp_cfg_path.write_text(
+                json.dumps(temp_cfg, indent=2), encoding="utf-8"
+            )
 
             cmd = [
                 "freqtrade",
@@ -533,7 +555,9 @@ class ParameterOptimizer:
                 "enable_protections": job.enable_protections,
             }
 
-        payload = json.loads(self.default_hyperopt_config.read_text(encoding="utf-8"))
+        payload = json.loads(
+            self.default_hyperopt_config.read_text(encoding="utf-8")
+        )
         payload.update(
             {
                 "spaces": list(job.spaces),
@@ -589,7 +613,9 @@ class ParameterOptimizer:
         best_candidate: Optional[dict[str, Any]] = None
         for candidate in candidates:
             metrics = self._extract_metrics(candidate)
-            score = self._score_candidate(metrics, objective, drawdown_limit_pct)
+            score = self._score_candidate(
+                metrics, objective, drawdown_limit_pct
+            )
             if score > best_score:
                 best_score = score
                 best_candidate = candidate
@@ -662,7 +688,8 @@ class ParameterOptimizer:
 
         if not iterations:
             output_path.write_text(
-                "No iterations available for convergence plot.\n", encoding="utf-8"
+                "No iterations available for convergence plot.\n",
+                encoding="utf-8",
             )
             return
 
@@ -676,7 +703,9 @@ class ParameterOptimizer:
         fig, ax = plt.subplots(figsize=(9, 4))
         xs = list(range(1, len(scores) + 1))
         ax.plot(xs, scores, label="score", color="#7aa2f7", alpha=0.55)
-        ax.plot(xs, best_so_far, label="best-so-far", color="#e0af68", linewidth=2)
+        ax.plot(
+            xs, best_so_far, label="best-so-far", color="#e0af68", linewidth=2
+        )
         ax.set_title("Optimization Convergence")
         ax.set_xlabel("Iteration")
         ax.set_ylabel("Objective Score")
@@ -743,7 +772,10 @@ class ParameterOptimizer:
             if points <= 1 or math.isclose(low, high):
                 return [float(spec.default)]
 
-            values = [low + (high - low) * idx / (points - 1) for idx in range(points)]
+            values = [
+                low + (high - low) * idx / (points - 1)
+                for idx in range(points)
+            ]
             decimals = 4 if spec.decimals is None else spec.decimals
             rounded = sorted({round(value, decimals) for value in values})
             return rounded
@@ -757,7 +789,9 @@ class ParameterOptimizer:
         call: ast.Call,
     ) -> Optional[ParameterSpec]:
         kwargs = {
-            kw.arg: self._literal_eval(kw.value) for kw in call.keywords if kw.arg
+            kw.arg: self._literal_eval(kw.value)
+            for kw in call.keywords
+            if kw.arg
         }
 
         if fn_name == "BooleanParameter":
@@ -773,7 +807,9 @@ class ParameterOptimizer:
             if not isinstance(choices, (list, tuple)):
                 return None
             choice_list = list(choices)
-            default = kwargs.get("default", choice_list[0] if choice_list else None)
+            default = kwargs.get(
+                "default", choice_list[0] if choice_list else None
+            )
             return ParameterSpec(
                 name=name,
                 kind=fn_name,
@@ -845,7 +881,9 @@ def _build_default_logger() -> None:
 if __name__ == "__main__":
     _build_default_logger()
     optimizer = ParameterOptimizer()
-    demo_job = OptimizationJob(strategy="BollingerBounceStrategy", exchange="kraken")
+    demo_job = OptimizationJob(
+        strategy="BollingerBounceStrategy", exchange="kraken"
+    )
     LOGGER.info(
         "ParameterOptimizer ready. Example:\n"
         "optimizer.optimize(demo_job, objective=OptimizationObjective.SHARPE, "

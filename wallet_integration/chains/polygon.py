@@ -27,7 +27,9 @@ class PolygonStaking:
 
             for delegation in delegations:
                 validator = delegation.get("validatorAddress", "")
-                amount = Decimal(str(delegation.get("amount", 0))) / Decimal(10**18)
+                amount = Decimal(str(delegation.get("amount", 0))) / Decimal(
+                    10**18
+                )
 
                 # Get validator APY
                 validator_info = self._get_validator_info(validator)

@@ -70,19 +70,39 @@ class RSIBBStrategy(IStrategy):
     # --- Hyperopt parameters (thresholds only — indicators use fixed params) ---
     rsi_oversold = IntParameter(20, 40, default=30, space="buy")
     rsi_neutral = IntParameter(45, 65, default=50, space="sell")
-    buy_bb_width_min = DecimalParameter(0.01, 0.10, default=0.03, decimals=2, space="buy")
-    volume_factor = DecimalParameter(0.8, 2.0, default=1.0, decimals=1, space="buy")
+    buy_bb_width_min = DecimalParameter(
+        0.01, 0.10, default=0.03, decimals=2, space="buy"
+    )
+    volume_factor = DecimalParameter(
+        0.8, 2.0, default=1.0, decimals=1, space="buy"
+    )
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
-        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period": 24,
+            "trade_limit": 3,
+            "stop_duration": 60,
+        },
     ]
 
     def informative_pairs(self):
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         # Fixed BB(20, 2.0) — same as BollingerBounce
         bollinger = qtpylib.bollinger_bands(
             qtpylib.typical_price(dataframe), window=20, stds=2
@@ -102,13 +122,18 @@ class RSIBBStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
                 (dataframe["rsi"] < self.rsi_oversold.value)
                 & (dataframe["close"] < dataframe["bb_lowerband"])
                 & (dataframe["bb_width"] >= self.buy_bb_width_min.value)
-                & (dataframe["volume"] > dataframe["volume_sma_20"] * self.volume_factor.value)
+                & (
+                    dataframe["volume"]
+                    > dataframe["volume_sma_20"] * self.volume_factor.value
+                )
                 & (dataframe["volume"] > 0)
             ),
             "enter_long",
@@ -116,10 +141,16 @@ class RSIBBStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         dataframe.loc[
             (
-                (qtpylib.crossed_above(dataframe["rsi"], self.rsi_neutral.value))
+                (
+                    qtpylib.crossed_above(
+                        dataframe["rsi"], self.rsi_neutral.value
+                    )
+                )
                 | (dataframe["close"] > dataframe["bb_upperband"])
             )
             & (dataframe["volume"] > 0),

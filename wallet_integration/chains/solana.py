@@ -55,7 +55,9 @@ class SolanaStaking:
                     .get("delegation", {})
                 )
                 voter = delegated.get("voter", "")
-                stake_amount = Decimal(str(delegated.get("stake", 0))) / Decimal(10**9)
+                stake_amount = Decimal(
+                    str(delegated.get("stake", 0))
+                ) / Decimal(10**9)
 
                 # Get validator APY
                 validator_info = self._get_validator_info(voter)
@@ -113,7 +115,9 @@ class SolanaStaking:
                 "Stake11111111111111111111111111111111111111",
                 {
                     "encoding": "jsonParsed",
-                    "filters": [{"memcmp": {"offset": 12, "bytes": wallet_address}}],
+                    "filters": [
+                        {"memcmp": {"offset": 12, "bytes": wallet_address}}
+                    ],
                 },
             ],
         }

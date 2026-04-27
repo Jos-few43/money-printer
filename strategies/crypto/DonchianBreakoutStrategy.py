@@ -47,6 +47,7 @@ class DonchianBreakoutStrategy(IStrategy):
 
     Timeframe: 4h
     """
+
     INTERFACE_VERSION = 3
 
     # Optimal timeframe for the strategy.
@@ -90,12 +91,28 @@ class DonchianBreakoutStrategy(IStrategy):
     buy_channel_length = IntParameter(10, 30, default=20, space="buy")
     sell_channel_length = IntParameter(5, 15, default=10, space="sell")
     buy_adx_threshold = IntParameter(15, 30, default=20, space="buy")
-    buy_volume_factor = DecimalParameter(1.0, 3.0, default=1.5, decimals=1, space="buy")
+    buy_volume_factor = DecimalParameter(
+        1.0, 3.0, default=1.5, decimals=1, space="buy"
+    )
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
-        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period": 24,
+            "trade_limit": 3,
+            "stop_duration": 60,
+        },
     ]
 
     def informative_pairs(self):
@@ -111,7 +128,9 @@ class DonchianBreakoutStrategy(IStrategy):
         """
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Adds several different TA indicators to the given DataFrame
 
@@ -124,8 +143,12 @@ class DonchianBreakoutStrategy(IStrategy):
         """
         # Donchian channels for all hyperopt-searchable lengths (5–30)
         for length in range(5, 31):
-            dataframe[f"dc_upper_{length}"] = dataframe["high"].rolling(window=length).max()
-            dataframe[f"dc_lower_{length}"] = dataframe["low"].rolling(window=length).min()
+            dataframe[f"dc_upper_{length}"] = (
+                dataframe["high"].rolling(window=length).max()
+            )
+            dataframe[f"dc_lower_{length}"] = (
+                dataframe["low"].rolling(window=length).min()
+            )
 
         # ADX (period=14) — trend strength filter
         dataframe["adx"] = ta.ADX(dataframe, timeperiod=14)
@@ -135,7 +158,9 @@ class DonchianBreakoutStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Based on TA indicators, populates the entry signal for the given dataframe
         :param dataframe: DataFrame
@@ -147,11 +172,17 @@ class DonchianBreakoutStrategy(IStrategy):
         dataframe.loc[
             (
                 # Close breaks above the previous candle's Donchian upper channel
-                (dataframe["close"] > dataframe[buy_upper].shift(1)) &
+                (dataframe["close"] > dataframe[buy_upper].shift(1))
+                &
                 # ADX confirms a trending market
-                (dataframe["adx"] > self.buy_adx_threshold.value) &
+                (dataframe["adx"] > self.buy_adx_threshold.value)
+                &
                 # Volume exceeds the scaled SMA threshold
-                (dataframe["volume"] > dataframe["volume_sma"] * self.buy_volume_factor.value) &
+                (
+                    dataframe["volume"]
+                    > dataframe["volume_sma"] * self.buy_volume_factor.value
+                )
+                &
                 # Make sure Volume is not 0
                 (dataframe["volume"] > 0)
             ),
@@ -160,7 +191,9 @@ class DonchianBreakoutStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Based on TA indicators, populates the exit signal for the given dataframe
         :param dataframe: DataFrame
@@ -172,7 +205,8 @@ class DonchianBreakoutStrategy(IStrategy):
         dataframe.loc[
             (
                 # Close falls below the previous candle's Donchian lower channel
-                (dataframe["close"] < dataframe[sell_lower].shift(1)) &
+                (dataframe["close"] < dataframe[sell_lower].shift(1))
+                &
                 # Make sure Volume is not 0
                 (dataframe["volume"] > 0)
             ),

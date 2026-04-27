@@ -15,8 +15,8 @@ Features:
 import numpy as np
 import pandas as pd
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, Union
-from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Tuple
+from datetime import datetime
 from collections import defaultdict
 import logging
 from sklearn.decomposition import PCA, FastICA
@@ -98,7 +98,9 @@ class FactorExtractor:
         if self.method == "pca":
             self.model = PCA(n_components=self.n_factors)
             factors = self.model.fit_transform(scaled_returns)
-            self.explained_variance_ratio = self.model.explained_variance_ratio_
+            self.explained_variance_ratio = (
+                self.model.explained_variance_ratio_
+            )
 
             # Name factors by explained variance
             total_var = sum(self.explained_variance_ratio)
@@ -136,7 +138,9 @@ class FactorExtractor:
         scaled_returns = self.scaler.transform(returns_df)
         factors = self.model.transform(scaled_returns)
 
-        return pd.DataFrame(factors, index=returns_df.index, columns=self.factor_names)
+        return pd.DataFrame(
+            factors, index=returns_df.index, columns=self.factor_names
+        )
 
     def get_factor_loadings(self, returns_df: pd.DataFrame) -> pd.DataFrame:
         """
@@ -189,7 +193,9 @@ class FactorRegression:
         results = {}
 
         # Align data
-        aligned_data = pd.concat([asset_returns, self.factors_df], axis=1).dropna()
+        aligned_data = pd.concat(
+            [asset_returns, self.factors_df], axis=1
+        ).dropna()
 
         if len(aligned_data) < self.factors_df.shape[1] + 2:
             logger.warning(f"Insufficient data for {asset_returns.name}")
@@ -217,7 +223,9 @@ class FactorRegression:
 
         # Standard errors and t-stats
         try:
-            var_beta = mse * np.linalg.inv(X_with_const.T @ X_with_const).diagonal()
+            var_beta = (
+                mse * np.linalg.inv(X_with_const.T @ X_with_const).diagonal()
+            )
             se_beta = np.sqrt(var_beta)
             t_stats = beta / se_beta
             p_values = 2 * (1 - stats.t.cdf(np.abs(t_stats), n - k - 1))
@@ -340,7 +348,9 @@ class MarketNeutralStrategy:
         mu = np.array([expected_returns.get(a, 0) for a in assets])
 
         # Simple approach: Rank by expected return, go long top/bottom
-        if expected_returns and not all(v == 0 for v in expected_returns.values()):
+        if expected_returns and not all(
+            v == 0 for v in expected_returns.values()
+        ):
             sorted_assets = sorted(
                 expected_returns.items(), key=lambda x: x[1], reverse=True
             )
@@ -359,10 +369,12 @@ class MarketNeutralStrategy:
 
         # Equal weight within long/short
         long_weight = min(
-            self.max_single_position, 1.0 / len(long_assets) if long_assets else 0
+            self.max_single_position,
+            1.0 / len(long_assets) if long_assets else 0,
         )
         short_weight = min(
-            self.max_single_position, 1.0 / len(short_assets) if short_assets else 0
+            self.max_single_position,
+            1.0 / len(short_assets) if short_assets else 0,
         )
 
         long_weights = {a: long_weight for a in long_assets}
@@ -379,7 +391,9 @@ class MarketNeutralStrategy:
             scale_short = avg_size / total_short
 
             long_weights = {k: v * scale_long for k, v in long_weights.items()}
-            short_weights = {k: v * scale_short for k, v in short_weights.items()}
+            short_weights = {
+                k: v * scale_short for k, v in short_weights.items()
+            }
 
         # Calculate portfolio metrics
         all_weights = {**long_weights, **short_weights}
@@ -391,13 +405,16 @@ class MarketNeutralStrategy:
         if factor_exposures is not None:
             for factor in factor_exposures.columns:
                 factor_neutrality[factor] = sum(
-                    all_weights.get(asset, 0) * factor_exposures.loc[asset, factor]
+                    all_weights.get(asset, 0)
+                    * factor_exposures.loc[asset, factor]
                     for asset in assets
                     if asset in factor_exposures.index
                 )
 
         # Calculate expected return and volatility
-        expected_ret = sum(all_weights.get(a, 0) * mu[i] for i, a in enumerate(assets))
+        expected_ret = sum(
+            all_weights.get(a, 0) * mu[i] for i, a in enumerate(assets)
+        )
 
         w = np.array([all_weights.get(a, 0) for a in assets])
         expected_vol = np.sqrt(w @ risk_model @ w)
@@ -455,11 +472,15 @@ class MarketNeutralStrategy:
 class RiskAttribution:
     """Attribute portfolio risk to factors"""
 
-    def __init__(self, factor_exposures: pd.DataFrame, factor_covariance: pd.DataFrame):
+    def __init__(
+        self, factor_exposures: pd.DataFrame, factor_covariance: pd.DataFrame
+    ):
         self.factor_exposures = factor_exposures
         self.factor_covariance = factor_covariance
 
-    def attribute_risk(self, portfolio_weights: Dict[str, float]) -> Dict[str, float]:
+    def attribute_risk(
+        self, portfolio_weights: Dict[str, float]
+    ) -> Dict[str, float]:
         """
         Attribute portfolio risk to each factor
 
@@ -470,7 +491,9 @@ class RiskAttribution:
         weights = np.array([portfolio_weights.get(a, 0) for a in assets])
 
         # Filter to assets with factor data
-        available_assets = [a for a in assets if a in self.factor_exposures.index]
+        available_assets = [
+            a for a in assets if a in self.factor_exposures.index
+        ]
         if not available_assets:
             return {}
 
@@ -494,7 +517,9 @@ class RiskAttribution:
 
         return {
             factor: contribution / total_variance
-            for factor, contribution in zip(exposures.columns, factor_contributions)
+            for factor, contribution in zip(
+                exposures.columns, factor_contributions
+            )
         }
 
     def get_risk_report(self, portfolio_weights: Dict[str, float]) -> Dict:
@@ -519,9 +544,11 @@ class RiskAttribution:
             "factor_attribution": sorted_attribution,
             "risk_concentration_hhi": hhi,
             "effective_factors": n_eff,
-            "dominant_factor": max(attribution.items(), key=lambda x: abs(x[1]))
-            if attribution
-            else None,
+            "dominant_factor": (
+                max(attribution.items(), key=lambda x: abs(x[1]))
+                if attribution
+                else None
+            ),
         }
 
 
@@ -568,7 +595,10 @@ def construct_value_factor(
     if fundamentals:
         # Use inverse of P/E (earnings yield)
         value_scores = pd.Series(
-            {asset: 1 / pe if pe > 0 else 0 for asset, pe in fundamentals.items()}
+            {
+                asset: 1 / pe if pe > 0 else 0
+                for asset, pe in fundamentals.items()
+            }
         )
     else:
         # Proxy: long-term underperformance
@@ -580,7 +610,9 @@ def construct_value_factor(
 
 def construct_size_factor(market_caps: Dict[str, float]) -> pd.Series:
     """Construct size factor (log market cap)"""
-    return pd.Series({asset: np.log(cap) for asset, cap in market_caps.items()})
+    return pd.Series(
+        {asset: np.log(cap) for asset, cap in market_caps.items()}
+    )
 
 
 def construct_volatility_factor(
@@ -622,7 +654,8 @@ if __name__ == "__main__":
     correlation = 0.7
     returns = np.random.multivariate_normal(
         mean=[0.001] * 5,
-        cov=np.eye(5) * 0.02**2 + (np.ones((5, 5)) - np.eye(5)) * 0.01**2 * correlation,
+        cov=np.eye(5) * 0.02**2
+        + (np.ones((5, 5)) - np.eye(5)) * 0.01**2 * correlation,
         size=len(dates),
     )
 
@@ -643,11 +676,15 @@ if __name__ == "__main__":
     print("\n=== Factor Regression ===")
     regression = FactorRegression(factor_returns)
     exposures = regression.regress_all_assets(returns_df)
-    print(f"\nSample exposures for BTC:\n{exposures[exposures['asset'] == 'BTC']}")
+    print(
+        f"\nSample exposures for BTC:\n{exposures[exposures['asset'] == 'BTC']}"
+    )
 
     # Market-neutral portfolio
     print("\n=== Market-Neutral Portfolio ===")
-    strategy = MarketNeutralStrategy(target_exposure=0.0, max_gross_exposure=2.0)
+    strategy = MarketNeutralStrategy(
+        target_exposure=0.0, max_gross_exposure=2.0
+    )
 
     portfolio = strategy.construct_portfolio(
         returns_df=returns_df, factor_exposures=loadings
@@ -661,7 +698,7 @@ if __name__ == "__main__":
 
     # Backtest
     backtest_results = strategy.backtest_portfolio(portfolio, returns_df)
-    print(f"\nBacktest results:")
+    print("\nBacktest results:")
     print(f"Total return: {backtest_results['returns'].sum():.2%}")
     print(
         f"Sharpe ratio: {backtest_results['returns'].mean() / backtest_results['returns'].std() * np.sqrt(252):.2f}"

@@ -104,7 +104,9 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
     buy_rsi_lower = IntParameter(20, 40, default=35, space="buy")  # was 35
     buy_rsi_upper = IntParameter(30, 50, default=37, space="buy")  # was 45
     buy_adx_threshold = IntParameter(15, 30, default=29, space="buy")  # was 20
-    sell_rsi_threshold = IntParameter(55, 75, default=75, space="sell")  # was 65
+    sell_rsi_threshold = IntParameter(
+        55, 75, default=75, space="sell"
+    )  # was 65
 
     protections = [
         {
@@ -145,12 +147,16 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
             f"RSI: {rsi_val:.1f} | MACD Hist: {macd_hist:.6f}"
         )
         self.dp.send_msg(message)
-        self.on_telegram_alert(message, context={"pair": pair, "direction": direction})
+        self.on_telegram_alert(
+            message, context={"pair": pair, "direction": direction}
+        )
 
     def informative_pairs(self):
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Adds RSI, MACD, and ADX indicators to the DataFrame.
 
@@ -162,7 +168,9 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
         if GPU_ENGINE is not None and GPU_ENGINE.is_available():
             try:
                 indicators_needed = ["rsi", "macd", "adx"]
-                dataframe = GPU_ENGINE.process_dataframe(dataframe, indicators_needed)
+                dataframe = GPU_ENGINE.process_dataframe(
+                    dataframe, indicators_needed
+                )
                 # Plus DI / Minus DI not in GPU engine yet - compute separately
                 dataframe["plus_di"] = ta.PLUS_DI(dataframe, timeperiod=14)
                 dataframe["minus_di"] = ta.MINUS_DI(dataframe, timeperiod=14)
@@ -175,7 +183,9 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
 
         # MACD — (12, 26, 9) standard parameters
         # Translates to ~1h equivalent sensitivity when on 5m candles
-        macd_result = ta.MACD(dataframe, fastperiod=12, slowperiod=26, signalperiod=9)
+        macd_result = ta.MACD(
+            dataframe, fastperiod=12, slowperiod=26, signalperiod=9
+        )
         dataframe["macd"] = macd_result["macd"]
         dataframe["macd_signal"] = macd_result["macdsignal"]
         dataframe["macd_hist"] = macd_result["macdhist"]
@@ -187,7 +197,9 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Entry signal: RSI in oversold zone + MACD bullish crossover + ADX confirms trend.
 
@@ -204,12 +216,13 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
             )
             & (
                 # MACD line crosses above signal line (bullish momentum)
-                qtpylib.crossed_above(dataframe["macd"], dataframe["macd_signal"])
+                qtpylib.crossed_above(
+                    dataframe["macd"], dataframe["macd_signal"]
+                )
             )
             &
             # ADX confirms trend is present (not sideways chop)
-            (dataframe["adx"] > self.buy_adx_threshold.value)
-            &
+            (dataframe["adx"] > self.buy_adx_threshold.value) &
             # Volume confirms the move
             (dataframe["volume"] > 0),
             "enter_long",
@@ -227,7 +240,9 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Exit signal: RSI overbought OR MACD bearish crossover OR trend exhaustion.
 
@@ -240,10 +255,11 @@ class RSIMACDStrategy(TelegramAlertsMixin, IStrategy):
             (dataframe["rsi"] > self.sell_rsi_threshold.value)
             | (
                 # MACD bearish crossover (momentum shifting down)
-                qtpylib.crossed_below(dataframe["macd"], dataframe["macd_signal"])
-            )
-            |  # ADX drops — trend losing strength
-            (dataframe["adx"] < 15) & (dataframe["volume"] > 0),
+                qtpylib.crossed_below(
+                    dataframe["macd"], dataframe["macd_signal"]
+                )
+            )  # ADX drops — trend losing strength
+            | (dataframe["adx"] < 15) & (dataframe["volume"] > 0),
             "exit_long",
         ] = 1
 

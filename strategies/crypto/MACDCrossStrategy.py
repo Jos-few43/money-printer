@@ -102,9 +102,23 @@ class MACDCrossStrategy(IStrategy):
     buy_ema_trend_filter = BooleanParameter(default=False, space="buy")
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
-        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period": 24,
+            "trade_limit": 3,
+            "stop_duration": 60,
+        },
     ]
 
     def informative_pairs(self):
@@ -120,7 +134,9 @@ class MACDCrossStrategy(IStrategy):
         """
         return []
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Adds several different TA indicators to the given DataFrame
 
@@ -138,7 +154,9 @@ class MACDCrossStrategy(IStrategy):
                     "macd",
                     "ema_21",
                 ]  # ema_21 as proxy for ema200 range
-                dataframe = GPU_ENGINE.process_dataframe(dataframe, indicators_needed)
+                dataframe = GPU_ENGINE.process_dataframe(
+                    dataframe, indicators_needed
+                )
                 # Calculate EMA200 specifically
                 dataframe["ema200"] = ta.EMA(dataframe, timeperiod=200)
                 return dataframe
@@ -156,7 +174,9 @@ class MACDCrossStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Based on TA indicators, populates the entry signal for the given dataframe
         :param dataframe: DataFrame
@@ -168,7 +188,9 @@ class MACDCrossStrategy(IStrategy):
         if self.buy_macd_enabled.value:
             # MACD line crosses above signal line
             conditions.append(
-                qtpylib.crossed_above(dataframe["macd"], dataframe["macdsignal"])
+                qtpylib.crossed_above(
+                    dataframe["macd"], dataframe["macdsignal"]
+                )
             )
             # Histogram is positive (momentum confirmation)
             conditions.append(dataframe["macdhist"] > 0)
@@ -188,7 +210,9 @@ class MACDCrossStrategy(IStrategy):
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """
         Based on TA indicators, populates the exit signal for the given dataframe
         :param dataframe: DataFrame
@@ -200,7 +224,9 @@ class MACDCrossStrategy(IStrategy):
         if self.sell_macd_enabled.value:
             # MACD line crosses below signal line
             conditions.append(
-                qtpylib.crossed_below(dataframe["macd"], dataframe["macdsignal"])
+                qtpylib.crossed_below(
+                    dataframe["macd"], dataframe["macdsignal"]
+                )
             )
 
         # Always require non-zero volume

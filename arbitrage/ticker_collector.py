@@ -2,10 +2,8 @@ import sqlite3
 import time
 import logging
 import signal
-import sys
 from dataclasses import dataclass
 from .coinbase_data import CoinbaseDataFetcher
-
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +141,9 @@ class TickerCollector:
         )
         conn.commit()
         conn.close()
-        logger.info("Flushed %d snapshots to %s", len(self._buffer), self.db_path)
+        logger.info(
+            "Flushed %d snapshots to %s", len(self._buffer), self.db_path
+        )
         self._buffer.clear()
 
     def collect(self):
@@ -185,7 +185,9 @@ class TickerCollector:
         self._flush()
         logger.info("Collector stopped")
 
-    def get_latest(self, exchange: str, pair: str, limit: int = 100) -> list[dict]:
+    def get_latest(
+        self, exchange: str, pair: str, limit: int = 100
+    ) -> list[dict]:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.execute(
             """

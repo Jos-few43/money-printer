@@ -9,14 +9,9 @@ Tests for:
 - Transaction handling
 """
 
-import pytest
 import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
-import tempfile
-import os
-
-from tests.conftest import temp_db, db_connection
 
 
 class TestDatabaseInitialization:
@@ -104,7 +99,7 @@ class TestTradeOperations:
                 VALUES (?, ?, ?, ?, ?, ?)
             """,
                 (
-                    f"BTC/USDT" if i < 2 else "ETH/USDT",
+                    "BTC/USDT" if i < 2 else "ETH/USDT",
                     "binanceus",
                     "buy",
                     0.1,
@@ -139,11 +134,20 @@ class TestTradeOperations:
             INSERT INTO trades (pair, exchange, side, amount, price, timestamp)
             VALUES (?, ?, ?, ?, ?, ?)
         """,
-            ("BTC/USDT", "kraken", "buy", 0.1, 50000.0, datetime.utcnow().isoformat()),
+            (
+                "BTC/USDT",
+                "kraken",
+                "buy",
+                0.1,
+                50000.0,
+                datetime.utcnow().isoformat(),
+            ),
         )
         db_connection.commit()
 
-        cursor.execute("SELECT * FROM trades WHERE exchange = ?", ("binanceus",))
+        cursor.execute(
+            "SELECT * FROM trades WHERE exchange = ?", ("binanceus",)
+        )
         binance_trades = cursor.fetchall()
         assert len(binance_trades) == 1
 
@@ -258,7 +262,8 @@ class TestSignalOperations:
         db_connection.commit()
 
         cursor.execute(
-            "SELECT * FROM signals WHERE pair = ? AND signal = ?", ("BTC/USDT", "buy")
+            "SELECT * FROM signals WHERE pair = ? AND signal = ?",
+            ("BTC/USDT", "buy"),
         )
         buy_signals = cursor.fetchall()
         assert len(buy_signals) == 1
@@ -366,7 +371,9 @@ class TestTransactionHandling:
 class TestQueryPerformance:
     def test_index_on_pair(self, db_connection):
         cursor = db_connection.cursor()
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_trades_pair ON trades(pair)")
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_trades_pair ON trades(pair)"
+        )
         db_connection.commit()
         cursor.execute("PRAGMA index_list(trades)")
         indexes = cursor.fetchall()
@@ -386,7 +393,9 @@ class TestQueryPerformance:
 
     def test_query_with_index(self, db_connection):
         cursor = db_connection.cursor()
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_trades_pair ON trades(pair)")
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_trades_pair ON trades(pair)"
+        )
         db_connection.commit()
 
         for i in range(100):

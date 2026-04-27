@@ -87,7 +87,8 @@ class ArbitrageScanner:
         self._ccxt_clients: dict[str, Any] = {}
         self._coinbase_fetcher = CoinbaseDataFetcher()
         self._alerter = TelegramAlerter(
-            bot_token=telegram_bot_token or os.getenv("TELEGRAM_BOT_TOKEN", ""),
+            bot_token=telegram_bot_token
+            or os.getenv("TELEGRAM_BOT_TOKEN", ""),
             chat_id=telegram_chat_id or os.getenv("TELEGRAM_CHAT_ID", ""),
         )
 
@@ -99,13 +100,14 @@ class ArbitrageScanner:
             if exchange_name == "coinbase":
                 continue
             exchange_cls = getattr(ccxt, exchange_name)
-            self._ccxt_clients[exchange_name] = exchange_cls({"enableRateLimit": True})
+            self._ccxt_clients[exchange_name] = exchange_cls(
+                {"enableRateLimit": True}
+            )
 
     def _init_db(self) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute(
-                """
+            conn.execute("""
                 CREATE TABLE IF NOT EXISTS arbitrage_opportunities (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     timestamp TEXT NOT NULL,
@@ -123,10 +125,8 @@ class ArbitrageScanner:
                     paper_trade INTEGER NOT NULL,
                     details_json TEXT NOT NULL
                 )
-                """
-            )
-            conn.execute(
-                """
+                """)
+            conn.execute("""
                 CREATE TABLE IF NOT EXISTS paper_trades (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     timestamp TEXT NOT NULL,
@@ -137,8 +137,7 @@ class ArbitrageScanner:
                     expected_profit_usd REAL NOT NULL,
                     status TEXT NOT NULL
                 )
-                """
-            )
+                """)
             conn.commit()
 
     def _ticker_with_latency(
@@ -151,15 +150,25 @@ class ArbitrageScanner:
         try:
             if exchange == "coinbase":
                 ticker = self._coinbase_fetcher.fetch_ticker(pair)
-                order_book = self._coinbase_fetcher.fetch_order_book(pair, limit=20)
+                order_book = self._coinbase_fetcher.fetch_order_book(
+                    pair, limit=20
+                )
             else:
                 client = self._ccxt_clients[exchange]
-                params = {"type": market_type} if market_type == "margin" else {}
+                params = (
+                    {"type": market_type} if market_type == "margin" else {}
+                )
                 ticker = client.fetch_ticker(pair, params)
-                order_book = client.fetch_order_book(pair, limit=20, params=params)
+                order_book = client.fetch_order_book(
+                    pair, limit=20, params=params
+                )
         except Exception as exc:
             logger.debug(
-                "Ticker fetch failed for %s %s %s: %s", exchange, market_type, pair, exc
+                "Ticker fetch failed for %s %s %s: %s",
+                exchange,
+                market_type,
+                pair,
+                exc,
             )
             return None
 
@@ -185,7 +194,9 @@ class ArbitrageScanner:
         for market_type in self.market_types:
             for exchange in self.exchanges:
                 for pair in self.pairs:
-                    snapshot = self._ticker_with_latency(exchange, pair, market_type)
+                    snapshot = self._ticker_with_latency(
+                        exchange, pair, market_type
+                    )
                     if snapshot is None:
                         continue
                     snapshots[market_type][pair].append(snapshot)
@@ -225,7 +236,10 @@ class ArbitrageScanner:
 
     def _fee_pct(self, exchange: str, market_type: str) -> float:
         return (
-            self.FEES.get(market_type, {}).get(exchange, {}).get("taker", 0.002) * 100
+            self.FEES.get(market_type, {})
+            .get(exchange, {})
+            .get("taker", 0.002)
+            * 100
         )
 
     def _scan_simple(
@@ -260,17 +274,28 @@ class ArbitrageScanner:
                                 quantity=base_qty,
                             )
 
-                            effective_buy = buy_leg.ask * (1 + buy_slippage / 100)
-                            effective_sell = sell_leg.bid * (1 - sell_slippage / 100)
+                            effective_buy = buy_leg.ask * (
+                                1 + buy_slippage / 100
+                            )
+                            effective_sell = sell_leg.bid * (
+                                1 - sell_slippage / 100
+                            )
                             gross_pct = (
-                                (effective_sell - effective_buy) / effective_buy * 100
+                                (effective_sell - effective_buy)
+                                / effective_buy
+                                * 100
                             )
 
-                            buy_fee = self._fee_pct(buy_leg.exchange, market_type)
-                            sell_fee = self._fee_pct(sell_leg.exchange, market_type)
+                            buy_fee = self._fee_pct(
+                                buy_leg.exchange, market_type
+                            )
+                            sell_fee = self._fee_pct(
+                                sell_leg.exchange, market_type
+                            )
                             net_pct = gross_pct - buy_fee - sell_fee
                             latency_gap = abs(
-                                buy_leg.fetch_latency_ms - sell_leg.fetch_latency_ms
+                                buy_leg.fetch_latency_ms
+                                - sell_leg.fetch_latency_ms
                             )
 
                             opportunities.append(
@@ -283,7 +308,8 @@ class ArbitrageScanner:
                                     gross_profit_pct=gross_pct,
                                     net_profit_pct=net_pct,
                                     total_fees_pct=buy_fee + sell_fee,
-                                    total_slippage_pct=buy_slippage + sell_slippage,
+                                    total_slippage_pct=buy_slippage
+                                    + sell_slippage,
                                     latency_ms=latency_gap,
                                     trade_size_usd=self.trade_size_usd,
                                     details={
@@ -325,7 +351,9 @@ class ArbitrageScanner:
             exchange_map: dict[str, dict[str, MarketSnapshot]] = {}
             for pair_snaps in by_pair.values():
                 for snap in pair_snaps:
-                    exchange_map.setdefault(snap.exchange, {})[snap.pair] = snap
+                    exchange_map.setdefault(snap.exchange, {})[
+                        snap.pair
+                    ] = snap
 
             for exchange, pair_snaps in exchange_map.items():
                 for quote in quote_candidates:
@@ -370,7 +398,9 @@ class ArbitrageScanner:
                             / max(pair_snaps[f"BTC/{quote}"].ask, 1e-9),
                         )
                         slippage = (
-                            btc_eth_slippage + eth_quote_slippage + quote_btc_slippage
+                            btc_eth_slippage
+                            + eth_quote_slippage
+                            + quote_btc_slippage
                         )
                         net_pct -= slippage
 
@@ -479,9 +509,9 @@ class ArbitrageScanner:
 
     def scan_once(self) -> list[ArbitrageOpportunity]:
         snapshots = self._fetch_market()
-        all_opportunities = self._scan_simple(snapshots) + self._scan_triangular(
+        all_opportunities = self._scan_simple(
             snapshots
-        )
+        ) + self._scan_triangular(snapshots)
 
         profitable = [
             opp
@@ -514,7 +544,8 @@ class ArbitrageScanner:
             except Exception as exc:
                 logger.exception("Scan failed: %s", exc)
                 self._alerter.send_error(
-                    f"Arbitrage scanner error: {exc}", strategy="arbitrage_scanner"
+                    f"Arbitrage scanner error: {exc}",
+                    strategy="arbitrage_scanner",
                 )
             time.sleep(interval_seconds)
 
@@ -525,8 +556,11 @@ if __name__ == "__main__":
         format="%(asctime)s %(levelname)s %(name)s - %(message)s",
     )
     scanner = ArbitrageScanner(
-        paper_trading=os.getenv("ARB_PAPER_TRADING", "true").lower() != "false",
-        profit_threshold_pct=float(os.getenv("ARB_PROFIT_THRESHOLD_PCT", "0.5")),
+        paper_trading=os.getenv("ARB_PAPER_TRADING", "true").lower()
+        != "false",
+        profit_threshold_pct=float(
+            os.getenv("ARB_PROFIT_THRESHOLD_PCT", "0.5")
+        ),
         trade_size_usd=float(os.getenv("ARB_TRADE_SIZE_USD", "1000")),
     )
     scanner.run_forever(

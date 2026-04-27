@@ -1,4 +1,5 @@
 """Backtest tab widgets."""
+
 from __future__ import annotations
 
 from textual.app import ComposeResult
@@ -11,7 +12,9 @@ class BacktestControls(Static):
     def compose(self) -> ComposeResult:
         yield Static("BACKTEST / HYPEROPT", classes="section-title")
         yield Label("Strategy:")
-        yield Select(discover_strategies(), id="bt-strategy", value=Select.BLANK)
+        yield Select(
+            discover_strategies(), id="bt-strategy", value=Select.BLANK
+        )
         yield Label("Exchange:")
         yield Select(
             discover_options("exchange", exclude_patterns=["live", "paper"]),
@@ -43,6 +46,7 @@ class BacktestOutput(Static):
 
 class BacktestResultsPanel(Static):
     """Shows structured backtest results after a run completes."""
+
     def compose(self) -> ComposeResult:
         yield Static("RESULTS", classes="section-title")
         yield Static("[dim]Run a backtest to see results[/]", id="bt-results")

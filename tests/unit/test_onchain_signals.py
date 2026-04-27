@@ -11,7 +11,6 @@ Tests for:
 
 import pytest
 from unittest.mock import MagicMock, patch
-from datetime import datetime
 import time
 
 from onchain.signal_provider import OnChainSignal, OnChainSignalProvider
@@ -133,7 +132,9 @@ class TestCombinedScoreCalculation:
             ("neutral", "neutral", "neutral", (-0.1, 0.1)),
         ],
     )
-    def test_various_signal_combinations(self, whale, flow, funding, expected_range):
+    def test_various_signal_combinations(
+        self, whale, flow, funding, expected_range
+    ):
         provider = OnChainSignalProvider()
         score = provider._calculate_combined_score(whale, flow, funding)
         assert expected_range[0] <= score <= expected_range[1]
@@ -213,7 +214,9 @@ class TestGetSignal:
         self, mock_flow_tracker, mock_funding_fetcher
     ):
         failing_whale = MagicMock()
-        failing_whale.fetch_recent_transactions.side_effect = Exception("API error")
+        failing_whale.fetch_recent_transactions.side_effect = Exception(
+            "API error"
+        )
 
         with patch.object(
             OnChainSignalProvider, "__init__", lambda self, **kwargs: None
@@ -342,7 +345,8 @@ class TestShouldEnter:
                     timestamp=int(time.time()),
                 )
                 assert (
-                    provider.should_enter("BTC/USDT", min_confidence="medium") is False
+                    provider.should_enter("BTC/USDT", min_confidence="medium")
+                    is False
                 )
 
 

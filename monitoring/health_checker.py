@@ -25,11 +25,11 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from notifications.telegram_alerts import TelegramAlerter
 
-
 # ---------------------------------------------------------------------------
 # Dynamic bot registry — reads from trading-ctl.sh's BOTS associative array
 # so we never go out of sync.
 # ---------------------------------------------------------------------------
+
 
 def _parse_trading_ctl_registry() -> list[dict[str, str]]:
     """Parse bot registry from trading-ctl.sh BOTS array.
@@ -44,24 +44,24 @@ def _parse_trading_ctl_registry() -> list[dict[str, str]]:
     bots = []
 
     # Match lines like:  [bb-kraken-live]="BollingerBounceStrategy:kraken:live:..."
-    pattern = re.compile(
-        r'\[([^\]]+)\]="([^"]+)"'
-    )
+    pattern = re.compile(r'\[([^\]]+)\]="([^"]+)"')
     for match in pattern.finditer(text):
         key = match.group(1)
         fields = match.group(2).split(":")
         if len(fields) < 7:
             continue
-        bots.append({
-            "key": key,
-            "strategy": fields[0],
-            "exchange": fields[1],
-            "mode": fields[2],
-            "exchange_cfg": fields[3],
-            "tier_cfg": fields[4],
-            "pairlist_cfg": fields[5],
-            "needs_keys": fields[6],
-        })
+        bots.append(
+            {
+                "key": key,
+                "strategy": fields[0],
+                "exchange": fields[1],
+                "mode": fields[2],
+                "exchange_cfg": fields[3],
+                "tier_cfg": fields[4],
+                "pairlist_cfg": fields[5],
+                "needs_keys": fields[6],
+            }
+        )
 
     return bots
 
@@ -132,7 +132,9 @@ class HealthChecker:
 
         # Load bot registry from trading-ctl.sh
         self._bot_registry = _parse_trading_ctl_registry()
-        self.logger.info("Loaded %d bots from trading-ctl registry", len(self._bot_registry))
+        self.logger.info(
+            "Loaded %d bots from trading-ctl registry", len(self._bot_registry)
+        )
 
         self._load_env_file()
         self.alerter = self._build_telegram_alerter()
@@ -167,8 +169,7 @@ class HealthChecker:
         self.user_data_dir.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(self.health_db_path)
         try:
-            conn.execute(
-                """
+            conn.execute("""
                 CREATE TABLE IF NOT EXISTS health_checks (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     timestamp TEXT NOT NULL,
@@ -181,14 +182,11 @@ class HealthChecker:
                     total_bots INTEGER NOT NULL,
                     checks_json TEXT NOT NULL
                 )
-                """
-            )
-            conn.execute(
-                """
+                """)
+            conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_health_checks_timestamp
                 ON health_checks(timestamp DESC)
-                """
-            )
+                """)
             conn.commit()
         finally:
             conn.close()
@@ -201,7 +199,9 @@ class HealthChecker:
         """PID file path matching trading-ctl.sh convention."""
         return self.user_data_dir / f".bot-{bot['key']}.pid"
 
-    def _is_bot_running(self, bot: dict[str, str]) -> tuple[bool, Optional[int]]:
+    def _is_bot_running(
+        self, bot: dict[str, str]
+    ) -> tuple[bool, Optional[int]]:
         """Check if bot is running via its PID file."""
         pid_file = self._pid_file_for(bot)
         if not pid_file.exists():
@@ -222,7 +222,10 @@ class HealthChecker:
             return False, "restart cooldown active"
 
         if bot["mode"] == "live":
-            return False, "auto-restart disabled for live bots (requires manual confirmation)"
+            return (
+                False,
+                "auto-restart disabled for live bots (requires manual confirmation)",
+            )
 
         ctl_path = self.scripts_dir / "trading-ctl.sh"
         if not ctl_path.exists():
@@ -240,7 +243,12 @@ class HealthChecker:
             self._last_restart_at[key] = now
             if completed.returncode == 0:
                 return True, completed.stdout.strip() or "restart succeeded"
-            return False, completed.stderr.strip() or completed.stdout.strip() or "restart failed"
+            return (
+                False,
+                completed.stderr.strip()
+                or completed.stdout.strip()
+                or "restart failed",
+            )
         except Exception as exc:
             return False, str(exc)
 
@@ -259,7 +267,10 @@ class HealthChecker:
             if not running:
                 continue
 
-            db_path = self.user_data_dir / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
+            db_path = (
+                self.user_data_dir
+                / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
+            )
             if not db_path.exists():
                 # Bot is running but no DB yet — might be freshly started
                 continue
@@ -274,7 +285,12 @@ class HealthChecker:
                 if row and row[0]:
                     last_activity = row[0]
                     if last_activity < cutoff_str:
-                        hours_ago = (datetime.now(UTC) - datetime.fromisoformat(last_activity.replace("Z", "+00:00"))).total_seconds() / 3600
+                        hours_ago = (
+                            datetime.now(UTC)
+                            - datetime.fromisoformat(
+                                last_activity.replace("Z", "+00:00")
+                            )
+                        ).total_seconds() / 3600
                         warnings.append(
                             f"Stale bot: {bot['key']} — no trade activity for {hours_ago:.0f}h"
                         )
@@ -306,20 +322,26 @@ class HealthChecker:
                 if restart_success:
                     running_bots += 1
                 else:
-                    severity = "CRITICAL" if bot["mode"] == "live" else "Bot down"
-                    failures.append(f"{severity}: {bot['key']} ({restart_message})")
+                    severity = (
+                        "CRITICAL" if bot["mode"] == "live" else "Bot down"
+                    )
+                    failures.append(
+                        f"{severity}: {bot['key']} ({restart_message})"
+                    )
 
-            bot_details.append({
-                "key": bot["key"],
-                "strategy": bot["strategy"],
-                "exchange": bot["exchange"],
-                "mode": bot["mode"],
-                "is_running": is_running or restart_success,
-                "pid": pid,
-                "restart_attempted": restart_attempted,
-                "restart_success": restart_success,
-                "restart_message": restart_message,
-            })
+            bot_details.append(
+                {
+                    "key": bot["key"],
+                    "strategy": bot["strategy"],
+                    "exchange": bot["exchange"],
+                    "mode": bot["mode"],
+                    "is_running": is_running or restart_success,
+                    "pid": pid,
+                    "restart_attempted": restart_attempted,
+                    "restart_success": restart_success,
+                    "restart_message": restart_message,
+                }
+            )
 
         # Check for stale bots
         stale_warnings = self._check_stale_bots()
@@ -331,7 +353,9 @@ class HealthChecker:
             "bots": bot_details,
         }, failures
 
-    def _check_exchange_connectivity(self) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    def _check_exchange_connectivity(
+        self,
+    ) -> tuple[dict[str, dict[str, Any]], list[str]]:
         failures: list[str] = []
         statuses: dict[str, dict[str, Any]] = {}
 
@@ -356,7 +380,9 @@ class HealthChecker:
                         "url": url,
                         "error": str(exc),
                     }
-                    failures.append(f"Exchange API unreachable: {exchange} ({exc})")
+                    failures.append(
+                        f"Exchange API unreachable: {exchange} ({exc})"
+                    )
 
         return statuses, failures
 
@@ -378,7 +404,9 @@ class HealthChecker:
                 db_results.append(
                     {"path": str(db_path), "ok": False, "error": str(exc)}
                 )
-                failures.append(f"Database connectivity failed: {db_path.name} ({exc})")
+                failures.append(
+                    f"Database connectivity failed: {db_path.name} ({exc})"
+                )
 
         return {
             "ok": len(failures) == 0,
@@ -459,7 +487,10 @@ class HealthChecker:
         paper_pnl = 0.0
 
         for bot in self._bot_registry:
-            db_path = self.user_data_dir / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
+            db_path = (
+                self.user_data_dir
+                / f"{bot['mode']}-{bot['strategy']}-{bot['exchange']}.sqlite"
+            )
             if not db_path.exists():
                 continue
 
@@ -521,7 +552,9 @@ class HealthChecker:
                 continue
 
         # Build message
-        win_rate = (total_winning / total_trades * 100) if total_trades > 0 else 0
+        win_rate = (
+            (total_winning / total_trades * 100) if total_trades > 0 else 0
+        )
         emoji = "📈" if total_pnl >= 0 else "📉"
 
         lines = [
@@ -534,15 +567,21 @@ class HealthChecker:
         if live_pnl != 0:
             lines.append(f"  Live: {live_pnl:+.2f} | Paper: {paper_pnl:+.2f}")
 
-        lines.extend([
-            f"<b>Trades:</b> {total_trades} ({total_winning} wins, {win_rate:.0f}% WR)",
-            f"<b>Open positions:</b> {open_positions}",
-            "",
-        ])
+        lines.extend(
+            [
+                f"<b>Trades:</b> {total_trades} ({total_winning} wins, {win_rate:.0f}% WR)",
+                f"<b>Open positions:</b> {open_positions}",
+                "",
+            ]
+        )
 
         # Running bot count
-        running_count = sum(1 for b in self._bot_registry if self._is_bot_running(b)[0])
-        lines.append(f"<b>Bots:</b> {running_count}/{len(self._bot_registry)} running")
+        running_count = sum(
+            1 for b in self._bot_registry if self._is_bot_running(b)[0]
+        )
+        lines.append(
+            f"<b>Bots:</b> {running_count}/{len(self._bot_registry)} running"
+        )
         lines.append("")
 
         if bot_summaries:
@@ -552,7 +591,9 @@ class HealthChecker:
             lines.append("<i>No trade activity today</i>")
 
         self.alerter._send_message("\n".join(lines))
-        self.logger.info("Daily digest sent: %d trades, P&L %+.2f", total_trades, total_pnl)
+        self.logger.info(
+            "Daily digest sent: %d trades, P&L %+.2f", total_trades, total_pnl
+        )
 
     # ------------------------------------------------------------------
     # Storage & alerting
@@ -608,7 +649,9 @@ class HealthChecker:
         if not result.overall_healthy:
             non_stale = [f for f in result.failures if "Stale bot" not in f]
             if non_stale and self._last_alert_state is not False:
-                failures_text = "\n".join(f"- {item}" for item in result.failures)
+                failures_text = "\n".join(
+                    f"- {item}" for item in result.failures
+                )
                 message = (
                     "Health check failed.\n\n"
                     f"Running bots: {result.bot_status['running_bots']}/{result.bot_status['total_bots']}\n"
@@ -617,7 +660,9 @@ class HealthChecker:
                     f"Disk: {result.resources['disk_percent']:.1f}%\n\n"
                     f"Failures:\n{failures_text}"
                 )
-                self.alerter.send_system_status(message=message, is_healthy=False)
+                self.alerter.send_system_status(
+                    message=message, is_healthy=False
+                )
         elif self._last_alert_state is False:
             self.alerter.send_system_status(
                 message="Health checks recovered and all monitored systems are healthy.",
@@ -661,7 +706,8 @@ class HealthChecker:
         status = "healthy" if result.overall_healthy else "unhealthy"
         self.logger.info(
             "Health check complete: %s (%d failure(s), %d/%d bots running)",
-            status, len(failures),
+            status,
+            len(failures),
             result.bot_status["running_bots"],
             result.bot_status["total_bots"],
         )
@@ -700,7 +746,9 @@ class HealthChecker:
         self._http_server = ThreadingHTTPServer(
             (self.endpoint_host, self.endpoint_port), HealthEndpointHandler
         )
-        thread = threading.Thread(target=self._http_server.serve_forever, daemon=True)
+        thread = threading.Thread(
+            target=self._http_server.serve_forever, daemon=True
+        )
         thread.start()
         self.logger.info(
             "Health endpoint listening on http://%s:%d/health",
@@ -712,7 +760,9 @@ class HealthChecker:
         self._start_http_endpoint()
         self.logger.info(
             "Starting health checker loop (interval=%ss, digest_hour=%d UTC, stale_threshold=%dh)",
-            self.check_interval_seconds, self.daily_digest_hour, self.stale_hours,
+            self.check_interval_seconds,
+            self.daily_digest_hour,
+            self.stale_hours,
         )
         while True:
             try:
@@ -740,24 +790,38 @@ def parse_args() -> argparse.Namespace:
         description="Money-printer health checker with crash alerting and daily digest"
     )
     parser.add_argument(
-        "--interval", type=int, default=60, help="Health check interval in seconds"
+        "--interval",
+        type=int,
+        default=60,
+        help="Health check interval in seconds",
     )
-    parser.add_argument("--once", action="store_true", help="Run one check and exit")
+    parser.add_argument(
+        "--once", action="store_true", help="Run one check and exit"
+    )
     parser.add_argument(
         "--digest", action="store_true", help="Send daily digest now and exit"
     )
     parser.add_argument(
-        "--digest-hour", type=int, default=20,
-        help="Hour (UTC) to send daily digest (default: 20 = 8pm UTC)"
+        "--digest-hour",
+        type=int,
+        default=20,
+        help="Hour (UTC) to send daily digest (default: 20 = 8pm UTC)",
     )
     parser.add_argument(
-        "--stale-hours", type=int, default=6,
-        help="Hours without trade activity before flagging bot as stale"
+        "--stale-hours",
+        type=int,
+        default=6,
+        help="Hours without trade activity before flagging bot as stale",
     )
     parser.add_argument(
-        "--endpoint-port", type=int, default=8765, help="Local health endpoint port"
+        "--endpoint-port",
+        type=int,
+        default=8765,
+        help="Local health endpoint port",
     )
-    parser.add_argument("--verbose", action="store_true", help="Enable debug logging")
+    parser.add_argument(
+        "--verbose", action="store_true", help="Enable debug logging"
+    )
     return parser.parse_args()
 
 

@@ -27,9 +27,7 @@ class TrocadorService(SwapService):
             self.api_key = os.environ.get("TROCADOR_API_KEY", "")
 
     def _load_env(self):
-        env_path = os.path.join(
-            os.path.dirname(__file__), "..", "..", ".env"
-        )
+        env_path = os.path.join(os.path.dirname(__file__), "..", "..", ".env")
         if os.path.exists(env_path):
             with open(env_path) as f:
                 for line in f:
@@ -68,40 +66,59 @@ class TrocadorService(SwapService):
         """Get supported coins (Trocador supports what its sub-services support)."""
         data = self._get("/coins")
         if isinstance(data, list):
-            return sorted(set(c.get("ticker", "").upper() for c in data if c.get("ticker")))
+            return sorted(
+                set(
+                    c.get("ticker", "").upper()
+                    for c in data
+                    if c.get("ticker")
+                )
+            )
         return []
 
     def get_pair_info(self, from_cur: str, to_cur: str) -> dict:
         """Get min/max via a rate query."""
         try:
-            data = self._get("/new_rate", {
-                "ticker_from": from_cur.lower(),
-                "ticker_to": to_cur.lower(),
-                "network_from": from_cur.lower(),
-                "network_to": to_cur.lower(),
-            })
+            data = self._get(
+                "/new_rate",
+                {
+                    "ticker_from": from_cur.lower(),
+                    "ticker_to": to_cur.lower(),
+                    "network_from": from_cur.lower(),
+                    "network_to": to_cur.lower(),
+                },
+            )
             if isinstance(data, list) and data:
                 best = data[0]
                 return {
                     "available": True,
                     "min": float(best.get("minimum", 0)),
-                    "max": float(best.get("maximum", 0)) if best.get("maximum") else 999999,
+                    "max": (
+                        float(best.get("maximum", 0))
+                        if best.get("maximum")
+                        else 999999
+                    ),
                 }
             return {"available": False, "min": 0, "max": 0}
         except requests.HTTPError:
             return {"available": False, "min": 0, "max": 0}
 
     def get_estimate(
-        self, from_cur: str, to_cur: str, amount: float,
+        self,
+        from_cur: str,
+        to_cur: str,
+        amount: float,
     ) -> SwapQuote:
         """Get best rate across all Trocador sub-services."""
-        data = self._get("/new_rate", {
-            "ticker_from": from_cur.lower(),
-            "ticker_to": to_cur.lower(),
-            "network_from": from_cur.lower(),
-            "network_to": to_cur.lower(),
-            "amount_from": str(amount),
-        })
+        data = self._get(
+            "/new_rate",
+            {
+                "ticker_from": from_cur.lower(),
+                "ticker_to": to_cur.lower(),
+                "network_from": from_cur.lower(),
+                "network_to": to_cur.lower(),
+                "amount_from": str(amount),
+            },
+        )
 
         if not data or not isinstance(data, list):
             raise ValueError(f"No rates available for {from_cur}->{to_cur}")
@@ -120,22 +137,32 @@ class TrocadorService(SwapService):
             to_amount=to_amount,
             rate=rate,
             min_amount=float(best.get("minimum", 0)),
-            max_amount=float(best.get("maximum", 0)) if best.get("maximum") else 999999,
+            max_amount=(
+                float(best.get("maximum", 0))
+                if best.get("maximum")
+                else 999999
+            ),
             network_fee=float(best.get("network_fee", 0) or 0),
             estimated_minutes=float(best.get("duration", 15) or 15),
         )
 
     def get_all_estimates(
-        self, from_cur: str, to_cur: str, amount: float,
+        self,
+        from_cur: str,
+        to_cur: str,
+        amount: float,
     ) -> list[SwapQuote]:
         """Get rates from ALL sub-services (unique to Trocador as aggregator)."""
-        data = self._get("/new_rate", {
-            "ticker_from": from_cur.lower(),
-            "ticker_to": to_cur.lower(),
-            "network_from": from_cur.lower(),
-            "network_to": to_cur.lower(),
-            "amount_from": str(amount),
-        })
+        data = self._get(
+            "/new_rate",
+            {
+                "ticker_from": from_cur.lower(),
+                "ticker_to": to_cur.lower(),
+                "network_from": from_cur.lower(),
+                "network_to": to_cur.lower(),
+                "amount_from": str(amount),
+            },
+        )
 
         quotes = []
         if not isinstance(data, list):
@@ -143,18 +170,24 @@ class TrocadorService(SwapService):
 
         for offer in data:
             to_amount = float(offer.get("amount_to", 0))
-            quotes.append(SwapQuote(
-                service=f"{self.service_name}:{offer.get('provider', '?')}",
-                from_currency=from_cur.upper(),
-                to_currency=to_cur.upper(),
-                from_amount=amount,
-                to_amount=to_amount,
-                rate=to_amount / amount if amount > 0 else 0,
-                min_amount=float(offer.get("minimum", 0)),
-                max_amount=float(offer.get("maximum", 0)) if offer.get("maximum") else 999999,
-                network_fee=float(offer.get("network_fee", 0) or 0),
-                estimated_minutes=float(offer.get("duration", 15) or 15),
-            ))
+            quotes.append(
+                SwapQuote(
+                    service=f"{self.service_name}:{offer.get('provider', '?')}",
+                    from_currency=from_cur.upper(),
+                    to_currency=to_cur.upper(),
+                    from_amount=amount,
+                    to_amount=to_amount,
+                    rate=to_amount / amount if amount > 0 else 0,
+                    min_amount=float(offer.get("minimum", 0)),
+                    max_amount=(
+                        float(offer.get("maximum", 0))
+                        if offer.get("maximum")
+                        else 999999
+                    ),
+                    network_fee=float(offer.get("network_fee", 0) or 0),
+                    estimated_minutes=float(offer.get("duration", 15) or 15),
+                )
+            )
 
         return sorted(quotes, key=lambda q: -q.to_amount)
 

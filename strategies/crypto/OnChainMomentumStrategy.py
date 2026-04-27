@@ -12,10 +12,9 @@ Features:
 - Dynamic position sizing based on signal strength
 """
 
-import numpy as np
 import pandas as pd
 from datetime import datetime
-from typing import Optional, Dict
+from typing import Optional
 import logging
 
 # Freqtrade imports
@@ -87,9 +86,23 @@ class OnChainMomentumStrategy(IStrategy):
     )
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
-        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period": 24,
+            "trade_limit": 3,
+            "stop_duration": 60,
+        },
     ]
 
     def __init__(self, config: dict) -> None:
@@ -124,18 +137,26 @@ class OnChainMomentumStrategy(IStrategy):
         dataframe["macdhist"] = macd["macdhist"]
 
         # Bollinger Bands
-        bollinger = ta.BBANDS(dataframe, timeperiod=20, nbdevup=2.0, nbdevdn=2.0)
+        bollinger = ta.BBANDS(
+            dataframe, timeperiod=20, nbdevup=2.0, nbdevdn=2.0
+        )
         dataframe["bb_upperband"] = bollinger["upperband"]
         dataframe["bb_middleband"] = bollinger["middleband"]
         dataframe["bb_lowerband"] = bollinger["lowerband"]
 
         # Volume indicators
-        dataframe["volume_mean"] = dataframe["volume"].rolling(window=20).mean()
-        dataframe["volume_ratio"] = dataframe["volume"] / dataframe["volume_mean"]
+        dataframe["volume_mean"] = (
+            dataframe["volume"].rolling(window=20).mean()
+        )
+        dataframe["volume_ratio"] = (
+            dataframe["volume"] / dataframe["volume_mean"]
+        )
 
         # Price momentum
         dataframe["returns"] = dataframe["close"].pct_change()
-        dataframe["momentum"] = dataframe["close"] / dataframe["close"].shift(10) - 1
+        dataframe["momentum"] = (
+            dataframe["close"] / dataframe["close"].shift(10) - 1
+        )
 
         # Simulate on-chain signals (in production, these come from onchain/ module)
         dataframe["whale_signal"] = self._simulate_whale_signal(dataframe)
@@ -245,7 +266,9 @@ class OnChainMomentumStrategy(IStrategy):
             conditions.append(dataframe["macdhist"] < 0)
 
         if conditions:
-            dataframe.loc[pd.concat(conditions, axis=1).all(axis=1), "sell"] = 1
+            dataframe.loc[
+                pd.concat(conditions, axis=1).all(axis=1), "sell"
+            ] = 1
 
         return dataframe
 

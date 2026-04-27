@@ -1,4 +1,5 @@
 """Command palette provider for the Money Printer TUI."""
+
 from __future__ import annotations
 
 from functools import partial
@@ -21,15 +22,27 @@ class MoneyPrinterCommands(Provider):
             ("Balances", "Switch to Balances tab", "tab_balances"),
             ("Logs", "Switch to Logs tab", "tab_logs"),
             ("Backtest", "Switch to Backtest tab", "tab_backtest"),
-            ("Strategies", "Switch to Strategy Comparison tab", "tab_strategies"),
+            (
+                "Strategies",
+                "Switch to Strategy Comparison tab",
+                "tab_strategies",
+            ),
             ("Arb Monitor", "Switch to Arb Monitor tab", "tab_arb"),
             ("Refresh", "Refresh all data now", "refresh_now"),
             ("Pause", "Toggle pause/resume", "toggle_pause"),
             ("Feed", "Toggle live feed visibility", "toggle_feed"),
             ("Start/Stop Bot", "Start or stop the selected bot", "toggle_bot"),
             ("Go Live", "Promote selected bot to live", "go_live"),
-            ("Fetch Balances", "Fetch exchange balances now", "fetch_balances_now"),
-            ("Toggle Notifications", "Enable/disable trade notifications", "toggle_notifications"),
+            (
+                "Fetch Balances",
+                "Fetch exchange balances now",
+                "fetch_balances_now",
+            ),
+            (
+                "Toggle Notifications",
+                "Enable/disable trade notifications",
+                "toggle_notifications",
+            ),
             ("Help", "Show keybinding help", "show_help"),
             ("Quit", "Exit the TUI", "quit"),
         ]
@@ -37,11 +50,13 @@ class MoneyPrinterCommands(Provider):
         for bot in app._bots:
             running = app._is_bot_running(bot)
             verb = "Stop" if running else "Start"
-            commands.append((
-                f"{verb} {bot['key']}",
-                f"{verb} bot {bot['key']} ({bot['exchange']})",
-                "toggle_bot",
-            ))
+            commands.append(
+                (
+                    f"{verb} {bot['key']}",
+                    f"{verb} bot {bot['key']} ({bot['exchange']})",
+                    "toggle_bot",
+                )
+            )
 
         matcher = self.matcher(query)
         for name, help_text, action in commands:

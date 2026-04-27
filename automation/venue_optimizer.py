@@ -17,7 +17,7 @@ import asyncio
 import logging
 import time
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 import ccxt
@@ -86,7 +86,9 @@ PAIR_MAP: dict[str, dict[str, str]] = {
 # Circuit breaker + health tracking
 # ---------------------------------------------------------------------------
 
-DEFAULT_CIRCUIT_BREAKER_THRESHOLD = 5  # consecutive failures before marking unhealthy
+DEFAULT_CIRCUIT_BREAKER_THRESHOLD = (
+    5  # consecutive failures before marking unhealthy
+)
 DEFAULT_CIRCUIT_BREAKER_RESET_SECS = 300  # 5 minutes
 DEFAULT_FETCH_TIMEOUT_SECS = 5.0
 DEFAULT_MAX_RETRIES = 3
@@ -132,7 +134,9 @@ class CircuitBreaker:
     prevents routing to venues that are consistently degraded.
     """
 
-    def __init__(self, threshold: int = DEFAULT_CIRCUIT_BREAKER_THRESHOLD) -> None:
+    def __init__(
+        self, threshold: int = DEFAULT_CIRCUIT_BREAKER_THRESHOLD
+    ) -> None:
         self._health: dict[str, VenueHealth] = defaultdict(VenueHealth)
         self._threshold = threshold
 
@@ -193,7 +197,9 @@ class VenueQuote:
     spread_pct: float
     maker_fee: float
     taker_fee: float
-    all_in_cost_bps: float  # all-in cost in basis points above mid (1 bps = 0.01%)
+    all_in_cost_bps: (
+        float  # all-in cost in basis points above mid (1 bps = 0.01%)
+    )
     latency_ms: float = 0.0
 
     @property
@@ -213,7 +219,9 @@ class RoutingDecision:
     best_quote: VenueQuote
     second_venue: Optional[str] = None
     second_quote: Optional[VenueQuote] = None
-    savings_bps: float = 0.0  # how much cheaper the best venue is vs second-best
+    savings_bps: float = (
+        0.0  # how much cheaper the best venue is vs second-best
+    )
 
     @property
     def best_symbol(self) -> str:
@@ -249,7 +257,9 @@ async def _fetch_order_book_with_retry(
         try:
             loop = asyncio.get_event_loop()
             return await asyncio.wait_for(
-                loop.run_in_executor(None, exchange.fetch_order_book, symbol, limit),
+                loop.run_in_executor(
+                    None, exchange.fetch_order_book, symbol, limit
+                ),
                 timeout=timeout,
             )
         except asyncio.TimeoutError:
@@ -309,7 +319,9 @@ async def _fetch_order_book_with_retry(
             last_error = e
             break
 
-    raise last_error or Exception(f"all retries exhausted for {exchange.id}/{symbol}")
+    raise last_error or Exception(
+        f"all retries exhausted for {exchange.id}/{symbol}"
+    )
 
 
 async def _fetch_quote(
@@ -405,7 +417,9 @@ async def get_venue_quotes(pair: str) -> dict[str, Optional[VenueQuote]]:
             quotes[ex_id] = None
         elif isinstance(result, BaseException):
             cb.record_failure(ex_id)
-            logger.error("[venue] %s unexpected exception in gather: %s", ex_id, result)
+            logger.error(
+                "[venue] %s unexpected exception in gather: %s", ex_id, result
+            )
             quotes[ex_id] = None
         else:
             quotes[ex_id] = result
@@ -432,7 +446,9 @@ async def get_best_venue(pair: str) -> RoutingDecision:
     valid = {k: v for k, v in quotes.items() if v is not None}
 
     if not valid:
-        logger.warning("[venue] no venue returned quotes for %s — allowing entry", pair)
+        logger.warning(
+            "[venue] no venue returned quotes for %s — allowing entry", pair
+        )
         # Graceful degradation: allow trade if all venues failed
         # Log a warning but don't block — better to trade than not trade
         raise ValueError(f"No venue returned quotes for {pair}")

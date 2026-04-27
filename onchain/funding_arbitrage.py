@@ -15,7 +15,6 @@ Exchanges: Binance, Bybit, dYdX, GMX, etc.
 import logging
 import time
 from dataclasses import dataclass
-from typing import Optional
 
 import httpx
 
@@ -74,12 +73,16 @@ class FundingRateFetcher:
                         exchange="binance_perp",
                         rate_8h=rate_8h,
                         rate_annual=rate_8h * 3 * 365,  # 3 periods per day
-                        next_funding_time=int(data.get("nextFundingTime", 0) / 1000),
+                        next_funding_time=int(
+                            data.get("nextFundingTime", 0) / 1000
+                        ),
                         timestamp=int(time.time()),
                     )
                 )
             except Exception as e:
-                logger.warning("Binance funding fetch failed for %s: %s", symbol, e)
+                logger.warning(
+                    "Binance funding fetch failed for %s: %s", symbol, e
+                )
 
         return rates
 
@@ -91,7 +94,10 @@ class FundingRateFetcher:
             try:
                 resp = self.client.get(
                     "https://api.bybit.com/v5/market/tickers",
-                    params={"category": "linear", "symbol": symbol.replace("/", "")},
+                    params={
+                        "category": "linear",
+                        "symbol": symbol.replace("/", ""),
+                    },
                 )
                 resp.raise_for_status()
                 data = resp.json()
@@ -112,7 +118,9 @@ class FundingRateFetcher:
                         )
                     )
             except Exception as e:
-                logger.warning("Bybit funding fetch failed for %s: %s", symbol, e)
+                logger.warning(
+                    "Bybit funding fetch failed for %s: %s", symbol, e
+                )
 
         return rates
 
@@ -140,7 +148,9 @@ class FundingArbitrageStrategy:
         self.min_rate_diff = min_rate_diff
         self._positions: dict[str, dict] = {}  # Track open positions
 
-    def find_opportunities(self, symbols: list[str]) -> list[FundingArbOpportunity]:
+    def find_opportunities(
+        self, symbols: list[str]
+    ) -> list[FundingArbOpportunity]:
         """Find funding rate arbitrage opportunities.
 
         Args:
@@ -183,7 +193,9 @@ class FundingArbitrageStrategy:
                     )
                 )
 
-        return sorted(opportunities, key=lambda x: x.est_annual_return, reverse=True)
+        return sorted(
+            opportunities, key=lambda x: x.est_annual_return, reverse=True
+        )
 
     def calculate_position_size(
         self,

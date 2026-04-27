@@ -23,7 +23,7 @@ Usage:
 
 import logging
 from dataclasses import dataclass, asdict
-from typing import Optional, Any
+from typing import Optional
 from datetime import datetime
 
 import httpx
@@ -117,7 +117,10 @@ class WebhookNotifier:
                 return True
             except Exception as e:
                 logger.warning(
-                    "Webhook attempt %d/%d failed: %s", attempt + 1, self.retries, e
+                    "Webhook attempt %d/%d failed: %s",
+                    attempt + 1,
+                    self.retries,
+                    e,
                 )
 
         logger.error("All webhook attempts failed")
@@ -256,7 +259,9 @@ class SlackWebhook(WebhookNotifier):
         exchange: Optional[str] = None,
     ) -> bool:
         """Send Slack-formatted trade notification."""
-        emoji = ":chart_with_upwards_trend:" if event == "entry" else ":moneybag:"
+        emoji = (
+            ":chart_with_upwards_trend:" if event == "entry" else ":moneybag:"
+        )
 
         text = f"{emoji} *Trade {event.title()}*\n"
         text += f"*Pair:* {pair}\n"

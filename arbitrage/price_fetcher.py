@@ -41,7 +41,9 @@ class PriceFetcher:
                 )
             else:
                 exchange_class = getattr(ccxt, name)
-                self.exchanges[name] = exchange_class({"enableRateLimit": True})
+                self.exchanges[name] = exchange_class(
+                    {"enableRateLimit": True}
+                )
                 self.fees[name] = EXCHANGE_FEES.get(
                     name, {"maker": 0.002, "taker": 0.002}
                 )
@@ -135,7 +137,8 @@ class PriceFetcher:
 
                         gross = (bid - ask) / ask
                         fee_cost = (
-                            self.fees[ex_buy]["taker"] + self.fees[ex_sell]["taker"]
+                            self.fees[ex_buy]["taker"]
+                            + self.fees[ex_sell]["taker"]
                         )
                         slippage_cost = self.slippage_pct * 2
                         net = gross - fee_cost - slippage_cost
@@ -158,10 +161,22 @@ class PriceFetcher:
         return opportunities
 
     TRIANGULAR_PATHS = [
-        ("USDT", [("BTC/USDT", "buy"), ("ETH/BTC", "buy"), ("ETH/USDT", "sell")]),
-        ("USDT", [("BTC/USDT", "buy"), ("SOL/BTC", "buy"), ("SOL/USDT", "sell")]),
-        ("USDT", [("ETH/USDT", "buy"), ("LINK/ETH", "buy"), ("LINK/USDT", "sell")]),
-        ("USDT", [("BTC/USDT", "buy"), ("LINK/BTC", "buy"), ("LINK/USDT", "sell")]),
+        (
+            "USDT",
+            [("BTC/USDT", "buy"), ("ETH/BTC", "buy"), ("ETH/USDT", "sell")],
+        ),
+        (
+            "USDT",
+            [("BTC/USDT", "buy"), ("SOL/BTC", "buy"), ("SOL/USDT", "sell")],
+        ),
+        (
+            "USDT",
+            [("ETH/USDT", "buy"), ("LINK/ETH", "buy"), ("LINK/USDT", "sell")],
+        ),
+        (
+            "USDT",
+            [("BTC/USDT", "buy"), ("LINK/BTC", "buy"), ("LINK/USDT", "sell")],
+        ),
     ]
 
     def get_triangular_opportunities(

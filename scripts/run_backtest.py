@@ -241,7 +241,9 @@ def parse_backtest_output(output: str, strategy: str) -> dict:
 
     # Calculate derived metrics
     if result["total_trades"] > 0:
-        result["win_rate"] = result["winning_trades"] / result["total_trades"] * 100
+        result["win_rate"] = (
+            result["winning_trades"] / result["total_trades"] * 100
+        )
         result["avg_trade_pct"] = result["profit_pct"] / result["total_trades"]
     else:
         result["win_rate"] = 0.0

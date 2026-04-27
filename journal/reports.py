@@ -10,7 +10,9 @@ import pandas as pd
 try:
     import matplotlib.pyplot as plt
 except ImportError as exc:
-    raise ImportError("matplotlib is required for journal report generation") from exc
+    raise ImportError(
+        "matplotlib is required for journal report generation"
+    ) from exc
 
 from journal.trade_journal import TradeJournal
 
@@ -53,7 +55,9 @@ class ReportGenerator:
 
         cumulative = trades["net_pnl"].fillna(0.0).cumsum()
         fig, axis = plt.subplots(figsize=(12, 5))
-        axis.plot(trades["exit_time"], cumulative, color="#2E86DE", linewidth=2)
+        axis.plot(
+            trades["exit_time"], cumulative, color="#2E86DE", linewidth=2
+        )
         axis.set_title("Equity Curve")
         axis.set_xlabel("Exit Time")
         axis.set_ylabel("Cumulative Net PnL")
@@ -89,7 +93,9 @@ class ReportGenerator:
             return
 
         fig, axis = plt.subplots(figsize=(10, 5))
-        axis.hist(trades["net_pnl"].dropna(), bins=30, color="#16A085", alpha=0.85)
+        axis.hist(
+            trades["net_pnl"].dropna(), bins=30, color="#16A085", alpha=0.85
+        )
         axis.axvline(0.0, color="#2C3E50", linestyle="--", linewidth=1)
         axis.set_title("Net PnL Distribution")
         axis.set_xlabel("Net PnL")
@@ -99,14 +105,19 @@ class ReportGenerator:
         fig.savefig(path)
         plt.close(fig)
 
-    def _plot_strategy_breakdown(self, metrics: pd.DataFrame, path: Path) -> None:
+    def _plot_strategy_breakdown(
+        self, metrics: pd.DataFrame, path: Path
+    ) -> None:
         if metrics.empty:
             self._write_empty_plot(path, "Strategy Net PnL")
             return
 
         fig, axis = plt.subplots(figsize=(12, 5))
         axis.bar(
-            metrics["strategy"], metrics["total_net_pnl"], color="#8E44AD", alpha=0.85
+            metrics["strategy"],
+            metrics["total_net_pnl"],
+            color="#8E44AD",
+            alpha=0.85,
         )
         axis.set_title("Strategy Net PnL")
         axis.set_xlabel("Strategy")
@@ -220,7 +231,9 @@ class ReportGenerator:
         self._plot_equity_curve(closed, equity_curve_path)
         self._plot_drawdown_curve(closed, drawdown_curve_path)
         self._plot_pnl_distribution(closed, pnl_distribution_path)
-        self._plot_strategy_breakdown(strategy_metrics_df, strategy_breakdown_path)
+        self._plot_strategy_breakdown(
+            strategy_metrics_df, strategy_breakdown_path
+        )
 
         summary_path = report_dir / "summary.json"
         summary_path.write_text(
@@ -228,7 +241,9 @@ class ReportGenerator:
                 {
                     "summary": summary,
                     "drawdown": drawdown,
-                    "strategy_metrics": strategy_metrics_df.to_dict(orient="records"),
+                    "strategy_metrics": strategy_metrics_df.to_dict(
+                        orient="records"
+                    ),
                 },
                 indent=2,
             ),
@@ -259,15 +274,23 @@ class ReportGenerator:
             "strategy_breakdown": str(strategy_breakdown_path),
         }
 
-    def export_csv(self, output_path: str, strategy: Optional[str] = None) -> Path:
+    def export_csv(
+        self, output_path: str, strategy: Optional[str] = None
+    ) -> Path:
         if not output_path.endswith(".csv"):
             raise ValueError("CSV export path must end with .csv")
-        return self.journal.export_trades(output_path=output_path, strategy=strategy)
+        return self.journal.export_trades(
+            output_path=output_path, strategy=strategy
+        )
 
-    def export_excel(self, output_path: str, strategy: Optional[str] = None) -> Path:
+    def export_excel(
+        self, output_path: str, strategy: Optional[str] = None
+    ) -> Path:
         if not output_path.endswith((".xlsx", ".xls")):
             raise ValueError("Excel export path must end with .xlsx or .xls")
-        return self.journal.export_trades(output_path=output_path, strategy=strategy)
+        return self.journal.export_trades(
+            output_path=output_path, strategy=strategy
+        )
 
 
 TradeReportGenerator = ReportGenerator

@@ -18,9 +18,7 @@ Usage:
     print(f"Sentiment score: {sentiment['score']}")
 """
 
-import json
 import logging
-import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -173,14 +171,24 @@ class SentimentAnalyzer:
         text_lower = text.lower()
 
         # Count keyword matches
-        bullish_count = sum(1 for kw in self.BULLISH_KEYWORDS if kw in text_lower)
-        bearish_count = sum(1 for kw in self.BEARISH_KEYWORDS if kw in text_lower)
-        neutral_count = sum(1 for kw in self.NEUTRAL_KEYWORDS if kw in text_lower)
+        bullish_count = sum(
+            1 for kw in self.BULLISH_KEYWORDS if kw in text_lower
+        )
+        bearish_count = sum(
+            1 for kw in self.BEARISH_KEYWORDS if kw in text_lower
+        )
+        neutral_count = sum(
+            1 for kw in self.NEUTRAL_KEYWORDS if kw in text_lower
+        )
 
         # Extract matched keywords
         keywords = []
-        keywords.extend([kw for kw in self.BULLISH_KEYWORDS if kw in text_lower])
-        keywords.extend([kw for kw in self.BEARISH_KEYWORDS if kw in text_lower])
+        keywords.extend(
+            [kw for kw in self.BULLISH_KEYWORDS if kw in text_lower]
+        )
+        keywords.extend(
+            [kw for kw in self.BEARISH_KEYWORDS if kw in text_lower]
+        )
 
         # Calculate sentiment score
         total_signals = bullish_count + bearish_count + neutral_count
@@ -191,7 +199,9 @@ class SentimentAnalyzer:
             # Normalize to -1 to +1
             raw_score = (bullish_count - bearish_count) / total_signals
             # Boost magnitude based on signal strength
-            magnitude = min(1.0, total_signals / 3)  # 3+ signals = full magnitude
+            magnitude = min(
+                1.0, total_signals / 3
+            )  # 3+ signals = full magnitude
             score = raw_score * magnitude
 
         return {
@@ -216,7 +226,9 @@ class SentimentAnalyzer:
         """
         results = []
         for item in texts:
-            result = self.analyze_text(item["text"], item.get("source", "unknown"))
+            result = self.analyze_text(
+                item["text"], item.get("source", "unknown")
+            )
             results.append(result)
         return results
 
@@ -251,9 +263,13 @@ class SentimentAnalyzer:
 
             # Apply recency weighting
             if weight_by_recency:
-                ts = datetime.fromisoformat(s["timestamp"].replace("Z", "+00:00"))
+                ts = datetime.fromisoformat(
+                    s["timestamp"].replace("Z", "+00:00")
+                )
                 hours_old = (now - ts).total_seconds() / 3600
-                recency_factor = max(0.1, 1 - (hours_old / 24))  # Decay over 24h
+                recency_factor = max(
+                    0.1, 1 - (hours_old / 24)
+                )  # Decay over 24h
                 weight *= recency_factor
 
             scores.append(score)
@@ -264,7 +280,9 @@ class SentimentAnalyzer:
         if total_weight == 0:
             return {"score": 0, "magnitude": 0, "consensus": "neutral"}
 
-        weighted_score = sum(s * w for s, w in zip(scores, weights)) / total_weight
+        weighted_score = (
+            sum(s * w for s, w in zip(scores, weights)) / total_weight
+        )
         avg_magnitude = sum(weights) / len(weights)
 
         # Determine consensus
@@ -398,7 +416,9 @@ class FearGreedCalculator:
 
         recent = [h.overall for h in self.history[-days:]]
         avg_recent = np.mean(recent)
-        avg_previous = np.mean([h.overall for h in self.history[-days * 2 : -days]])
+        avg_previous = np.mean(
+            [h.overall for h in self.history[-days * 2 : -days]]
+        )
 
         diff = avg_recent - avg_previous
         if diff > 10:
@@ -439,7 +459,7 @@ class NewsAggregator:
             return []
 
         try:
-            url = f"https://cryptopanic.com/api/v1/posts/"
+            url = "https://cryptopanic.com/api/v1/posts/"
             params = {
                 "auth_token": api_key,
                 "currencies": currencies,
@@ -454,7 +474,9 @@ class NewsAggregator:
             results = []
             for item in data.get("results", []):
                 title = item.get("title", "")
-                sentiment = self.analyzer.analyze_text(title, source="cryptopanic")
+                sentiment = self.analyzer.analyze_text(
+                    title, source="cryptopanic"
+                )
 
                 results.append(
                     {
@@ -477,7 +499,9 @@ class NewsAggregator:
         news_items: list[dict],
     ) -> dict:
         """Aggregate sentiment from news items."""
-        sentiments = [item["sentiment"] for item in news_items if "sentiment" in item]
+        sentiments = [
+            item["sentiment"] for item in news_items if "sentiment" in item
+        ]
         return self.analyzer.calculate_aggregate_sentiment(sentiments)
 
 

@@ -28,7 +28,6 @@ from enum import Enum
 from typing import Optional
 
 import numpy as np
-import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -144,10 +143,14 @@ class RegimeDetector:
         if len(tr) >= self.lookback:
             atr = rolling_mean(tr, self.lookback)[-1]
             plus_di = (
-                100 * rolling_mean(plus_dm, self.lookback)[-1] / atr if atr > 0 else 0
+                100 * rolling_mean(plus_dm, self.lookback)[-1] / atr
+                if atr > 0
+                else 0
             )
             minus_di = (
-                100 * rolling_mean(minus_dm, self.lookback)[-1] / atr if atr > 0 else 0
+                100 * rolling_mean(minus_dm, self.lookback)[-1] / atr
+                if atr > 0
+                else 0
             )
         else:
             atr = np.mean(tr) if len(tr) > 0 else 0
@@ -181,7 +184,9 @@ class RegimeDetector:
 
         # Use R/S analysis
         lags = range(2, min(20, len(prices) // 4))
-        tau = [np.std(np.subtract(prices[lag:], prices[:-lag])) for lag in lags]
+        tau = [
+            np.std(np.subtract(prices[lag:], prices[:-lag])) for lag in lags
+        ]
 
         if len(tau) < 2 or min(tau) <= 0:
             return 0.5
@@ -221,9 +226,9 @@ class RegimeDetector:
             return VolatilityRegime.NORMAL, 0.5
 
         # Calculate percentile
-        percentile = sum(1 for v in self.volatility_history if v < current_vol) / len(
-            self.volatility_history
-        )
+        percentile = sum(
+            1 for v in self.volatility_history if v < current_vol
+        ) / len(self.volatility_history)
 
         # Classify regime
         if percentile < self.vol_low:
@@ -283,7 +288,9 @@ class RegimeDetector:
             is_trending = adx > self.adx_threshold
         else:
             adx = 25
-            is_trending = abs(trend_direction) > 0 and abs(returns[-10:].sum()) > 0.1
+            is_trending = (
+                abs(trend_direction) > 0 and abs(returns[-10:].sum()) > 0.1
+            )
 
         # Hurst exponent for mean reversion
         hurst = self.calculate_hurst_exponent(closes)
@@ -317,7 +324,10 @@ class RegimeDetector:
 
         # Track regime duration
         duration = 1
-        if self.regime_history and self.regime_history[-1].primary_regime == primary:
+        if (
+            self.regime_history
+            and self.regime_history[-1].primary_regime == primary
+        ):
             duration = self.regime_history[-1].duration_bars + 1
 
         regime_state = RegimeState(
@@ -356,15 +366,30 @@ class RegimeDetector:
     ) -> list[str]:
         """Get strategy recommendations for regime."""
         recommendations = {
-            RegimeType.TRENDING_UP: ["SupertrendMomentumStrategy", "MACDCrossStrategy"],
-            RegimeType.TRENDING_DOWN: ["ShortStrategy", "MeanReversionStrategy"],
-            RegimeType.MEAN_REVERTING: ["BollingerBounceStrategy", "RSIBBStrategy"],
-            RegimeType.RANGING: ["BollingerBounceStrategy", "ArbitrageStrategy"],
+            RegimeType.TRENDING_UP: [
+                "SupertrendMomentumStrategy",
+                "MACDCrossStrategy",
+            ],
+            RegimeType.TRENDING_DOWN: [
+                "ShortStrategy",
+                "MeanReversionStrategy",
+            ],
+            RegimeType.MEAN_REVERTING: [
+                "BollingerBounceStrategy",
+                "RSIBBStrategy",
+            ],
+            RegimeType.RANGING: [
+                "BollingerBounceStrategy",
+                "ArbitrageStrategy",
+            ],
             RegimeType.HIGH_VOLATILITY: [
                 "VolatilityBreakoutStrategy",
                 "CollarStrategy",
             ],
-            RegimeType.LOW_VOLATILITY: ["ThetaSellingStrategy", "CarryStrategy"],
+            RegimeType.LOW_VOLATILITY: [
+                "ThetaSellingStrategy",
+                "CarryStrategy",
+            ],
         }
 
         base = recommendations.get(regime, ["BollingerBounceStrategy"])
@@ -396,7 +421,9 @@ class RegimeDetector:
                 # Track previous regime duration
                 if prev not in regime_durations:
                     regime_durations[prev] = []
-                regime_durations[prev].append(self.regime_history[i - 1].duration_bars)
+                regime_durations[prev].append(
+                    self.regime_history[i - 1].duration_bars
+                )
 
         # Calculate probabilities
         result = []
@@ -410,7 +437,9 @@ class RegimeDetector:
 
             avg_duration = np.mean(regime_durations.get(from_r, [10]))
 
-            result.append(RegimeTransition(from_r, to_r, prob, int(avg_duration)))
+            result.append(
+                RegimeTransition(from_r, to_r, prob, int(avg_duration))
+            )
 
         return sorted(result, key=lambda x: x.probability, reverse=True)
 
@@ -439,10 +468,12 @@ class RegimeDetector:
             position_size_pct = 0.75
 
         return {
-            "primary_strategy": strategies[0]
-            if strategies
-            else "BollingerBounceStrategy",
-            "backup_strategies": strategies[1:3] if len(strategies) > 1 else [],
+            "primary_strategy": (
+                strategies[0] if strategies else "BollingerBounceStrategy"
+            ),
+            "backup_strategies": (
+                strategies[1:3] if len(strategies) > 1 else []
+            ),
             "confidence": confidence,
             "risk_level": risk_level,
             "recommended_position_size_pct": position_size_pct,

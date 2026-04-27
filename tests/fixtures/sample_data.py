@@ -11,8 +11,6 @@ Provides:
 
 import random
 from datetime import datetime, timedelta
-from typing import Generator
-import numpy as np
 
 
 def generate_ohlcv_data(
@@ -39,7 +37,8 @@ def generate_ohlcv_data(
 
     for i in range(num_candles):
         ts = int(
-            (start_time + timedelta(hours=i * hours_per_candle)).timestamp() * 1000
+            (start_time + timedelta(hours=i * hours_per_candle)).timestamp()
+            * 1000
         )
         change = random.gauss(0, volatility)
         high_mult = 1 + abs(random.gauss(0, volatility / 2))
@@ -142,7 +141,9 @@ def generate_whale_transactions(
                 "usd_value": usd_value,
                 "from_address": f"0x{random.randint(100000, 999999):06x}...",
                 "to_address": f"0x{random.randint(100000, 999999):06x}...",
-                "timestamp": (datetime.utcnow() - timedelta(minutes=i * 5)).isoformat(),
+                "timestamp": (
+                    datetime.utcnow() - timedelta(minutes=i * 5)
+                ).isoformat(),
                 "direction": random.choice(["inflow", "outflow"]),
             }
         )
@@ -324,7 +325,8 @@ def generate_footprint_data(
         "close": base_price + random.uniform(0, num_prices * 10),
         "volume_by_price": volume_by_price,
         "delta": sum(v["delta"] for v in volume_by_price.values()),
-        "imbalance": sum(v["imbalance"] for v in volume_by_price.values()) / num_prices,
+        "imbalance": sum(v["imbalance"] for v in volume_by_price.values())
+        / num_prices,
     }
 
 

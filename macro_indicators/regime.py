@@ -14,7 +14,7 @@ Features:
 
 import numpy as np
 import pandas as pd
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 from datetime import datetime, timedelta
 from collections import deque
@@ -134,14 +134,18 @@ class FedPolicyTracker:
             return {
                 "status": "hiking_cycle",
                 "total_change": total_change,
-                "num_moves": sum(1 for p in recent_changes if p.rate_change > 0),
+                "num_moves": sum(
+                    1 for p in recent_changes if p.rate_change > 0
+                ),
                 "current_rate": recent_changes[-1].fed_funds_rate,
             }
         elif total_change < -0.5:
             return {
                 "status": "easing_cycle",
                 "total_change": total_change,
-                "num_moves": sum(1 for p in recent_changes if p.rate_change < 0),
+                "num_moves": sum(
+                    1 for p in recent_changes if p.rate_change < 0
+                ),
                 "current_rate": recent_changes[-1].fed_funds_rate,
             }
         else:
@@ -311,7 +315,9 @@ class YieldCurveAnalyzer:
             if duration > 30:
                 # Persistent inversion = high recession risk
                 signal["signal"] = "bearish"
-                signal["confidence"] = min(current.recession_probability + 0.3, 0.9)
+                signal["confidence"] = min(
+                    current.recession_probability + 0.3, 0.9
+                )
                 signal["exposure_adjustment"] = -0.3
                 signal["reason"] = f"Persistent inversion ({duration} days)"
             else:
@@ -470,7 +476,11 @@ class EconomicRegimeClassifier:
             "slowdown": {
                 "action": "reduce_exposure",
                 "exposure": regime.recommended_exposure,
-                "favored_strategies": ["quality", "low_volatility", "defensive"],
+                "favored_strategies": [
+                    "quality",
+                    "low_volatility",
+                    "defensive",
+                ],
                 "reason": "Economic slowdown requires caution",
             },
             "recession_risk": {
@@ -566,8 +576,12 @@ if __name__ == "__main__":
 
     print(f"Current regime: {classifier.current_regime.regime}")
     print(f"Confidence: {classifier.current_regime.confidence:.2f}")
-    print(f"Crypto impact: {classifier.current_regime.crypto_impact_score:.2f}")
-    print(f"Recommended exposure: {classifier.current_regime.recommended_exposure:.0%}")
+    print(
+        f"Crypto impact: {classifier.current_regime.crypto_impact_score:.2f}"
+    )
+    print(
+        f"Recommended exposure: {classifier.current_regime.recommended_exposure:.0%}"
+    )
 
     # Get trading recommendation
     print("\n=== Trading Recommendation ===")

@@ -6,7 +6,6 @@ Tests the full flow: DexPriceFetcher → UnifiedPriceFetcher → spreads.
 """
 
 import time
-import pytest
 from unittest.mock import MagicMock
 from arbitrage.price_fetcher import PriceFetcher
 from arbitrage.dex_price_fetcher import DexPriceFetcher
@@ -21,27 +20,54 @@ class TestDexIntegrationSmoke:
         mock_cex = MagicMock(spec=PriceFetcher)
         mock_cex.fetch_all_tickers.return_value = {
             "binanceus": {
-                "ETH/USDT": {"bid": 3498, "ask": 3500, "volume": 1e6, "timestamp": now_ms},
-                "BTC/USDT": {"bid": 60000, "ask": 60010, "volume": 5e6, "timestamp": now_ms},
+                "ETH/USDT": {
+                    "bid": 3498,
+                    "ask": 3500,
+                    "volume": 1e6,
+                    "timestamp": now_ms,
+                },
+                "BTC/USDT": {
+                    "bid": 60000,
+                    "ask": 60010,
+                    "volume": 5e6,
+                    "timestamp": now_ms,
+                },
             },
         }
 
         mock_dex = MagicMock(spec=DexPriceFetcher)
         mock_dex.fetch_all_tickers.return_value = {
             "jupiter_sol": {
-                "ETH/USDT": {"bid": 3550, "ask": 3550, "volume": 0, "timestamp": now_ms},
-                "BTC/USDT": {"bid": 60010, "ask": 60010, "volume": 0, "timestamp": now_ms},
+                "ETH/USDT": {
+                    "bid": 3550,
+                    "ask": 3550,
+                    "volume": 0,
+                    "timestamp": now_ms,
+                },
+                "BTC/USDT": {
+                    "bid": 60010,
+                    "ask": 60010,
+                    "volume": 0,
+                    "timestamp": now_ms,
+                },
             },
         }
-        mock_dex.get_venue_fees.return_value = {"swap_fee_pct": 0.0025, "gas_cost_usd": 0.001}
+        mock_dex.get_venue_fees.return_value = {
+            "swap_fee_pct": 0.0025,
+            "gas_cost_usd": 0.001,
+        }
 
-        uf = UnifiedPriceFetcher(cex_fetcher=mock_cex, dex_fetcher=mock_dex, slippage_pct=0.05)
+        uf = UnifiedPriceFetcher(
+            cex_fetcher=mock_cex, dex_fetcher=mock_dex, slippage_pct=0.05
+        )
 
         tickers = uf.fetch_all_tickers(["ETH/USDT", "BTC/USDT"])
         assert "binanceus" in tickers
         assert "jupiter_sol" in tickers
 
-        opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
+        opps = uf.get_all_spreads(
+            tickers, min_volume_usd=0, trade_size_usd=1000
+        )
 
         eth_opps = [o for o in opps if "ETH" in o.route]
         assert len(eth_opps) >= 1
@@ -58,10 +84,20 @@ class TestDexIntegrationSmoke:
         mock_dex = MagicMock(spec=DexPriceFetcher)
         mock_dex.fetch_all_tickers.return_value = {
             "jupiter_sol": {
-                "ETH/USDT": {"bid": 3500, "ask": 3500, "volume": 0, "timestamp": now_ms},
+                "ETH/USDT": {
+                    "bid": 3500,
+                    "ask": 3500,
+                    "volume": 0,
+                    "timestamp": now_ms,
+                },
             },
             "uniswap_base": {
-                "ETH/USDT": {"bid": 3560, "ask": 3560, "volume": 0, "timestamp": now_ms},
+                "ETH/USDT": {
+                    "bid": 3560,
+                    "ask": 3560,
+                    "volume": 0,
+                    "timestamp": now_ms,
+                },
             },
         }
         mock_dex.get_venue_fees.side_effect = lambda v: {
@@ -69,9 +105,13 @@ class TestDexIntegrationSmoke:
             "uniswap_base": {"swap_fee_pct": 0.003, "gas_cost_usd": 0.05},
         }[v]
 
-        uf = UnifiedPriceFetcher(cex_fetcher=mock_cex, dex_fetcher=mock_dex, slippage_pct=0.05)
+        uf = UnifiedPriceFetcher(
+            cex_fetcher=mock_cex, dex_fetcher=mock_dex, slippage_pct=0.05
+        )
         tickers = uf.fetch_all_tickers(["ETH/USDT"])
-        opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
+        opps = uf.get_all_spreads(
+            tickers, min_volume_usd=0, trade_size_usd=1000
+        )
 
         dex_dex = [o for o in opps if o.type == "dex_dex"]
         assert len(dex_dex) >= 1
@@ -83,18 +123,36 @@ class TestDexIntegrationSmoke:
 
         mock_cex = MagicMock(spec=PriceFetcher)
         mock_cex.fetch_all_tickers.return_value = {
-            "binanceus": {"ETH/USDT": {"bid": 3498, "ask": 3500, "volume": 1e6, "timestamp": now_ms}},
-            "bybit": {"ETH/USDT": {"bid": 3550, "ask": 3555, "volume": 1e6, "timestamp": now_ms}},
+            "binanceus": {
+                "ETH/USDT": {
+                    "bid": 3498,
+                    "ask": 3500,
+                    "volume": 1e6,
+                    "timestamp": now_ms,
+                }
+            },
+            "bybit": {
+                "ETH/USDT": {
+                    "bid": 3550,
+                    "ask": 3555,
+                    "volume": 1e6,
+                    "timestamp": now_ms,
+                }
+            },
         }
 
         mock_dex = MagicMock(spec=DexPriceFetcher)
         mock_dex.fetch_all_tickers.return_value = {}
 
-        uf = UnifiedPriceFetcher(cex_fetcher=mock_cex, dex_fetcher=mock_dex, slippage_pct=0.05)
+        uf = UnifiedPriceFetcher(
+            cex_fetcher=mock_cex, dex_fetcher=mock_dex, slippage_pct=0.05
+        )
         tickers = uf.fetch_all_tickers(["ETH/USDT"])
         assert "binanceus" in tickers
         assert "bybit" in tickers
 
-        opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
+        opps = uf.get_all_spreads(
+            tickers, min_volume_usd=0, trade_size_usd=1000
+        )
         cex_cex = [o for o in opps if o.type == "cex_cex"]
         assert len(cex_cex) >= 1

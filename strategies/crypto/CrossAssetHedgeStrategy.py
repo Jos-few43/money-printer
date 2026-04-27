@@ -1,11 +1,9 @@
 # pragma pylint: disable=missing-docstring, invalid-name, pointless-string-statement
 # isort: skip_file
 # --- Do not remove these imports ---
-import numpy as np
 import pandas as pd
 from pandas import DataFrame
 from freqtrade.strategy import IStrategy, DecimalParameter, IntParameter
-from freqtrade.persistence import Trade
 from datetime import datetime
 from typing import Optional
 import logging
@@ -62,9 +60,23 @@ class CrossAssetHedgeStrategy(IStrategy):
     hedge_ratio_max = DecimalParameter(0.5, 1.0, default=0.8, space="buy")
 
     protections = [
-        {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
-        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+        {
+            "method": "CooldownPeriod",
+            "stop_duration": 15,
+            "lookback_period": 60,
+        },
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period": 24,
+            "trade_limit": 3,
+            "stop_duration": 60,
+        },
     ]
 
     def __init__(self, config: dict) -> None:
@@ -143,14 +155,18 @@ class CrossAssetHedgeStrategy(IStrategy):
                 pair_data = self.correlation_analyzer.get_pair_correlation(
                     primary_pair, best_hedge, window=self.corr_window.value
                 )
-                hedge_ratio = min(abs(pair_data.beta), self.hedge_ratio_max.value)
+                hedge_ratio = min(
+                    abs(pair_data.beta), self.hedge_ratio_max.value
+                )
                 return best_hedge, hedge_ratio
             except:
                 return best_hedge, self.hedge_ratio_max.value
 
         return None, 0.0
 
-    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_indicators(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """Generate indicators"""
         current_pair = metadata["pair"]
 
@@ -200,7 +216,9 @@ class CrossAssetHedgeStrategy(IStrategy):
 
         return dataframe
 
-    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_entry_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """Generate entry signals"""
         conditions = []
 
@@ -220,11 +238,15 @@ class CrossAssetHedgeStrategy(IStrategy):
         conditions.append(dataframe["volume"] > 0)
 
         if conditions:
-            dataframe.loc[reduce(lambda x, y: x & y, conditions), "enter_long"] = 1
+            dataframe.loc[
+                reduce(lambda x, y: x & y, conditions), "enter_long"
+            ] = 1
 
         return dataframe
 
-    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+    def populate_exit_trend(
+        self, dataframe: DataFrame, metadata: dict
+    ) -> DataFrame:
         """Generate exit signals"""
         conditions = []
 
@@ -241,7 +263,9 @@ class CrossAssetHedgeStrategy(IStrategy):
         conditions.append(dataframe["volume"] > 0)
 
         if conditions:
-            dataframe.loc[reduce(lambda x, y: x & y, conditions), "exit_long"] = 1
+            dataframe.loc[
+                reduce(lambda x, y: x & y, conditions), "exit_long"
+            ] = 1
 
         return dataframe
 

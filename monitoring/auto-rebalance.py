@@ -4,15 +4,11 @@ import argparse
 import json
 import logging
 import os
-import sqlite3
 import sys
-import time
-import math
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from glob import glob
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional, Dict, List, Tuple
+from typing import Dict, List
 
 import ccxt
 import talib.abstract as ta
@@ -20,11 +16,12 @@ from technical import qtpylib
 import numpy as np
 import pandas as pd
 
-
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
 
+
+log = logging.getLogger("auto_rebalance")
 
 # Performance tracking variables
 _trades_history = []  # List to store trade details for performance metrics
@@ -49,11 +46,19 @@ def _setup_logging(verbose: bool) -> logging.Logger:
 # ---------------------------------------------------------------------------
 
 
-def _record_trade(action: str, pair: str, amount: float, price: float, fee_cost: float, fee_currency: str, timestamp: datetime = None) -> None:
+def _record_trade(
+    action: str,
+    pair: str,
+    amount: float,
+    price: float,
+    fee_cost: float,
+    fee_currency: str,
+    timestamp: datetime = None,
+) -> None:
     """Record a trade for performance metrics calculation"""
     if timestamp is None:
         timestamp = datetime.now(timezone.utc)
-    
+
     trade_record = {
         "timestamp": timestamp,
         "action": action,
@@ -62,10 +67,12 @@ def _record_trade(action: str, pair: str, amount: float, price: float, fee_cost:
         "price": price,
         "fee_cost": fee_cost,
         "fee_currency": fee_currency,
-        "value_usdt": amount * price
+        "value_usdt": amount * price,
     }
     _trades_history.append(trade_record)
-    log.debug(f"Recorded trade: {action} {amount:.6f} {pair} @ {price:.4f} USDT")
+    log.debug(
+        f"Recorded trade: {action} {amount:.6f} {pair} @ {price:.4f} USDT"
+    )
 
 
 def _update_balances(client: ccxt.kraken) -> None:
@@ -78,7 +85,9 @@ def _update_balances(client: ccxt.kraken) -> None:
         if _start_balance is None:
             _start_balance = float(usdt_balance)
         _current_balance = float(usdt_balance)
-        log.debug(f"Balance updated: start={_start_balance:.2f}, current={_current_balance:.2f} USDT")
+        log.debug(
+            f"Balance updated: start={_start_balance:.2f}, current={_current_balance:.2f} USDT"
+        )
     except Exception as e:
         log.warning(f"Failed to update balances for performance tracking: {e}")
 
@@ -91,14 +100,14 @@ def _calculate_performance_metrics() -> dict:
             "profit_factor": 0.0,
             "sharpe_ratio": 0.0,
             "total_trades": len(_trades_history),
-            "net_profit_usdt": 0.0
+            "net_profit_usdt": 0.0,
         }
-    
+
     # Calculate profits from trades (simplified - looking at buy/sell pairs)
     profits = []
     buy_trades = [t for t in _trades_history if t["action"] == "BUY"]
     sell_trades = [t for t in _trades_history if t["action"] == "SELL"]
-    
+
     # Simple pairing: assume buys and sells are in chronological order
     for i in range(min(len(buy_trades), len(sell_trades))):
         buy = buy_trades[i]
@@ -109,25 +118,29 @@ def _calculate_performance_metrics() -> dict:
             sell_value = sell["value_usdt"] - sell["fee_cost"]
             profit = sell_value - buy_value
             profits.append(profit)
-    
+
     if not profits:
         return {
             "win_rate": 0.0,
             "profit_factor": 0.0,
             "sharpe_ratio": 0.0,
             "total_trades": len(_trades_history),
-            "net_profit_usdt": 0.0
+            "net_profit_usdt": 0.0,
         }
-    
+
     # Win rate: percentage of profitable trades
     winning_trades = [p for p in profits if p > 0]
     win_rate = len(winning_trades) / len(profits) if profits else 0.0
-    
+
     # Profit factor: gross profit / gross loss
     gross_profit = sum([p for p in profits if p > 0])
     gross_loss = abs(sum([p for p in profits if p < 0]))
-    profit_factor = gross_profit / gross_loss if gross_loss > 0 else float('inf') if gross_profit > 0 else 0.0
-    
+    profit_factor = (
+        gross_profit / gross_loss
+        if gross_loss > 0
+        else float("inf") if gross_profit > 0 else 0.0
+    )
+
     # Sharpe ratio (simplified): mean return / std dev of returns
     if len(profits) > 1:
         mean_return = np.mean(profits)
@@ -135,47 +148,57 @@ def _calculate_performance_metrics() -> dict:
         sharpe_ratio = mean_return / std_return if std_return > 0 else 0.0
     else:
         sharpe_ratio = 0.0
-    
+
     net_profit = sum(profits)
-    
+
     return {
         "win_rate": win_rate,
         "profit_factor": profit_factor,
         "sharpe_ratio": sharpe_ratio,
         "total_trades": len(profits),
-        "net_profit_usdt": net_profit
+        "net_profit_usdt": net_profit,
     }
 
 
 def _log_performance_metrics() -> None:
     """Log current performance metrics"""
     metrics = _calculate_performance_metrics()
-    log.info(f"PERFORMANCE METRICS: "
-              f"Win Rate={metrics['win_rate']:.1%}, "
-              f"Profit Factor={metrics['profit_factor']:.2f}, "
-              f"Sharpe Ratio={metrics['sharpe_ratio']:.2f}, "
-              f"Total Trades={metrics['total_trades']}, "
-              f"Net Profit={metrics['net_profit_usdt']:.2f} USDT")
+    log.info(
+        f"PERFORMANCE METRICS: "
+        f"Win Rate={metrics['win_rate']:.1%}, "
+        f"Profit Factor={metrics['profit_factor']:.2f}, "
+        f"Sharpe Ratio={metrics['sharpe_ratio']:.2f}, "
+        f"Total Trades={metrics['total_trades']}, "
+        f"Net Profit={metrics['net_profit_usdt']:.2f} USDT"
+    )
 
 
 def _check_emergency_stop() -> bool:
     """Check if emergency stop conditions are met"""
     global _consecutive_losses, _max_drawdown, _peak_balance, _current_balance
-    
+
     # Check for excessive consecutive losses
     max_consecutive_losses = 5  # Configurable threshold
     if _consecutive_losses >= max_consecutive_losses:
-        log.warning(f"Emergency stop triggered: {_consecutive_losses} consecutive losing trades")
+        log.warning(
+            f"Emergency stop triggered: {_consecutive_losses} consecutive losing trades"
+        )
         return True
-    
+
     # Check for excessive drawdown
-    if _peak_balance is not None and _current_balance is not None and _peak_balance > 0:
+    if (
+        _peak_balance is not None
+        and _current_balance is not None
+        and _peak_balance > 0
+    ):
         drawdown = (_peak_balance - _current_balance) / _peak_balance
         max_drawdown = 0.20  # 20% max drawdown threshold
         if drawdown > max_drawdown:
-            log.warning(f"Emergency stop triggered: {drawdown:.1%} drawdown exceeds {max_drawdown:.1%} threshold")
+            log.warning(
+                f"Emergency stop triggered: {drawdown:.1%} drawdown exceeds {max_drawdown:.1%} threshold"
+            )
             return True
-    
+
     return False
 
 
@@ -313,7 +336,9 @@ def get_balances(client: ccxt.kraken, log: logging.Logger) -> Dict[str, float]:
         free = balance.get("free", {})
         # Filter out zero balances and convert to float
         result = {
-            asset: float(amt) for asset, amt in free.items() if float(amt or 0) > 0
+            asset: float(amt)
+            for asset, amt in free.items()
+            if float(amt or 0) > 0
         }
         log.debug(f"Non-zero free balances: {list(result.keys())}")
         return result
@@ -387,7 +412,9 @@ def detect_dip_signal(market_data: MarketData, config: dict) -> TradeSignal:
         )
 
 
-def detect_rebound_signal(market_data: MarketData, config: dict) -> TradeSignal:
+def detect_rebound_signal(
+    market_data: MarketData, config: dict
+) -> TradeSignal:
     """Detect if we're in a rebound condition suitable for taking profit"""
     log = logging.getLogger(__name__)
     rsi_threshold = config.get("rebound_rsi_threshold", 70)
@@ -454,7 +481,11 @@ def stake_asset(
     try:
         # Import staking manager functions (we'll reuse them)
         sys.path.append(str(Path(__file__).parent))
-        from staking_manager import _best_strategy, query_strategies, _audit_log
+        from staking_manager import (
+            _best_strategy,
+            query_strategies,
+            _audit_log,
+        )
 
         # Get strategies and find best flex strategy for this asset
         strategies = query_strategies(client, log)
@@ -469,7 +500,10 @@ def stake_asset(
 
         # Create audit entry
         audit_path = (
-            Path(__file__).parent.parent / "user_data" / "logs" / "auto-rebalance.log"
+            Path(__file__).parent.parent
+            / "user_data"
+            / "logs"
+            / "auto-rebalance.log"
         )
         audit_entry = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -484,7 +518,6 @@ def stake_asset(
         if live:
             try:
                 # Convert asset to pair for Kraken
-                pair = f"{asset}/USDT" if asset != "USDT" else "USDT/USDT"
                 if asset == "USDT":
                     # For USDT, we need to stake directly
                     amount_to_stake = amount
@@ -559,7 +592,9 @@ def run_auto_rebalance(
             )
             pairs_to_monitor = usdt_pairs
 
-        log.info(f"Monitoring {len(pairs_to_monitor)} pairs for dip/rebound signals")
+        log.info(
+            f"Monitoring {len(pairs_to_monitor)} pairs for dip/rebound signals"
+        )
 
         # Track last signal time to avoid spamming
         last_signal_time = {}
@@ -573,7 +608,9 @@ def run_auto_rebalance(
                 # Check if we're in cooldown period
                 now = datetime.now(timezone.utc)
                 if pair in last_signal_time:
-                    time_since_last = (now - last_signal_time[pair]).total_seconds()
+                    time_since_last = (
+                        now - last_signal_time[pair]
+                    ).total_seconds()
                     if time_since_last < cooldown_seconds:
                         remaining = cooldown_seconds - time_since_last
                         log.debug(
@@ -614,78 +651,96 @@ def run_auto_rebalance(
                     suggested_usdt = min(
                         max(usdt_balance * trade_pct, min_trade), max_trade
                     )
-                    
+
                     suggested_usdt = min(
                         suggested_usdt, usdt_balance * 0.9
                     )  # Keep 10% buffer
 
                     if suggested_usdt >= min_trade:
-                         log.info(
-                             f"Placing buy order for {pair}: ${suggested_usdt:.2f} USDT"
-                         )
+                        log.info(
+                            f"Placing buy order for {pair}: ${suggested_usdt:.2f} USDT"
+                        )
 
-                         if live:
-                             try:
-                                 # Execute market buy
-                                 amount = suggested_usdt / market_data.close
-                                 order = kraken_client.create_market_buy_order(
-                                     pair, amount
-                                 )
-                                 filled_amount = float(order.get("filled") or amount)
-                                 
-                                  # Extract fee information from order
-                                  fee_info = order.get('fee', {})
-                                  fee_cost = float(fee_info.get('cost', 0)) if fee_info else 0
-                                  fee_currency = fee_info.get('currency', 'USDT') if fee_info else 'USDT'
-                                  
-                                  log.info(
-                                      f"BOUGHT {pair}: {filled_amount:.6f} for ${suggested_usdt:.2f} USDT"
-                                      f"{f' | Fee: {fee_cost:.6f} {fee_currency}' if fee_cost > 0 else ''}"
-                                  )
-                                  
-                                  # Record trade for performance metrics
-                                  _record_trade("BUY", pair, filled_amount, market_data.close, fee_cost, fee_currency)
-                                  _update_balances(kraken_client)
+                        if live:
+                            try:
+                                # Execute market buy
+                                amount = suggested_usdt / market_data.close
+                                order = kraken_client.create_market_buy_order(
+                                    pair, amount
+                                )
+                                filled_amount = float(
+                                    order.get("filled") or amount
+                                )
 
-                                 # Optionally stake immediately
-                                 if config.get("stake_after_buy", True):
-                                     # Extract base asset (e.g., BTC from BTC/USDT)
-                                     base_asset = pair.split("/")[0]
-                                     stake_asset(
-                                         kraken_client,
-                                         base_asset,
-                                         filled_amount,
-                                         config,
-                                         log,
-                                         live=True,
-                                     )
+                                # Extract fee information from order
+                                fee_info = order.get("fee", {})
+                                fee_cost = (
+                                    float(fee_info.get("cost", 0))
+                                    if fee_info
+                                    else 0
+                                )
+                                fee_currency = (
+                                    fee_info.get("currency", "USDT")
+                                    if fee_info
+                                    else "USDT"
+                                )
 
-                             except Exception as e:
-                                 log.error(
-                                     f"Failed to execute buy order for {pair}: {e}"
-                                 )
-                         else:
-                             log.info(
-                                 f"[DRY RUN] Would buy {pair}: ${suggested_usdt:.2f} USDT (~{suggested_usdt / market_data.close:.6f} {pair.split('/')[0]})"
-                             )
+                                log.info(
+                                    f"BOUGHT {pair}: {filled_amount:.6f} for ${suggested_usdt:.2f} USDT"
+                                    f"{f' | Fee: {fee_cost:.6f} {fee_currency}' if fee_cost > 0 else ''}"
+                                )
 
-                             # Optionally stake immediately (dry run)
-                             if config.get("stake_after_buy", True):
-                                 base_asset = pair.split("/")[0]
-                                 stake_asset(
-                                     kraken_client,
-                                     base_asset,
-                                     suggested_usdt / market_data.close,
-                                     config,
-                                     log,
-                                     live=False,
-                                 )
+                                # Record trade for performance metrics
+                                _record_trade(
+                                    "BUY",
+                                    pair,
+                                    filled_amount,
+                                    market_data.close,
+                                    fee_cost,
+                                    fee_currency,
+                                )
+                                _update_balances(kraken_client)
 
-                        last_signal_time[pair] = now
-                        actions_taken += 1
+                                # Optionally stake immediately
+                                if config.get("stake_after_buy", True):
+                                    # Extract base asset (e.g., BTC from BTC/USDT)
+                                    base_asset = pair.split("/")[0]
+                                    stake_asset(
+                                        kraken_client,
+                                        base_asset,
+                                        filled_amount,
+                                        config,
+                                        log,
+                                        live=True,
+                                    )
+
+            except Exception as e:
+                                log.error(
+                                    f"Failed to execute buy order for {pair}: {e}"
+                                )
+                        else:
+                            log.info(
+                                f"[DRY RUN] Would buy {pair}: ${suggested_usdt:.2f} USDT (~{suggested_usdt / market_data.close:.6f} {pair.split('/')[0]})"
+                            )
+
+                            # Optionally stake immediately (dry run)
+                            if config.get("stake_after_buy", True):
+                                base_asset = pair.split("/")[0]
+                                stake_asset(
+                                    kraken_client,
+                                    base_asset,
+                                    suggested_usdt / market_data.close,
+                                    config,
+                                    log,
+                                    live=False,
+                                )
+
+                    last_signal_time[pair] = now
+                    actions_taken += 1
 
                 elif (
-                    rebound_signal.action == "SELL" and rebound_signal.confidence > 0.3
+                    rebound_signal.action == "SELL"
+                    and rebound_signal.confidence > 0.3
                 ):
                     log.info(
                         f"REBOUND DETECTED for {pair}: {rebound_signal.reason} (confidence: {rebound_signal.confidence:.2f})"
@@ -710,38 +765,52 @@ def run_auto_rebalance(
                                 f"Placing sell order for {pair}: {suggested_amount:.6f} ({suggested_usdt:.2f} USDT)"
                             )
 
-                             if live:
-                                 try:
-                                     # Execute market sell
-                                     order = kraken_client.create_market_sell_order(
-                                         pair, suggested_amount
-                                     )
-                                     filled_amount = float(
-                                         order.get("filled") or suggested_amount
-                                     )
-                                     received_usdt = filled_amount * market_data.close
-                                     
-                                     # Extract fee information from order
-                                     fee_info = order.get('fee', {})
-                                     fee_cost = float(fee_info.get('cost', 0)) if fee_info else 0
-                                     fee_currency = fee_info.get('currency', 'USDT') if fee_info else 'USDT'
-                                     
-                                     log.info(
-                                         f"SOLD {pair}: {filled_amount:.6f} for ${received_usdt:.2f} USDT"
-                                         f"{f' | Fee: {fee_cost:.6f} {fee_currency}' if fee_cost > 0 else ''}"
-                                     )
+                            if live:
+                                try:
+                                    # Execute market sell
+                                    order = (
+                                        kraken_client.create_market_sell_order(
+                                            pair, suggested_amount
+                                        )
+                                    )
+                                    filled_amount = float(
+                                        order.get("filled") or suggested_amount
+                                    )
+                                    received_usdt = (
+                                        filled_amount * market_data.close
+                                    )
+
+                                    # Extract fee information from order
+                                    fee_info = order.get("fee", {})
+                                    fee_cost = (
+                                        float(fee_info.get("cost", 0))
+                                        if fee_info
+                                        else 0
+                                    )
+                                    fee_currency = (
+                                        fee_info.get("currency", "USDT")
+                                        if fee_info
+                                        else "USDT"
+                                    )
+
+                                    log.info(
+                                        f"SOLD {pair}: {filled_amount:.6f} for ${received_usdt:.2f} USDT"
+                                        f"{f' | Fee: {fee_cost:.6f} {fee_currency}' if fee_cost > 0 else ''}"
+                                    )
 
                                     # Optionally rebalance profits to high-yield assets
                                     if config.get(
                                         "take_profit_enabled", True
-                                    ) and config.get("rebalance_to_high_yield", True):
+                                    ) and config.get(
+                                        "rebalance_to_high_yield", True
+                                    ):
                                         # This would involve more complex logic to find high-yield opportunities
                                         # For now, we'll just log the opportunity
                                         log.info(
                                             f"Profit-taking opportunity: ${received_usdt:.2f} USDT available for rebalancing"
                                         )
 
-                                except Exception as e:
+            except Exception as e:
                                     log.error(
                                         f"Failed to execute sell order for {pair}: {e}"
                                     )
@@ -753,32 +822,37 @@ def run_auto_rebalance(
                                 # Optionally rebalance profits to high-yield assets (dry run)
                                 if config.get(
                                     "take_profit_enabled", True
-                                ) and config.get("rebalance_to_high_yield", True):
+                                ) and config.get(
+                                    "rebalance_to_high_yield", True
+                                ):
                                     log.info(
                                         f"[DRY RUN] Would rebalance ${suggested_usdt:.2f} USDT profits to high-yield assets"
                                     )
 
-                            last_signal_time[pair] = now
-                            actions_taken += 1
+                        last_signal_time[pair] = now
+                        actions_taken += 1
                     else:
-                        log.debug(f"No {base_asset} balance to sell for rebound signal")
+                        log.debug(
+                            f"No {base_asset} balance to sell for rebound signal"
+                        )
 
             except Exception as e:
                 log.error(f"Error processing pair {pair}: {e}")
                 continue
 
-         if actions_taken == 0:
-             log.info("No actionable signals detected in this cycle")
-         else:
-             log.info(f"Completed cycle with {actions_taken} action(s)")
-         
-         # Check for emergency stop conditions
-         if _check_emergency_stop():
-             log.warning("Emergency stop conditions met - halting auto-rebalancing")
-             return 1  # Return error code to indicate emergency stop
+        if actions_taken == 0:
+            log.info("No actionable signals detected in this cycle")
+        else:
+            log.info(f"Completed cycle with {actions_taken} action(s)")
 
-         return 0
+        # Check for emergency stop conditions
+        if _check_emergency_stop():
+            log.warning(
+                "Emergency stop conditions met - halting auto-rebalancing"
+            )
+            return 1  # Return error code to indicate emergency stop
 
+        return 0
     except Exception as e:
         log.error(f"Auto-rebalance failed: {e}")
         return 1
@@ -832,6 +906,62 @@ def main() -> int:
     api_key = os.environ.get("KRAKEN_API_KEY", "")
     api_secret = os.environ.get("KRAKEN_API_SECRET", "")
     if not api_key or not api_secret:
+        log.error(
+            "KRAKEN_API_KEY and KRAKEN_API_SECRET must be set in environment"
+        )
+        return 1
+
+    try:
+        config = _load_config(base_dir)
+    except Exception as e:
+        log.error(f"Failed to load config: {e}")
+        return 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Auto-rebalancing bot: buys dips, takes profits on rebounds, and stakes flex",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Commands:
+  run     Run one cycle of auto-rebalancing
+  test    Test signal generation for a specific pair
+
+Environment variables:
+  KRAKEN_API_KEY     Kraken API key
+  KRAKEN_API_SECRET  Kraken API secret
+        """,
+    )
+    parser.add_argument(
+        "command",
+        choices=["run", "test"],
+        help="Command to run",
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Execute real trades/stakes (default: dry-run)",
+    )
+    parser.add_argument(
+        "--pair",
+        type=str,
+        help="Specific pair to test (for test command)",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Enable debug logging",
+    )
+    args = parser.parse_args()
+
+    log = _setup_logging(args.verbose)
+    base_dir = Path(__file__).resolve().parent.parent
+
+    # Check required env vars
+    api_key = os.environ.get("KRAKEN_API_KEY", "")
+    api_secret = os.environ.get("KRAKEN_API_SECRET", "")
+    if not api_key or not api_secret:
         log.error("KRAKEN_API_KEY and KRAKEN_API_SECRET must be set in environment")
         return 1
 
@@ -847,9 +977,7 @@ def main() -> int:
         if not args.pair:
             log.error("--pair required for test command")
             return 1
-        # Test mode: just show signals without trading
         log.info(f"Testing signal generation for {args.pair}")
-        # We'll run one cycle but with live=false and just logging
         return run_auto_rebalance(
             base_dir, config, log, live=False, test_pair=args.pair
         )

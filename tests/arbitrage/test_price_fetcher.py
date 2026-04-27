@@ -1,4 +1,3 @@
-import pytest
 import time
 from unittest.mock import MagicMock
 from arbitrage.price_fetcher import PriceFetcher, ArbOpportunity
@@ -52,10 +51,20 @@ class TestFetchAllTickers:
         pf = _mock_fetcher()
         now_ms = int(time.time() * 1000)
         pf.exchanges["binanceus"].fetch_tickers.return_value = {
-            "BTC/USDT": {"bid": 60000, "ask": 60010, "quoteVolume": 1000000, "timestamp": now_ms},
+            "BTC/USDT": {
+                "bid": 60000,
+                "ask": 60010,
+                "quoteVolume": 1000000,
+                "timestamp": now_ms,
+            },
         }
         pf.exchanges["bybit"].fetch_tickers.return_value = {
-            "BTC/USDT": {"bid": 60050, "ask": 60060, "quoteVolume": 2000000, "timestamp": now_ms},
+            "BTC/USDT": {
+                "bid": 60050,
+                "ask": 60060,
+                "quoteVolume": 2000000,
+                "timestamp": now_ms,
+            },
         }
         result = pf.fetch_all_tickers(["BTC/USDT"])
         assert "binanceus" in result
@@ -65,10 +74,19 @@ class TestFetchAllTickers:
     def test_skips_exchange_on_timeout(self):
         pf = _mock_fetcher()
         now_ms = int(time.time() * 1000)
-        pf.exchanges["binanceus"].fetch_tickers.side_effect = Exception("timeout")
-        pf.exchanges["binanceus"].fetch_ticker.side_effect = Exception("timeout")
+        pf.exchanges["binanceus"].fetch_tickers.side_effect = Exception(
+            "timeout"
+        )
+        pf.exchanges["binanceus"].fetch_ticker.side_effect = Exception(
+            "timeout"
+        )
         pf.exchanges["bybit"].fetch_tickers.return_value = {
-            "BTC/USDT": {"bid": 60050, "ask": 60060, "quoteVolume": 2000000, "timestamp": now_ms},
+            "BTC/USDT": {
+                "bid": 60050,
+                "ask": 60060,
+                "quoteVolume": 2000000,
+                "timestamp": now_ms,
+            },
         }
         result = pf.fetch_all_tickers(["BTC/USDT"])
         assert "binanceus" not in result
@@ -78,7 +96,12 @@ class TestFetchAllTickers:
         pf = _mock_fetcher()
         old_ts = int((time.time() - 60) * 1000)  # 60 seconds ago
         pf.exchanges["binanceus"].fetch_tickers.return_value = {
-            "BTC/USDT": {"bid": 60000, "ask": 60010, "quoteVolume": 100000, "timestamp": old_ts},
+            "BTC/USDT": {
+                "bid": 60000,
+                "ask": 60010,
+                "quoteVolume": 100000,
+                "timestamp": old_ts,
+            },
         }
         pf.exchanges["bybit"].fetch_tickers.return_value = {}
         result = pf.fetch_all_tickers(["BTC/USDT"])
@@ -89,8 +112,22 @@ class TestCrossExchangeSpreads:
     def test_finds_profitable_spread(self):
         pf = _mock_fetcher()
         tickers = {
-            "binanceus": {"BTC/USDT": {"bid": 60000, "ask": 59800, "volume": 1000000, "timestamp": 1}},
-            "bybit": {"BTC/USDT": {"bid": 60300, "ask": 60100, "volume": 2000000, "timestamp": 1}},
+            "binanceus": {
+                "BTC/USDT": {
+                    "bid": 60000,
+                    "ask": 59800,
+                    "volume": 1000000,
+                    "timestamp": 1,
+                }
+            },
+            "bybit": {
+                "BTC/USDT": {
+                    "bid": 60300,
+                    "ask": 60100,
+                    "volume": 2000000,
+                    "timestamp": 1,
+                }
+            },
         }
         opps = pf.get_cross_exchange_spreads(tickers, min_volume_usd=0)
         assert len(opps) >= 1
@@ -103,8 +140,22 @@ class TestCrossExchangeSpreads:
     def test_no_spread_when_fees_exceed(self):
         pf = _mock_fetcher()
         tickers = {
-            "binanceus": {"BTC/USDT": {"bid": 60000, "ask": 59990, "volume": 1000000, "timestamp": 1}},
-            "bybit": {"BTC/USDT": {"bid": 60010, "ask": 60005, "volume": 2000000, "timestamp": 1}},
+            "binanceus": {
+                "BTC/USDT": {
+                    "bid": 60000,
+                    "ask": 59990,
+                    "volume": 1000000,
+                    "timestamp": 1,
+                }
+            },
+            "bybit": {
+                "BTC/USDT": {
+                    "bid": 60010,
+                    "ask": 60005,
+                    "volume": 2000000,
+                    "timestamp": 1,
+                }
+            },
         }
         opps = pf.get_cross_exchange_spreads(tickers, min_volume_usd=0)
         assert len(opps) == 0
@@ -112,8 +163,22 @@ class TestCrossExchangeSpreads:
     def test_volume_filter(self):
         pf = _mock_fetcher()
         tickers = {
-            "binanceus": {"BTC/USDT": {"bid": 60000, "ask": 59800, "volume": 500, "timestamp": 1}},
-            "bybit": {"BTC/USDT": {"bid": 60300, "ask": 60100, "volume": 2000000, "timestamp": 1}},
+            "binanceus": {
+                "BTC/USDT": {
+                    "bid": 60000,
+                    "ask": 59800,
+                    "volume": 500,
+                    "timestamp": 1,
+                }
+            },
+            "bybit": {
+                "BTC/USDT": {
+                    "bid": 60300,
+                    "ask": 60100,
+                    "volume": 2000000,
+                    "timestamp": 1,
+                }
+            },
         }
         opps = pf.get_cross_exchange_spreads(tickers, min_volume_usd=10000)
         assert len(opps) == 0
@@ -129,11 +194,28 @@ class TestTriangularArbitrage:
         # Buy BTC/USDT at ask=60000, buy ETH/BTC at ask=0.05, sell ETH/USDT at bid=3100
         # Product = (1/60000) * (1/0.05) * 3100 = 1.0333
         tickers = {
-            "BTC/USDT": {"bid": 59990, "ask": 60000, "volume": 5000000, "timestamp": 1},
-            "ETH/BTC": {"bid": 0.0499, "ask": 0.05, "volume": 100000, "timestamp": 1},
-            "ETH/USDT": {"bid": 3100, "ask": 3105, "volume": 2000000, "timestamp": 1},
+            "BTC/USDT": {
+                "bid": 59990,
+                "ask": 60000,
+                "volume": 5000000,
+                "timestamp": 1,
+            },
+            "ETH/BTC": {
+                "bid": 0.0499,
+                "ask": 0.05,
+                "volume": 100000,
+                "timestamp": 1,
+            },
+            "ETH/USDT": {
+                "bid": 3100,
+                "ask": 3105,
+                "volume": 2000000,
+                "timestamp": 1,
+            },
         }
-        opps = pf.get_triangular_opportunities(tickers, "binanceus", min_volume_usd=0)
+        opps = pf.get_triangular_opportunities(
+            tickers, "binanceus", min_volume_usd=0
+        )
         assert len(opps) >= 1
         opp = opps[0]
         assert opp.type == "triangular"
@@ -146,9 +228,26 @@ class TestTriangularArbitrage:
         pf.slippage_pct = 0.0005
 
         tickers = {
-            "BTC/USDT": {"bid": 60000, "ask": 60000, "volume": 5000000, "timestamp": 1},
-            "ETH/BTC": {"bid": 0.05, "ask": 0.05, "volume": 100000, "timestamp": 1},
-            "ETH/USDT": {"bid": 3000, "ask": 3000, "volume": 2000000, "timestamp": 1},
+            "BTC/USDT": {
+                "bid": 60000,
+                "ask": 60000,
+                "volume": 5000000,
+                "timestamp": 1,
+            },
+            "ETH/BTC": {
+                "bid": 0.05,
+                "ask": 0.05,
+                "volume": 100000,
+                "timestamp": 1,
+            },
+            "ETH/USDT": {
+                "bid": 3000,
+                "ask": 3000,
+                "volume": 2000000,
+                "timestamp": 1,
+            },
         }
-        opps = pf.get_triangular_opportunities(tickers, "binanceus", min_volume_usd=0)
+        opps = pf.get_triangular_opportunities(
+            tickers, "binanceus", min_volume_usd=0
+        )
         assert len(opps) == 0

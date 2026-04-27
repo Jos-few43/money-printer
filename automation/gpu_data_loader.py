@@ -21,7 +21,6 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -98,11 +97,15 @@ class GPUIndicatorEngine:
             try:
                 return self._process_gpu(df, indicators)
             except Exception as e:
-                logger.warning(f"GPU processing failed, falling back to CPU: {e}")
+                logger.warning(
+                    f"GPU processing failed, falling back to CPU: {e}"
+                )
 
         return self._process_cpu(df, indicators)
 
-    def _process_gpu(self, df: pd.DataFrame, indicators: list[str]) -> pd.DataFrame:
+    def _process_gpu(
+        self, df: pd.DataFrame, indicators: list[str]
+    ) -> pd.DataFrame:
         """Process with GPU."""
         result = df.copy()
 
@@ -127,11 +130,17 @@ class GPUIndicatorEngine:
 
             try:
                 if indicator == "ema_9":
-                    result["ema_9"] = _ensure_length(compute_ema_gpu(close, 9), n)
+                    result["ema_9"] = _ensure_length(
+                        compute_ema_gpu(close, 9), n
+                    )
                 elif indicator == "ema_21":
-                    result["ema_21"] = _ensure_length(compute_ema_gpu(close, 21), n)
+                    result["ema_21"] = _ensure_length(
+                        compute_ema_gpu(close, 21), n
+                    )
                 elif indicator == "sma_20":
-                    result["sma_20"] = _ensure_length(compute_sma_gpu(close, 20), n)
+                    result["sma_20"] = _ensure_length(
+                        compute_sma_gpu(close, 20), n
+                    )
                 elif indicator == "rsi":
                     result["rsi"] = _ensure_length(compute_rsi_gpu(close), n)
                 elif indicator == "bollinger":
@@ -145,9 +154,13 @@ class GPUIndicatorEngine:
                     result["macd_signal"] = _ensure_length(signal, n)
                     result["macd_hist"] = _ensure_length(hist, n)
                 elif indicator == "atr":
-                    result["atr"] = _ensure_length(compute_atr_gpu(high, low, close), n)
+                    result["atr"] = _ensure_length(
+                        compute_atr_gpu(high, low, close), n
+                    )
                 elif indicator == "adx":
-                    result["adx"] = _ensure_length(compute_adx_gpu(high, low, close), n)
+                    result["adx"] = _ensure_length(
+                        compute_adx_gpu(high, low, close), n
+                    )
                 # Handle rsi_X patterns (e.g., rsi_14)
                 elif indicator.startswith("rsi_"):
                     period = int(indicator.split("_")[1])
@@ -168,7 +181,9 @@ class GPUIndicatorEngine:
         logger.info(f"[GPU] Completed {len(indicators)} indicators")
         return result
 
-    def _process_cpu(self, df: pd.DataFrame, indicators: list[str]) -> pd.DataFrame:
+    def _process_cpu(
+        self, df: pd.DataFrame, indicators: list[str]
+    ) -> pd.DataFrame:
         """Process with CPU (using talib)."""
         result = df.copy()
 
@@ -186,12 +201,12 @@ class GPUIndicatorEngine:
             elif indicator == "rsi":
                 result["rsi"] = ta.RSI(df["close"], timeperiod=14)
             elif indicator == "bollinger":
-                result["bb_middle"], result["bb_upper"], result["bb_lower"] = ta.BBANDS(
-                    df["close"], timeperiod=20, nbdevup=2, nbdevdn=2
+                result["bb_middle"], result["bb_upper"], result["bb_lower"] = (
+                    ta.BBANDS(df["close"], timeperiod=20, nbdevup=2, nbdevdn=2)
                 )
             elif indicator == "macd":
-                result["macd"], result["macd_signal"], result["macd_hist"] = ta.MACD(
-                    df["close"]
+                result["macd"], result["macd_signal"], result["macd_hist"] = (
+                    ta.MACD(df["close"])
                 )
             elif indicator == "atr":
                 result["atr"] = ta.ATR(
@@ -225,7 +240,9 @@ def _ensure_cupy_array(data: np.ndarray | cp.ndarray) -> cp.ndarray:
 # Core GPU-accelerated indicators
 # -----------------------------------------------------------------------------
 # @gpu_kernel decorator not used - using cupy built-in functions instead
-def _ema_kernel(output: cp.ndarray, prices: cp.ndarray, alpha: float, period: int):
+def _ema_kernel(
+    output: cp.ndarray, prices: cp.ndarray, alpha: float, period: int
+):
     """GPU kernel for EMA calculation."""
     n = prices.shape[0]
     for i in range(n):
@@ -508,7 +525,9 @@ def compute_adx_gpu(
 # -----------------------------------------------------------------------------
 # Batch processing utilities
 # -----------------------------------------------------------------------------
-def process_dataframe_gpu(df: pd.DataFrame, indicators: list[str]) -> pd.DataFrame:
+def process_dataframe_gpu(
+    df: pd.DataFrame, indicators: list[str]
+) -> pd.DataFrame:
     """
     Apply GPU-accelerated indicators to a DataFrame.
 
@@ -556,7 +575,9 @@ def process_dataframe_gpu(df: pd.DataFrame, indicators: list[str]) -> pd.DataFra
             logger.warning(f"Unknown indicator: {indicator}, skipping")
 
     elapsed = time.time() - start_time
-    logger.info(f"GPU processing completed in {elapsed:.3f}s for {len(df)} rows")
+    logger.info(
+        f"GPU processing completed in {elapsed:.3f}s for {len(df)} rows"
+    )
 
     return result
 
@@ -612,7 +633,11 @@ def benchmark_cpu_vs_gpu(n_rows: int = 10000) -> dict:
 # Integration with Freqtrade
 # -----------------------------------------------------------------------------
 def load_and_process_for_backtest(
-    pair: str, timeframe: str, start_date: str, end_date: str, indicators: list[str]
+    pair: str,
+    timeframe: str,
+    start_date: str,
+    end_date: str,
+    indicators: list[str],
 ) -> pd.DataFrame:
     from freqtrade.data.history import load_pair_history
     from freqtrade.configuration import TimeRange
@@ -634,7 +659,6 @@ def load_and_process_for_backtest(
 # Debug helper
 def _gpu_kernel():
     """Dummy function to trigger GPU kernel compilation."""
-    import numpy as np
 
     a = cp.ones(10)
     b = cp.ones(10)

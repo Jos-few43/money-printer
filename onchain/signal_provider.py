@@ -18,7 +18,6 @@ Usage in strategy:
 """
 
 import logging
-from typing import Optional
 from dataclasses import dataclass
 
 from onchain import WhaleTracker
@@ -53,7 +52,9 @@ class OnChainSignalProvider:
         self.whale_tracker = WhaleTracker(
             api_key=whale_api_key, min_usd_value=min_whale_usd
         )
-        self.flow_tracker = ExchangeFlowTracker(glassnode_api_key=glassnode_api_key)
+        self.flow_tracker = ExchangeFlowTracker(
+            glassnode_api_key=glassnode_api_key
+        )
         self.funding_fetcher = FundingRateFetcher()
         self._cache: dict[str, OnChainSignal] = {}
         self._cache_ttl = 300  # 5 minutes
@@ -102,7 +103,9 @@ class OnChainSignalProvider:
         else:
             return "low"
 
-    def get_signal(self, pair: str, force_refresh: bool = False) -> OnChainSignal:
+    def get_signal(
+        self, pair: str, force_refresh: bool = False
+    ) -> OnChainSignal:
         """Get on-chain signal for a trading pair.
 
         Args:
@@ -155,7 +158,9 @@ class OnChainSignalProvider:
             # Fetch funding rates
             funding_rates = self.funding_fetcher.fetch_all_funding([pair])
             if funding_rates:
-                avg_rate = sum(r.rate_8h for r in funding_rates) / len(funding_rates)
+                avg_rate = sum(r.rate_8h for r in funding_rates) / len(
+                    funding_rates
+                )
                 if avg_rate > 0.001:  # > 0.1% per 8h
                     funding_signal = "positive"
                 elif avg_rate < -0.001:

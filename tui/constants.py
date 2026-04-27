@@ -1,4 +1,5 @@
 """Constants and registry parsing for the Money Printer TUI."""
+
 from __future__ import annotations
 
 import re
@@ -98,6 +99,7 @@ STRATEGY_INFO: dict[str, dict[str, str]] = {
 # Bot registry — parsed from trading-ctl.sh (same as health_checker.py)
 # ---------------------------------------------------------------------------
 
+
 def parse_bot_registry() -> list[dict[str, str]]:
     ctl_path = PROJECT_ROOT / "scripts" / "trading-ctl.sh"
     if not ctl_path.exists():
@@ -110,16 +112,18 @@ def parse_bot_registry() -> list[dict[str, str]]:
         fields = match.group(2).split(":")
         if len(fields) < 7:
             continue
-        bots.append({
-            "key": key,
-            "strategy": fields[0],
-            "exchange": fields[1],
-            "mode": fields[2],
-            "exchange_cfg": fields[3],
-            "tier_cfg": fields[4],
-            "pairlist_cfg": fields[5],
-            "needs_keys": fields[6],
-        })
+        bots.append(
+            {
+                "key": key,
+                "strategy": fields[0],
+                "exchange": fields[1],
+                "mode": fields[2],
+                "exchange_cfg": fields[3],
+                "tier_cfg": fields[4],
+                "pairlist_cfg": fields[5],
+                "needs_keys": fields[6],
+            }
+        )
     return bots
 
 
@@ -135,10 +139,14 @@ def discover_strategies() -> list[tuple[str, str]]:
             for match in re.finditer(r"class (\w+Strategy)\(", text):
                 name = match.group(1)
                 strategies.append((name, name))
-    return strategies or [("BollingerBounceStrategy", "BollingerBounceStrategy")]
+    return strategies or [
+        ("BollingerBounceStrategy", "BollingerBounceStrategy")
+    ]
 
 
-def discover_options(subdir: str, exclude_patterns: list[str] | None = None) -> list[tuple[str, str]]:
+def discover_options(
+    subdir: str, exclude_patterns: list[str] | None = None
+) -> list[tuple[str, str]]:
     """Discover config options from a config subdirectory."""
     config_dir = PROJECT_ROOT / "config" / subdir
     options = []
