@@ -3,8 +3,12 @@ from unittest.mock import MagicMock
 
 # Mock st.cache_data BEFORE importing the module
 mock_st = MagicMock()
+
+
 def mock_cache_data(*args, **kwargs):
     return lambda f: f
+
+
 mock_st.cache_data = mock_cache_data
 sys.modules["streamlit"] = mock_st
 
@@ -31,8 +35,9 @@ from dashboard.monitoring import (
     query_open_positions,
     query_pnl_summary,
     Trade,
-    Position
+    Position,
 )
+
 
 @pytest.fixture
 def test_db(tmp_path):
@@ -60,6 +65,7 @@ def test_db(tmp_path):
     conn.close()
     return db_path
 
+
 class TestDashboardMonitoring:
 
     def test_get_db_path(self, monkeypatch):
@@ -67,9 +73,18 @@ class TestDashboardMonitoring:
         monkeypatch.setattr(monitoring, "USER_DATA_DIR", mock_user_data_dir)
 
         # Test exchange normalization
-        assert get_db_path("Strat", "binanceus", "paper") == mock_user_data_dir / "paper-Strat-binance-us.sqlite"
-        assert get_db_path("Strat", "binance-us", "paper") == mock_user_data_dir / "paper-Strat-binance-us.sqlite"
-        assert get_db_path("Strat", "kraken", "live") == mock_user_data_dir / "live-Strat-kraken.sqlite"
+        assert (
+            get_db_path("Strat", "binanceus", "paper")
+            == mock_user_data_dir / "paper-Strat-binance-us.sqlite"
+        )
+        assert (
+            get_db_path("Strat", "binance-us", "paper")
+            == mock_user_data_dir / "paper-Strat-binance-us.sqlite"
+        )
+        assert (
+            get_db_path("Strat", "kraken", "live")
+            == mock_user_data_dir / "live-Strat-kraken.sqlite"
+        )
 
     def test_query_trades_empty(self, test_db):
         trades = query_trades(test_db)
@@ -82,11 +97,14 @@ class TestDashboardMonitoring:
         conn = sqlite3.connect(test_db)
         cursor = conn.cursor()
         now = datetime.now().isoformat()
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT INTO trades VALUES (
                 'BTC/USDT', 'Strat', 'kraken', ?, ?, 50000.0, 51000.0, 0.1, 5000.0, 100.0, 2.0, 0, 'roi'
             )
-        """, (now, now))
+        """,
+            (now, now),
+        )
         conn.commit()
         conn.close()
 
@@ -94,8 +112,8 @@ class TestDashboardMonitoring:
         assert len(trades) == 1
         trade = trades[0]
         assert isinstance(trade, Trade)
-        assert trade.pair == 'BTC/USDT'
-        assert trade.strategy == 'Strat'
+        assert trade.pair == "BTC/USDT"
+        assert trade.strategy == "Strat"
         assert trade.close_profit_abs == 100.0
         assert trade.is_open is False
 
@@ -104,20 +122,26 @@ class TestDashboardMonitoring:
         cursor = conn.cursor()
         now = datetime.now().isoformat()
         # One open, one closed
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT INTO trades (pair, strategy, exchange, open_rate, amount, stake_amount, open_date, is_open)
             VALUES ('BTC/USDT', 'Strat', 'kraken', 50000.0, 0.1, 5000.0, ?, 1)
-        """, (now,))
-        cursor.execute("""
+        """,
+            (now,),
+        )
+        cursor.execute(
+            """
             INSERT INTO trades (pair, strategy, exchange, open_rate, amount, stake_amount, open_date, is_open)
             VALUES ('ETH/USDT', 'Strat', 'kraken', 3000.0, 1.0, 3000.0, ?, 0)
-        """, (now,))
+        """,
+            (now,),
+        )
         conn.commit()
         conn.close()
 
         positions = query_open_positions(test_db)
         assert len(positions) == 1
-        assert positions[0].pair == 'BTC/USDT'
+        assert positions[0].pair == "BTC/USDT"
         assert isinstance(positions[0], Position)
 
     def test_query_pnl_summary(self, test_db):
@@ -125,8 +149,12 @@ class TestDashboardMonitoring:
         cursor = conn.cursor()
         # 2 closed trades: one win (100), one loss (-50)
         # 1 open trade
-        cursor.execute("INSERT INTO trades (close_profit_abs, is_open) VALUES (100.0, 0)")
-        cursor.execute("INSERT INTO trades (close_profit_abs, is_open) VALUES (-50.0, 0)")
+        cursor.execute(
+            "INSERT INTO trades (close_profit_abs, is_open) VALUES (100.0, 0)"
+        )
+        cursor.execute(
+            "INSERT INTO trades (close_profit_abs, is_open) VALUES (-50.0, 0)"
+        )
         cursor.execute("INSERT INTO trades (is_open) VALUES (1)")
         conn.commit()
         conn.close()
@@ -135,7 +163,7 @@ class TestDashboardMonitoring:
         assert summary["total_profit"] == 50.0
         assert summary["total_trades"] == 3
         assert summary["win_rate"] == 50.0  # 1 win out of 2 closed
-        assert summary["avg_profit"] == 25.0 # 50 / 2
+        assert summary["avg_profit"] == 25.0  # 50 / 2
 
     def test_query_pnl_summary_no_closed(self, test_db):
         conn = sqlite3.connect(test_db)

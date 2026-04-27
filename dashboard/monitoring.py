@@ -1022,9 +1022,11 @@ def render_overview_page():
                 "Mode": status.mode.upper(),
                 "Status": "🟢 Running" if status.is_running else "🔴 Stopped",
                 "PID": status.pid or "-",
-                "Uptime": f"{status.uptime_seconds / 3600:.1f}h"
-                if status.uptime_seconds
-                else "-",
+                "Uptime": (
+                    f"{status.uptime_seconds / 3600:.1f}h"
+                    if status.uptime_seconds
+                    else "-"
+                ),
                 "Positions": status.open_positions,
             }
         )
@@ -1131,9 +1133,11 @@ def render_positions_page():
                     "Entry Price": f"${pos.entry_price:.4f}",
                     "Amount": f"{pos.amount:.6f}",
                     "Stake": f"${pos.stake_amount:.2f}",
-                    "Open Date": pos.open_date.strftime("%Y-%m-%d %H:%M")
-                    if pos.open_date
-                    else "-",
+                    "Open Date": (
+                        pos.open_date.strftime("%Y-%m-%d %H:%M")
+                        if pos.open_date
+                        else "-"
+                    ),
                     "Unrealized P&L": f"${pos.unrealized_pnl:.2f}",
                     "P&L %": f"{pos.unrealized_pnl_pct:.2f}%",
                 }
@@ -1205,23 +1209,29 @@ def render_trades_page():
                     "Pair": trade.pair,
                     "Strategy": trade.strategy,
                     "Exchange": trade.exchange,
-                    "Open Date": trade.open_date.strftime("%Y-%m-%d %H:%M")
-                    if trade.open_date
-                    else "-",
-                    "Close Date": trade.close_date.strftime("%Y-%m-%d %H:%M")
-                    if trade.close_date
-                    else "Open",
+                    "Open Date": (
+                        trade.open_date.strftime("%Y-%m-%d %H:%M")
+                        if trade.open_date
+                        else "-"
+                    ),
+                    "Close Date": (
+                        trade.close_date.strftime("%Y-%m-%d %H:%M")
+                        if trade.close_date
+                        else "Open"
+                    ),
                     "Entry Price": f"${trade.open_rate:.4f}",
-                    "Exit Price": f"${trade.close_rate:.4f}"
-                    if trade.close_rate
-                    else "-",
+                    "Exit Price": (
+                        f"${trade.close_rate:.4f}" if trade.close_rate else "-"
+                    ),
                     "Amount": f"{trade.amount:.6f}",
-                    "P&L": f"${trade.close_profit_abs:.2f}"
-                    if trade.close_profit_abs
-                    else "-",
-                    "P&L %": f"{trade.close_profit:.2f}%"
-                    if trade.close_profit
-                    else "-",
+                    "P&L": (
+                        f"${trade.close_profit_abs:.2f}"
+                        if trade.close_profit_abs
+                        else "-"
+                    ),
+                    "P&L %": (
+                        f"{trade.close_profit:.2f}%" if trade.close_profit else "-"
+                    ),
                     "Status": "Open" if trade.is_open else "Closed",
                     "Exit Reason": trade.exit_reason or "-",
                 }

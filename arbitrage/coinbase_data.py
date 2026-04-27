@@ -2,7 +2,6 @@ import logging
 from typing import Optional
 from .coinbase_client import CoinbaseClient, CoinbaseConfig
 
-
 logger = logging.getLogger(__name__)
 
 

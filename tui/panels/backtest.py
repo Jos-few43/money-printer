@@ -1,4 +1,5 @@
 """Backtest tab widgets."""
+
 from __future__ import annotations
 
 from textual.app import ComposeResult
@@ -43,6 +44,7 @@ class BacktestOutput(Static):
 
 class BacktestResultsPanel(Static):
     """Shows structured backtest results after a run completes."""
+
     def compose(self) -> ComposeResult:
         yield Static("RESULTS", classes="section-title")
         yield Static("[dim]Run a backtest to see results[/]", id="bt-results")

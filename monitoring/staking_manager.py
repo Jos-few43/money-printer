@@ -12,10 +12,10 @@ from typing import Optional
 
 import ccxt
 
-
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
+
 
 def _setup_logging(verbose: bool) -> logging.Logger:
     log = logging.getLogger("staking_manager")
@@ -29,6 +29,7 @@ def _setup_logging(verbose: bool) -> logging.Logger:
 # ---------------------------------------------------------------------------
 # Kraken client
 # ---------------------------------------------------------------------------
+
 
 def _kraken_client() -> ccxt.kraken:
     api_key = os.environ.get("KRAKEN_API_KEY", "")
@@ -47,6 +48,7 @@ def _kraken_client() -> ccxt.kraken:
 # Audit log
 # ---------------------------------------------------------------------------
 
+
 def _audit_log(log_path: Path, entry: dict) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with open(log_path, "a") as fh:
@@ -57,6 +59,7 @@ def _audit_log(log_path: Path, entry: dict) -> None:
 # Config
 # ---------------------------------------------------------------------------
 
+
 def _load_config(base_dir: Path) -> dict:
     config_path = base_dir / "config" / "staking" / "staking.json"
     with open(config_path) as fh:
@@ -66,6 +69,7 @@ def _load_config(base_dir: Path) -> dict:
 # ---------------------------------------------------------------------------
 # Data queries
 # ---------------------------------------------------------------------------
+
 
 def query_strategies(client: ccxt.kraken, log: logging.Logger) -> list[dict]:
     """Return list of Kraken Earn strategy dicts."""
@@ -96,6 +100,7 @@ def query_allocations(client: ccxt.kraken, log: logging.Logger) -> list[dict]:
 # Status command helpers
 # ---------------------------------------------------------------------------
 
+
 def _best_strategy(
     strategies: list[dict],
     asset: str,
@@ -103,9 +108,9 @@ def _best_strategy(
 ) -> Optional[dict]:
     """Find the strategy with the highest APR for a given asset and lock_type."""
     candidates = [
-        s for s in strategies
-        if s.get("asset") == asset
-        and s.get("lock_type", {}).get("type") == lock_type
+        s
+        for s in strategies
+        if s.get("asset") == asset and s.get("lock_type", {}).get("type") == lock_type
     ]
     if not candidates:
         return None
@@ -146,11 +151,13 @@ def cmd_status(client: ccxt.kraken, log: logging.Logger) -> int:
 
         flex_apr = (
             float(flex_strat.get("apr_estimate", {}).get("high", "0") or "0")
-            if flex_strat else 0.0
+            if flex_strat
+            else 0.0
         )
         bonded_apr = (
             float(bonded_strat.get("apr_estimate", {}).get("high", "0") or "0")
-            if bonded_strat else 0.0
+            if bonded_strat
+            else 0.0
         )
 
         # Mark stakeable idle assets with "*"
@@ -174,6 +181,7 @@ def cmd_status(client: ccxt.kraken, log: logging.Logger) -> int:
 # ---------------------------------------------------------------------------
 # Stake command (Layer 1)
 # ---------------------------------------------------------------------------
+
 
 def _get_usdt_prices(
     client: ccxt.kraken,
@@ -214,10 +222,7 @@ def cmd_stake(
     balances = query_balances(client, log)
 
     # Filter out excluded assets and USDT (don't stake USDT by default)
-    stakeable_assets = [
-        a for a in balances
-        if a not in excluded and a != "USDT"
-    ]
+    stakeable_assets = [a for a in balances if a not in excluded and a != "USDT"]
 
     prices = _get_usdt_prices(client, stakeable_assets, log)
 
@@ -261,13 +266,18 @@ def cmd_stake(
 
         if live:
             try:
-                client.privatePostEarnAllocate({
-                    "strategy_id": strategy_id,
-                    "amount": str(stake_amount),
-                })
+                client.privatePostEarnAllocate(
+                    {
+                        "strategy_id": strategy_id,
+                        "amount": str(stake_amount),
+                    }
+                )
                 log.info(
                     "STAKED %s: %.6f (%.2f%% APR flex, strategy %s)",
-                    asset, stake_amount, apr, strategy_id,
+                    asset,
+                    stake_amount,
+                    apr,
+                    strategy_id,
                 )
                 audit_entry["status"] = "executed"
             except Exception as exc:
@@ -277,7 +287,10 @@ def cmd_stake(
         else:
             log.info(
                 "[DRY RUN] Would stake %s: %.6f (~%.4f USDT) at %.2f%% APR flex",
-                asset, stake_amount, usdt_value, apr,
+                asset,
+                stake_amount,
+                usdt_value,
+                apr,
             )
             audit_entry["status"] = "dry_run"
 
@@ -298,6 +311,7 @@ def cmd_stake(
 # ---------------------------------------------------------------------------
 # Optimize command (Layer 2)
 # ---------------------------------------------------------------------------
+
 
 def _last_trade_dates(
     base_dir: Path,
@@ -329,7 +343,9 @@ def _last_trade_dates(
                 # Extract base asset from pair (e.g. "BTC/USDT" -> "BTC")
                 base_asset = pair.split("/")[0]
                 try:
-                    close_dt = datetime.fromisoformat(close_date_str.replace("Z", "+00:00"))
+                    close_dt = datetime.fromisoformat(
+                        close_date_str.replace("Z", "+00:00")
+                    )
                     if close_dt.tzinfo is None:
                         close_dt = close_dt.replace(tzinfo=UTC)
                 except ValueError:
@@ -401,7 +417,9 @@ def cmd_optimize(
         if days_inactive < inactive_days:
             log.debug(
                 "SKIP %s: last traded %d days ago (threshold %d)",
-                asset, days_inactive, inactive_days,
+                asset,
+                days_inactive,
+                inactive_days,
             )
             continue
 
@@ -434,23 +452,32 @@ def cmd_optimize(
             try:
                 # Deallocate all flex positions for this asset
                 for flex in flex_list:
-                    client.privatePostEarnDeallocate({
-                        "strategy_id": flex["strategy_id"],
-                        "amount": str(flex["amount"]),
-                    })
+                    client.privatePostEarnDeallocate(
+                        {
+                            "strategy_id": flex["strategy_id"],
+                            "amount": str(flex["amount"]),
+                        }
+                    )
                     log.info(
                         "DEALLOCATED flex %s: %.6f (strategy %s)",
-                        asset, flex["amount"], flex["strategy_id"],
+                        asset,
+                        flex["amount"],
+                        flex["strategy_id"],
                     )
 
                 # Allocate to best bonded strategy
-                client.privatePostEarnAllocate({
-                    "strategy_id": bonded_id,
-                    "amount": str(total_flex),
-                })
+                client.privatePostEarnAllocate(
+                    {
+                        "strategy_id": bonded_id,
+                        "amount": str(total_flex),
+                    }
+                )
                 log.info(
                     "BONDED %s: %.6f (%.2f%% APR bonded, strategy %s)",
-                    asset, total_flex, bonded_apr, bonded_id,
+                    asset,
+                    total_flex,
+                    bonded_apr,
+                    bonded_id,
                 )
                 audit_entry["status"] = "executed"
             except Exception as exc:
@@ -461,7 +488,10 @@ def cmd_optimize(
             log.info(
                 "[DRY RUN] Would move %s: %.6f from flex -> bonded (%.2f%% APR, "
                 "inactive %d days)",
-                asset, total_flex, bonded_apr, days_inactive,
+                asset,
+                total_flex,
+                bonded_apr,
+                days_inactive,
             )
             audit_entry["status"] = "dry_run"
 
@@ -483,6 +513,7 @@ def cmd_optimize(
 # Yield command (Layer 3)
 # ---------------------------------------------------------------------------
 
+
 def cmd_yield(
     client: ccxt.kraken,
     config: dict,
@@ -497,7 +528,17 @@ def cmd_yield(
     excluded = set(config.get("excluded_assets", []))
 
     # Known stablecoins to skip
-    stablecoins = {"USDT", "USDC", "DAI", "BUSD", "TUSD", "USDP", "GUSD", "LUSD", "FRAX"}
+    stablecoins = {
+        "USDT",
+        "USDC",
+        "DAI",
+        "BUSD",
+        "TUSD",
+        "USDP",
+        "GUSD",
+        "LUSD",
+        "FRAX",
+    }
 
     strategies = query_strategies(client, log)
     balances = query_balances(client, log)
@@ -544,7 +585,11 @@ def cmd_yield(
 
     log.info(
         "Yield budget: %.4f USDT (%.1f%% of %.4f free) / %d assets = %.4f USDT each",
-        budget, yield_pct * 100, free_usdt, len(top_strategies), per_asset_budget,
+        budget,
+        yield_pct * 100,
+        free_usdt,
+        len(top_strategies),
+        per_asset_budget,
     )
 
     for strat in top_strategies:
@@ -578,20 +623,28 @@ def cmd_yield(
                 order_id = order.get("id", "")
                 log.info(
                     "BOUGHT %s: %.6f via %s (order %s)",
-                    asset, bought_amount, pair, order_id,
+                    asset,
+                    bought_amount,
+                    pair,
+                    order_id,
                 )
                 audit_entry["order_id"] = order_id
                 audit_entry["bought_amount"] = bought_amount
 
                 # Stake the bought amount
                 if bought_amount > 0:
-                    client.privatePostEarnAllocate({
-                        "strategy_id": strategy_id,
-                        "amount": str(bought_amount),
-                    })
+                    client.privatePostEarnAllocate(
+                        {
+                            "strategy_id": strategy_id,
+                            "amount": str(bought_amount),
+                        }
+                    )
                     log.info(
                         "STAKED %s: %.6f (%.2f%% APR, strategy %s)",
-                        asset, bought_amount, apr, strategy_id,
+                        asset,
+                        bought_amount,
+                        apr,
+                        strategy_id,
                     )
                     audit_entry["staked_amount"] = bought_amount
                 audit_entry["status"] = "executed"
@@ -602,7 +655,9 @@ def cmd_yield(
         else:
             log.info(
                 "[DRY RUN] Would buy %.4f USDT of %s and stake at %.2f%% APR",
-                per_asset_budget, asset, apr,
+                per_asset_budget,
+                asset,
+                apr,
             )
             audit_entry["status"] = "dry_run"
 
@@ -614,6 +669,7 @@ def cmd_yield(
 # ---------------------------------------------------------------------------
 # CLI main
 # ---------------------------------------------------------------------------
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(
@@ -641,7 +697,8 @@ def main() -> int:
         help="Execute real trades/stakes (default: dry-run)",
     )
     parser.add_argument(
-        "-v", "--verbose",
+        "-v",
+        "--verbose",
         action="store_true",
         help="Enable debug logging",
     )
@@ -683,11 +740,14 @@ def main() -> int:
     except Exception as exc:
         log.error("Unexpected error: %s", exc)
         audit_path = base_dir / "user_data" / "logs" / "staking.log"
-        _audit_log(audit_path, {
-            "timestamp": datetime.now(UTC).isoformat(),
-            "command": args.command,
-            "error": str(exc),
-        })
+        _audit_log(
+            audit_path,
+            {
+                "timestamp": datetime.now(UTC).isoformat(),
+                "command": args.command,
+                "error": str(exc),
+            },
+        )
         return 1
 
 

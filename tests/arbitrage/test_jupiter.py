@@ -69,7 +69,9 @@ class TestJupiterFetcher:
             "timeTaken": 0.003,
         }
 
-        with patch("arbitrage.dex.jupiter.httpx.get", return_value=mock_response) as mock_get:
+        with patch(
+            "arbitrage.dex.jupiter.httpx.get", return_value=mock_response
+        ) as mock_get:
             result = fetcher.fetch_tickers(["SOL/USDT"])
             mock_get.assert_called_once()
             assert "SOL/USDT" in result
