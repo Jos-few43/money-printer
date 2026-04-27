@@ -10,7 +10,9 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DEFAULT_CONFIG_PATH = os.path.join(PROJECT_ROOT, "config", "fund-flow.json")
 DEFAULT_LOG_PATH = os.path.join(PROJECT_ROOT, "user_data", "fund-flow-log.json")
-WALLET_ADDRESSES_PATH = os.path.join(PROJECT_ROOT, "config", "trust_wallet_addresses.json")
+WALLET_ADDRESSES_PATH = os.path.join(
+    PROJECT_ROOT, "config", "trust_wallet_addresses.json"
+)
 
 
 @dataclass

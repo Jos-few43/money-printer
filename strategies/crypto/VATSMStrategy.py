@@ -47,6 +47,7 @@ class VATSMStrategy(IStrategy):
 
     Timeframe: 4h
     """
+
     INTERFACE_VERSION = 3
 
     timeframe = "4h"
@@ -79,8 +80,18 @@ class VATSMStrategy(IStrategy):
 
     protections = [
         {"method": "CooldownPeriod", "stop_duration": 15, "lookback_period": 60},
-        {"method": "MaxDrawdown", "lookback_period": 60, "max_allowed_drawdown": 0.08, "trade_limit": 3},
-        {"method": "StoplossGuard", "lookback_period": 24, "trade_limit": 3, "stop_duration": 60},
+        {
+            "method": "MaxDrawdown",
+            "lookback_period": 60,
+            "max_allowed_drawdown": 0.08,
+            "trade_limit": 3,
+        },
+        {
+            "method": "StoplossGuard",
+            "lookback_period": 24,
+            "trade_limit": 3,
+            "stop_duration": 60,
+        },
     ]
 
     def informative_pairs(self):
@@ -90,9 +101,8 @@ class VATSMStrategy(IStrategy):
         # Precompute ROC for all lookback values (12-24)
         for lookback in range(12, 25):
             dataframe[f"roc_{lookback}"] = (
-                (dataframe["close"] - dataframe["close"].shift(lookback))
-                / dataframe["close"].shift(lookback)
-            )
+                dataframe["close"] - dataframe["close"].shift(lookback)
+            ) / dataframe["close"].shift(lookback)
 
         # Precompute realized volatility for all window values (14-30)
         pct_change = dataframe["close"].pct_change()
@@ -118,9 +128,11 @@ class VATSMStrategy(IStrategy):
         dataframe.loc[
             (
                 # Normalized momentum exceeds threshold
-                (norm_mom > threshold) &
+                (norm_mom > threshold)
+                &
                 # Momentum was positive on previous candle too (confirmation)
-                (norm_mom.shift(1) > 0) &
+                (norm_mom.shift(1) > 0)
+                &
                 # Volume present
                 (dataframe["volume"] > 0)
             ),
@@ -141,8 +153,9 @@ class VATSMStrategy(IStrategy):
         dataframe.loc[
             (
                 # Normalized momentum crosses below zero
-                (norm_mom < 0) &
-                (norm_mom.shift(1) >= 0) &
+                (norm_mom < 0)
+                & (norm_mom.shift(1) >= 0)
+                &
                 # Volume present
                 (dataframe["volume"] > 0)
             ),
