@@ -662,11 +662,11 @@ def run_auto_rebalance(
                                     if fee_info
                                     else "USDT"
                                 )
+
                                 log.info(
-                                    f"BOUGHT {pair}: {filled_amount:.6f} for  USDT"
+                                    f"BOUGHT {pair}: {filled_amount:.6f} for ${suggested_usdt:.2f} USDT"
+                                    f"{f' | Fee: {fee_cost:.6f} {fee_currency}' if fee_cost > 0 else ''}"
                                 )
-                                if fee_cost > 0:
-                                    log.info(f" | Fee: {fee_cost:.6f} {fee_currency}")
 
                                 # Record trade for performance metrics
                                 _record_trade(
@@ -698,8 +698,9 @@ def run_auto_rebalance(
                                 )
                         else:
                             log.info(
-                                f"[DRY RUN] Would buy {pair}:  USDT (~{suggested_usdt / market_data.close:.6f} {pair.split('/')[0]})"
+                                f"[DRY RUN] Would buy {pair}: ${suggested_usdt:.2f} USDT (~{suggested_usdt / market_data.close:.6f} {pair.split('/')[0]})"
                             )
+
                             # Optionally stake immediately (dry run)
                             if config.get("stake_after_buy", True):
                                 base_asset = pair.split("/")[0]
@@ -711,6 +712,7 @@ def run_auto_rebalance(
                                     log,
                                     live=False,
                                 )
+
                         last_signal_time[pair] = now
                         actions_taken += 1
 
