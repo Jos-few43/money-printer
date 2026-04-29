@@ -1,5 +1,4 @@
 """Arb Monitor tab widgets — dedicated DEX/CEX spread dashboard."""
-
 from __future__ import annotations
 
 from textual.app import ComposeResult

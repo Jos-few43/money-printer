@@ -24,7 +24,9 @@ class ChangeNowService(SwapService):
             self.api_key = os.environ.get("CHANGENOW_API_KEY", "")
 
     def _load_env(self):
-        env_path = os.path.join(os.path.dirname(__file__), "..", "..", ".env")
+        env_path = os.path.join(
+            os.path.dirname(__file__), "..", "..", ".env"
+        )
         if os.path.exists(env_path):
             with open(env_path) as f:
                 for line in f:
@@ -66,20 +68,15 @@ class ChangeNowService(SwapService):
         from_cur = from_cur.lower()
         to_cur = to_cur.lower()
         try:
-            data = self._get(
-                "/exchange/min-amount",
-                {
-                    "fromCurrency": from_cur,
-                    "toCurrency": to_cur,
-                    "flow": "standard",
-                },
-            )
+            data = self._get("/exchange/min-amount", {
+                "fromCurrency": from_cur,
+                "toCurrency": to_cur,
+                "flow": "standard",
+            })
             return {
                 "available": True,
                 "min": float(data.get("minAmount", 0)),
-                "max": (
-                    float(data.get("maxAmount", 0)) if data.get("maxAmount") else 999999
-                ),
+                "max": float(data.get("maxAmount", 0)) if data.get("maxAmount") else 999999,
             }
         except requests.HTTPError as e:
             if e.response and e.response.status_code == 400:
@@ -87,24 +84,18 @@ class ChangeNowService(SwapService):
             raise
 
     def get_estimate(
-        self,
-        from_cur: str,
-        to_cur: str,
-        amount: float,
+        self, from_cur: str, to_cur: str, amount: float,
     ) -> SwapQuote:
         """Get estimated exchange rate."""
         from_cur_lower = from_cur.lower()
         to_cur_lower = to_cur.lower()
 
-        data = self._get(
-            "/exchange/estimated-amount",
-            {
-                "fromCurrency": from_cur_lower,
-                "toCurrency": to_cur_lower,
-                "fromAmount": str(amount),
-                "flow": "standard",
-            },
-        )
+        data = self._get("/exchange/estimated-amount", {
+            "fromCurrency": from_cur_lower,
+            "toCurrency": to_cur_lower,
+            "fromAmount": str(amount),
+            "flow": "standard",
+        })
 
         to_amount = float(data.get("toAmount", 0))
         network_fee = float(data.get("networkFee", 0))

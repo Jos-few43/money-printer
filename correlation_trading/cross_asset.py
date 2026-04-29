@@ -181,11 +181,11 @@ class CorrelationAnalyzer:
             "long_correlation": long_corr.correlation,
             "change": corr_change,
             "regime": regime,
-            "signal": (
-                "trade_divergence"
-                if regime == "weakening"
-                else "trade_convergence" if regime == "strengthening" else "hold"
-            ),
+            "signal": "trade_divergence"
+            if regime == "weakening"
+            else "trade_convergence"
+            if regime == "strengthening"
+            else "hold",
         }
 
     def calculate_rolling_correlation(
@@ -330,9 +330,9 @@ class CrossAssetPairsStrategy:
             beta=pair.beta,
             correlation=pair.correlation,
             entry_date=datetime.now(),
-            expected_hedge_ratio=(
-                abs(hedge_weight / primary_weight) if primary_weight != 0 else 0
-            ),
+            expected_hedge_ratio=abs(hedge_weight / primary_weight)
+            if primary_weight != 0
+            else 0,
         )
 
         self.active_positions[f"{primary_asset}/{hedge_asset}"] = position

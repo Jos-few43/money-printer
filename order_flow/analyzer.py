@@ -260,11 +260,9 @@ class OrderFlowAnalyzer:
             close=ohlcv["close"],
             volume_by_price=volume_by_price,
             delta=total_buy - total_sell,
-            imbalance=(
-                total_buy / (total_buy + total_sell)
-                if (total_buy + total_sell) > 0
-                else 0.5
-            ),
+            imbalance=total_buy / (total_buy + total_sell)
+            if (total_buy + total_sell) > 0
+            else 0.5,
         )
 
     def analyze_liquidity(

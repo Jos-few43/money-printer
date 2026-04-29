@@ -9,33 +9,20 @@ class TestUnifiedPriceFetcher:
     def _make_fetcher(self):
         mock_cex = MagicMock()
         mock_dex = MagicMock()
-        return (
-            UnifiedPriceFetcher(
-                cex_fetcher=mock_cex,
-                dex_fetcher=mock_dex,
-                slippage_pct=0.05,
-            ),
-            mock_cex,
-            mock_dex,
-        )
+        return UnifiedPriceFetcher(
+            cex_fetcher=mock_cex,
+            dex_fetcher=mock_dex,
+            slippage_pct=0.05,
+        ), mock_cex, mock_dex
 
     def test_fetch_all_tickers_merges_cex_and_dex(self):
         uf, mock_cex, mock_dex = self._make_fetcher()
         now_ms = int(time.time() * 1000)
         mock_cex.fetch_all_tickers.return_value = {
-            "binanceus": {
-                "ETH/USDT": {
-                    "bid": 3500,
-                    "ask": 3501,
-                    "volume": 1e6,
-                    "timestamp": now_ms,
-                }
-            },
+            "binanceus": {"ETH/USDT": {"bid": 3500, "ask": 3501, "volume": 1e6, "timestamp": now_ms}},
         }
         mock_dex.fetch_all_tickers.return_value = {
-            "jupiter_sol": {
-                "ETH/USDT": {"bid": 3510, "ask": 3510, "volume": 0, "timestamp": now_ms}
-            },
+            "jupiter_sol": {"ETH/USDT": {"bid": 3510, "ask": 3510, "volume": 0, "timestamp": now_ms}},
         }
         result = uf.fetch_all_tickers(["ETH/USDT"])
         assert "binanceus" in result
@@ -47,22 +34,10 @@ class TestUnifiedPriceFetcher:
 
         # CEX: ETH at 3500, DEX: ETH at 3550 — buy on CEX, sell on DEX
         tickers = {
-            "binanceus": {
-                "ETH/USDT": {
-                    "bid": 3498,
-                    "ask": 3500,
-                    "volume": 1e6,
-                    "timestamp": now_ms,
-                }
-            },
-            "jupiter_sol": {
-                "ETH/USDT": {"bid": 3550, "ask": 3550, "volume": 0, "timestamp": now_ms}
-            },
+            "binanceus": {"ETH/USDT": {"bid": 3498, "ask": 3500, "volume": 1e6, "timestamp": now_ms}},
+            "jupiter_sol": {"ETH/USDT": {"bid": 3550, "ask": 3550, "volume": 0, "timestamp": now_ms}},
         }
-        mock_dex.get_venue_fees.return_value = {
-            "swap_fee_pct": 0.0025,
-            "gas_cost_usd": 0.001,
-        }
+        mock_dex.get_venue_fees.return_value = {"swap_fee_pct": 0.0025, "gas_cost_usd": 0.001}
 
         opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
         assert len(opps) >= 1
@@ -75,12 +50,8 @@ class TestUnifiedPriceFetcher:
         now_ms = int(time.time() * 1000)
 
         tickers = {
-            "jupiter_sol": {
-                "ETH/USDT": {"bid": 3500, "ask": 3500, "volume": 0, "timestamp": now_ms}
-            },
-            "uniswap_base": {
-                "ETH/USDT": {"bid": 3550, "ask": 3550, "volume": 0, "timestamp": now_ms}
-            },
+            "jupiter_sol": {"ETH/USDT": {"bid": 3500, "ask": 3500, "volume": 0, "timestamp": now_ms}},
+            "uniswap_base": {"ETH/USDT": {"bid": 3550, "ask": 3550, "volume": 0, "timestamp": now_ms}},
         }
         mock_dex.get_venue_fees.side_effect = lambda v: {
             "jupiter_sol": {"swap_fee_pct": 0.0025, "gas_cost_usd": 0.001},
@@ -97,27 +68,10 @@ class TestUnifiedPriceFetcher:
 
         # Spread of 0.5% — but Ethereum gas is $5 on a $1000 trade (0.5%), should eat the profit
         tickers = {
-            "binanceus": {
-                "ETH/USDT": {
-                    "bid": 3498,
-                    "ask": 3500,
-                    "volume": 1e6,
-                    "timestamp": now_ms,
-                }
-            },
-            "uniswap_eth": {
-                "ETH/USDT": {
-                    "bid": 3517.5,
-                    "ask": 3517.5,
-                    "volume": 0,
-                    "timestamp": now_ms,
-                }
-            },
+            "binanceus": {"ETH/USDT": {"bid": 3498, "ask": 3500, "volume": 1e6, "timestamp": now_ms}},
+            "uniswap_eth": {"ETH/USDT": {"bid": 3517.5, "ask": 3517.5, "volume": 0, "timestamp": now_ms}},
         }
-        mock_dex.get_venue_fees.return_value = {
-            "swap_fee_pct": 0.003,
-            "gas_cost_usd": 5.0,
-        }
+        mock_dex.get_venue_fees.return_value = {"swap_fee_pct": 0.003, "gas_cost_usd": 5.0}
 
         opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
         eth_opps = [o for o in opps if "uniswap_eth" in o.route]
@@ -129,22 +83,10 @@ class TestUnifiedPriceFetcher:
         now_ms = int(time.time() * 1000)
 
         tickers = {
-            "binanceus": {
-                "ETH/USDT": {
-                    "bid": 3500,
-                    "ask": 3501,
-                    "volume": 1e6,
-                    "timestamp": now_ms,
-                }
-            },
-            "jupiter_sol": {
-                "ETH/USDT": {"bid": 3500, "ask": 3500, "volume": 0, "timestamp": now_ms}
-            },
+            "binanceus": {"ETH/USDT": {"bid": 3500, "ask": 3501, "volume": 1e6, "timestamp": now_ms}},
+            "jupiter_sol": {"ETH/USDT": {"bid": 3500, "ask": 3500, "volume": 0, "timestamp": now_ms}},
         }
-        mock_dex.get_venue_fees.return_value = {
-            "swap_fee_pct": 0.0025,
-            "gas_cost_usd": 0.001,
-        }
+        mock_dex.get_venue_fees.return_value = {"swap_fee_pct": 0.0025, "gas_cost_usd": 0.001}
 
         opps = uf.get_all_spreads(tickers, min_volume_usd=0, trade_size_usd=1000)
         assert len(opps) == 0

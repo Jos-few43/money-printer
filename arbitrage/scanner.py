@@ -104,7 +104,8 @@ class ArbitrageScanner:
     def _init_db(self) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
+            conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS arbitrage_opportunities (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     timestamp TEXT NOT NULL,
@@ -122,8 +123,10 @@ class ArbitrageScanner:
                     paper_trade INTEGER NOT NULL,
                     details_json TEXT NOT NULL
                 )
-                """)
-            conn.execute("""
+                """
+            )
+            conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS paper_trades (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     timestamp TEXT NOT NULL,
@@ -134,7 +137,8 @@ class ArbitrageScanner:
                     expected_profit_usd REAL NOT NULL,
                     status TEXT NOT NULL
                 )
-                """)
+                """
+            )
             conn.commit()
 
     def _ticker_with_latency(

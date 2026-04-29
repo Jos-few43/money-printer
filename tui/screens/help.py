@@ -1,11 +1,11 @@
 """Help modal screen — shows keybindings and commands."""
-
 from __future__ import annotations
 
 from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Static
+
 
 HELP_TEXT = """\
 [bold]Money Printer TUI — Keybindings[/]

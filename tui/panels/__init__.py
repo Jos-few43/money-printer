@@ -1,5 +1,4 @@
 """TUI panel widgets — extracted from app.py for modularity."""
-
 from tui.panels.dashboard import (
     BotStatusPanel,
     BotDetailPanel,
@@ -25,30 +24,14 @@ from tui.panels.strategies import StrategyComparisonTable, StrategyDetailPanel
 from tui.panels.arb_monitor import ArbSpreadTable, ArbStatsPanel
 
 __all__ = [
-    "BotStatusPanel",
-    "BotDetailPanel",
-    "LiveFeed",
-    "PortfolioPanel",
-    "MarketRegimePanel",
-    "ExchangePanel",
-    "ResourcePanel",
-    "TimerStatusPanel",
-    "TopStrategiesPanel",
-    "RecentTradesTable",
-    "OpenTradesPanel",
-    "ArbOpportunities",
-    "ExchangeBalancesPanel",
-    "StakingPanel",
-    "FundFlowPanel",
-    "TransferHistoryPanel",
-    "AlertsPanel",
-    "LogBotSelector",
-    "LogViewer",
-    "BacktestControls",
-    "BacktestOutput",
-    "BacktestResultsPanel",
-    "StrategyComparisonTable",
-    "StrategyDetailPanel",
-    "ArbSpreadTable",
-    "ArbStatsPanel",
+    "BotStatusPanel", "BotDetailPanel", "LiveFeed", "PortfolioPanel",
+    "MarketRegimePanel", "ExchangePanel", "ResourcePanel",
+    "TimerStatusPanel", "TopStrategiesPanel",
+    "RecentTradesTable", "OpenTradesPanel", "ArbOpportunities",
+    "ExchangeBalancesPanel", "StakingPanel", "FundFlowPanel",
+    "TransferHistoryPanel", "AlertsPanel",
+    "LogBotSelector", "LogViewer",
+    "BacktestControls", "BacktestOutput", "BacktestResultsPanel",
+    "StrategyComparisonTable", "StrategyDetailPanel",
+    "ArbSpreadTable", "ArbStatsPanel",
 ]

@@ -522,21 +522,15 @@ class AttributionAnalyzer:
 
                 result = detector.detect_regime(
                     closes=history["close"].to_numpy(dtype=float),
-                    highs=(
-                        history["high"].to_numpy(dtype=float)
-                        if "high" in history.columns
-                        else None
-                    ),
-                    lows=(
-                        history["low"].to_numpy(dtype=float)
-                        if "low" in history.columns
-                        else None
-                    ),
-                    volumes=(
-                        history["volume"].to_numpy(dtype=float)
-                        if "volume" in history.columns
-                        else None
-                    ),
+                    highs=history["high"].to_numpy(dtype=float)
+                    if "high" in history.columns
+                    else None,
+                    lows=history["low"].to_numpy(dtype=float)
+                    if "low" in history.columns
+                    else None,
+                    volumes=history["volume"].to_numpy(dtype=float)
+                    if "volume" in history.columns
+                    else None,
                 )
                 regime = result.get("type")
                 trades.at[idx, "market_regime"] = getattr(regime, "value", str(regime))

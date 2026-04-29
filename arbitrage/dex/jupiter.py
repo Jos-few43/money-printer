@@ -23,17 +23,12 @@ _MINT_TO_PAIR = {
 
 
 class JupiterFetcher:
-    def __init__(
-        self,
-        api_url: str = "https://api.jup.ag/price/v3",
-        api_key: str = "",
-        timeout: float = 10.0,
-    ):
+    def __init__(self, api_url: str = "https://api.jup.ag/price/v3", api_key: str = "", timeout: float = 10.0):
         self.api_url = api_url
         self.api_key = api_key
         self.timeout = timeout
         self.swap_fee_pct = 0.0025  # ~0.25% typical Jupiter route fee
-        self.gas_cost_usd = 0.001  # Solana tx fee, negligible
+        self.gas_cost_usd = 0.001   # Solana tx fee, negligible
 
     def get_mint_for_pair(self, cex_pair: str) -> str | None:
         """Get the Solana mint address for a CEX pair name."""

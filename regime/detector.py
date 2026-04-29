@@ -439,9 +439,9 @@ class RegimeDetector:
             position_size_pct = 0.75
 
         return {
-            "primary_strategy": (
-                strategies[0] if strategies else "BollingerBounceStrategy"
-            ),
+            "primary_strategy": strategies[0]
+            if strategies
+            else "BollingerBounceStrategy",
             "backup_strategies": strategies[1:3] if len(strategies) > 1 else [],
             "confidence": confidence,
             "risk_level": risk_level,
