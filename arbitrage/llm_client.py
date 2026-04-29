@@ -65,26 +65,26 @@ def analyze_market(
 ) -> LLMMResponse:
     """
     Generate market analysis from arbitrage opportunities.
-    
+
     Args:
         opportunities: List of ArbOpportunity objects
         market_context: Optional context about current market conditions
-    
+
     Returns:
         LLMMResponse with analysis text
     """
     if not opportunities:
         return LLMMResponse(success=True, content="No opportunities to analyze.")
-    
+
     # Build summary of opportunities
     opp_summaries = []
     for opp in opportunities[:5]:  # Top 5
         opp_summaries.append(
             f"- {opp.type} {opp.route}: {opp.net_profit_pct:.3f}% net, ${opp.volume_usd:,.0f} vol"
         )
-    
+
     opp_text = "\n".join(opp_summaries)
-    
+
     prompt = f"""You are a crypto trading analyst. Analyze these arbitrage opportunities:
 
 {opp_text}
@@ -96,7 +96,7 @@ Provide a brief (2-3 sentence) market analysis covering:
 2. Risk assessment
 3. Recommended action
 """
-    
+
     return _call_llm(prompt)
 
 
@@ -106,11 +106,11 @@ def score_signal(
 ) -> LLMMResponse:
     """
     Score confidence level for a trading signal.
-    
+
     Args:
         opportunity: ArbOpportunity object
         historical_performance: Optional dict with historical metrics
-    
+
     Returns:
         LLMMResponse with confidence score and reasoning
     """
@@ -136,11 +136,11 @@ def generate_commentary(
 ) -> LLMMResponse:
     """
     Generate natural language commentary for an opportunity.
-    
+
     Args:
         opportunity: ArbOpportunity object
         include_reasoning: Whether to include reasoning in output
-    
+
     Returns:
         LLMMResponse with commentary text
     """
